@@ -32,7 +32,7 @@ src/
 ```
 
 Outside `src/`: `public/` (icons, manifest, `sw.js`; no README, as all of it is published), `scripts/` (dev tools, own README),
-`.github/workflows/` (`checks.yml` tests every PR; `pages.yml` tests, then deploys `main`), `.claude/settings.json` (the Stop and privacy hooks), `.githooks/` (privacy checks before a commit or push).
+`.github/workflows/` (`checks.yml` tests every PR; `pages.yml` tests, then deploys `main`), `.claude/` (the Stop and privacy hooks; the `ship` skill), `.githooks/` (privacy checks before a commit or push).
 
 ## Where to look
 
@@ -163,6 +163,6 @@ Several chats merge often. History before the repo's first commit (and PR number
 
 ## Making a change live
 
-The owner asks for changes "live" (or "push live"): push the session branch, open a PR into `main`, wait for its Checks
-(never merge a red ✗) and merge it. `pages.yml` checks again and publishes in 2–3 minutes: confirm its deploy step is green, as the site
-keeps answering from the old copy when a deploy fails (a Pages server error: re-run once). Then `npm run live -- <text> --wait` in the background (`scripts/README.md`), then tell the owner to refresh (a phone can need a reopen: `public/sw.js`).
+Every change ends live without the owner asking: follow the `ship` skill (`.claude/skills/ship/SKILL.md`; other tools: read it) from the start.
+It improves the notes, then pushes, opens a PR into `main`, waits for green Checks, merges and checks the published app.
+It says when to stop short (the owner said not to, a decision is theirs, a check stays red).
