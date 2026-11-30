@@ -45,9 +45,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const paid = t.rows.filter((r) => r.status === 'paid');
   const total = t.paid + t.toCome;
   const envelopes = accountEnvelopes(budget, account.id, today);
-  // Unspent envelope budget (Gas left this month, Food left this week) is assumed spent — reserved until it resets.
+  // Unspent envelope budget (Gas left this pay, Food left this week) is assumed spent — reserved until it resets.
   const gasHeld = envelopeHeld(budget, account.id, today);
-  // After bills and reserved gas: negative = short for this pay + this month's gas.
+  // After bills and reserved gas: negative = short for this pay + this pay's gas.
   const afterReserved = t.spare - gasHeld;
   // Bills paid on another account's card: their money is still here, waiting to be moved across.
   const moveOut = t.toMove.reduce((s, m) => s + m.amount, 0);

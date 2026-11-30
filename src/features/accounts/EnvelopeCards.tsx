@@ -3,13 +3,13 @@ import { fmtShort } from '../../core/dates';
 import { cash } from '../../core/money';
 import { PartsBar } from '../../ui/PartsBar';
 import type { Account, Budget, Txn } from '../../core/types';
-import { guessTransfer, isTransferOut, transferKey, unsortedTransfers, type EnvelopeStatus } from '../../engine/envelope';
+import { guessTransfer, isTransferOut, spanWord, transferKey, unsortedTransfers, type EnvelopeStatus } from '../../engine/envelope';
 import { ownTransfer } from '../../engine/transfers';
 import { useBudget } from '../../state/store';
 import { Disclosure, ShortList } from '../../ui/components';
 
 /**
- * An account's envelopes at a glance (Gas this month, Food this week): one line each with what's left
+ * An account's envelopes at a glance (Gas this pay, Food this week): one line each with what's left
  * and a thin bar. A transfer out the app can't place is asked about here, since it needs an answer.
  * The explanation and what counted are in `EnvelopeDetails`, behind the card's Details.
  */
@@ -28,18 +28,19 @@ export function EnvelopeSummary({ budget, account, envelopes, color, today }: {
 
 /** "Food shop · this week        $150 of $200 left", over a thin spent / left bar. */
 function EnvelopeRow({ e, color }: { e: EnvelopeStatus; color: string }) {
+  const span = spanWord(e.span);
   return (
     <div className="env-row">
       <div className="env-line">
-        <span className="clip min0"><span className="strong">{e.item.name}</span><span className="muted small"> · this {e.span}</span></span>
+        <span className="clip min0"><span className="strong">{e.item.name}</span><span className="muted small"> · this {span}</span></span>
         <span className="num small">
           <b className={e.over ? 'neg' : e.left > 0 ? 'pos' : ''}>{cash(Math.abs(e.left))}</b>
           <span className="muted"> {e.over ? `over ${cash(e.budget)}` : `of ${cash(e.budget)} left`}</span>
         </span>
       </div>
       {(e.budget > 0 || e.spent > 0) && (
-        <PartsBar thin label={`${e.item.name} this ${e.span}`} parts={[
-          { label: `Spent this ${e.span}`, value: Math.min(e.spent, e.budget || e.spent), color: e.over ? 'var(--bad)' : color },
+        <PartsBar thin label={`${e.item.name} this ${span}`} parts={[
+          { label: `Spent this ${span}`, value: Math.min(e.spent, e.budget || e.spent), color: e.over ? 'var(--bad)' : color },
           { label: `Left of ${cash(e.budget)}`, value: Math.max(0, e.left), color: 'var(--good)' },
           { label: `Over ${cash(e.budget)}`, value: e.over && e.budget > 0 ? -e.left : 0, color: 'var(--bad)' },
         ]} />
@@ -75,7 +76,7 @@ function EnvelopeDetail({ budget, account, e, envelopes }: {
     <Disclosure title={`${e.item.name} · ${e.label}`} meta={`${cash(e.spent)} of ${cash(e.budget)} spent`}>
       <p className="small muted">
         {e.over
-          ? <>Over by {cash(-e.left)} this {e.span}. Next {e.span}’s {cash(e.budget)} starts fresh.</>
+          ? <>Over by {cash(-e.left)} this {spanWord(e.span)}. Next {spanWord(e.span)}’s {cash(e.budget)} starts fresh.</>
           : <>Reserved until {fmtShort(e.to)}; what’s left then is yours (it doesn’t roll over).</>}
         {' '}Counts purchases{shops} and money moved out to pay for them.
         {e.laterCount > 0 && <> Also keeps {cash(e.later)} for the {e.laterCount} more {e.span}{e.laterCount === 1 ? '' : 's'} before payday.</>}

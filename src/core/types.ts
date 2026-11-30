@@ -73,8 +73,8 @@ export interface Item {
    */
   maxSaved?: Cents;
   /**
-   * An envelope (e.g. Gas $200/month, Food $200/week), and how long each one lasts: a calendar month, or
-   * a week / fortnight counted from `start`. The amount converted to that span is its budget; synced
+   * An envelope (e.g. Gas $200/month, Food $200/week), and how long each one lasts: 'month' is a pay
+   * (payday to the day before the next), 'week' / 'fortnight' are counted from `start`. The amount converted to that span is its budget; synced
    * purchases that match (fuel for Gas) count against it, and what's left when it ends is yours — it
    * doesn't roll over. Absent = an ordinary cost. Mutually exclusive with `setAside`.
    */

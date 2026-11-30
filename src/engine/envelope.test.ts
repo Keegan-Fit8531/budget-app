@@ -7,7 +7,7 @@ import { periodContaining } from './periods';
 import { accountEnvelopes, envelopeHeld, envelopeStatus, guessTransfer, matchesEnvelope, transferKey, unsortedTransfers } from './envelope';
 import { budget, foodGasBudget } from '../testing/fixtures';
 
-describe('month envelope (Gas)', () => {
+describe('month (pay) envelope (Gas)', () => {
   it('funds a share of the monthly budget on each payday and tracks fuel spend', () => {
     const b = budget();
     b.accounts.push({ id: 'food', name: 'Food and gas', kind: 'bank', color: '#000', groupId: 'needs' });
@@ -42,8 +42,8 @@ describe('month envelope (Gas)', () => {
     expect(accountEnvelopes(b, 'food', '2026-11-14')).toHaveLength(1);
   });
 
-  it('marks over when fuel spend exceeds the month budget, and resets next month', () => {
-    const b = budget();
+  it('runs payday to payday: a fill early in the month still counts after the 1st, and the next pay starts fresh', () => {
+    const b = budget(); // paid on the 19th; 19 Dec 2026 is a Saturday, so that pay comes on Fri 18 Dec
     b.accounts.push({ id: 'food', name: 'Food and gas', kind: 'bank', color: '#000', groupId: 'needs' });
     b.items.push(
       { id: 'gas', name: 'Gas', amount: 10000, frequency: 'monthly', start: '2026-11-01', accountId: 'food', envelope: 'month' as const },
@@ -51,39 +51,30 @@ describe('month envelope (Gas)', () => {
     b.accountTransactions = {
       food: [
         { date: '2026-11-05', description: 'GULL', amount: -6000 },
-        { date: '2026-11-20', description: 'CALTEX', amount: -5500 },
-        { date: '2026-12-02', description: 'BP', amount: -4000 },
+        { date: '2026-11-22', description: 'CALTEX', amount: -5500 },
+        { date: '2026-12-02', description: 'BP', amount: -5000 },
+        { date: '2026-12-20', description: 'Z ENERGY', amount: -4000 },
       ],
     };
-    const nov = envelopeStatus(b, b.items[0], '2026-11-25');
-    expect(nov.spent).toBe(11500);
-    expect(nov.over).toBe(true);
-    expect(nov.left).toBe(-1500);
-    const dec = envelopeStatus(b, b.items[0], '2026-12-05');
-    expect(dec.budget).toBe(10000);
-    expect(dec.spent).toBe(4000);
-    expect(dec.left).toBe(6000);
-    expect(dec.over).toBe(false);
+    const now = envelopeStatus(b, b.items[0], '2026-12-05');
+    expect([now.from, now.to]).toEqual(['2026-11-19', '2026-12-17']);
+    expect(now.spent).toBe(10500);
+    expect(now.over).toBe(true);
+    expect(now.left).toBe(-500);
+    const next = envelopeStatus(b, b.items[0], '2026-12-20');
+    expect(next.from).toBe('2026-12-18');
+    expect(next.spent).toBe(4000);
+    expect(next.left).toBe(6000);
   });
 
-  it('splits the monthly budget across paydays in the month', () => {
+  it('funds its whole budget on each payday it runs in', () => {
     const b = budget();
-    const item = { id: 'gas', name: 'Gas', amount: 20000, frequency: 'monthly' as const, start: '2026-11-01', accountId: 'food', envelope: 'month' as const };
-    const pays = ['2026-11-19']; // one payday in Nov for paydayDay 19
-    // With one payday, the whole month budget goes on that pay.
-    expect(envelopePerPay(item, '2026-11-19', b.settings)).toBe(20000);
-    expect(envelopePerPay(item, pays[0], b.settings)).toBe(20000);
-  });
-
-  it('funds a month with no payday of its own from the pay that runs through it', () => {
-    // Paid on the 31st, Sundays moved to Monday: 31 Jan 2027 is a Sunday, so January has no payday.
-    const b = budget();
-    b.settings.paydayDay = 31;
-    b.settings.sunday = 'monday';
-    const item = { id: 'gas', name: 'Gas', amount: 20000, frequency: 'monthly' as const, start: '2026-11-01', accountId: 'food', envelope: 'month' as const };
-    expect(envelopePerPay(item, '2026-12-31', b.settings)).toBe(40000); // December's and January's
-    expect(envelopePerPay(item, '2027-02-01', b.settings)).toBe(20000); // February's
-    expect(envelopePerPay({ ...item, end: '2026-12-31' }, '2026-12-31', b.settings)).toBe(20000); // stopped before January
+    const item = { id: 'gas', name: 'Gas', amount: 20000, frequency: 'monthly' as const, start: '2026-11-25', accountId: 'food', envelope: 'month' as const };
+    expect(envelopePerPay(item, '2026-11-19', b.settings)).toBe(20000); // starts within this pay
+    expect(envelopePerPay(item, '2026-12-18', b.settings)).toBe(20000);
+    expect(envelopePerPay(item, '2026-11-20', b.settings)).toBe(0); // not a payday
+    expect(envelopePerPay({ ...item, end: '2026-12-10' }, '2026-12-18', b.settings)).toBe(0); // stopped before it
+    expect(envelopePerPay({ ...item, start: '2026-12-18' }, '2026-11-19', b.settings)).toBe(0); // not started
   });
 
   it('treats unspent gas budget as reserved: food + gas can make the account short', () => {
@@ -112,10 +103,11 @@ describe('week and fortnight envelopes (Food shop)', () => {
   const food = { id: 'shop', name: 'Food shop', amount: 20000, frequency: 'weekly' as const, start: '2026-11-05', accountId: 'food', envelope: 'week' as const };
 
   it('counts each week from the first date', () => {
-    expect(envelopeWindow(food, '2026-11-05')).toEqual({ from: '2026-11-05', to: '2026-11-11' });
-    expect(envelopeWindow(food, '2026-11-21')).toEqual({ from: '2026-11-19', to: '2026-11-25' });
-    expect(envelopeWindow({ ...food, envelope: 'fortnight' }, '2026-11-21')).toEqual({ from: '2026-11-19', to: '2026-12-02' });
-    expect(envelopeWindow({ ...food, envelope: undefined }, '2026-11-21')).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    const s = budget().settings;
+    expect(envelopeWindow(food, '2026-11-05', s)).toEqual({ from: '2026-11-05', to: '2026-11-11' });
+    expect(envelopeWindow(food, '2026-11-21', s)).toEqual({ from: '2026-11-19', to: '2026-11-25' });
+    expect(envelopeWindow({ ...food, envelope: 'fortnight' }, '2026-11-21', s)).toEqual({ from: '2026-11-19', to: '2026-12-02' });
+    expect(envelopeWindow({ ...food, envelope: undefined }, '2026-12-01', s)).toEqual({ from: '2026-11-19', to: '2026-12-17' });
   });
 
   it('budgets per span and funds every week or fortnight that starts in the pay', () => {
@@ -281,7 +273,7 @@ describe('two envelopes that share shops (Car gas and Scooter gas)', () => {
     ] };
     return b;
   }
-  const spent = (b: ReturnType<typeof budget>, id: string) => envelopeStatus(b, b.items.find((i) => i.id === id)!, '2026-11-20').spent;
+  const spent = (b: ReturnType<typeof budget>, id: string) => envelopeStatus(b, b.items.find((i) => i.id === id)!, '2026-11-15').spent; // the pay 19 Oct – 18 Nov
 
   it('gives fills under the limit to Scooter gas and the rest to Car gas, never both', () => {
     const b = setup();
@@ -314,5 +306,31 @@ describe('the real Food and gas account (fixture)', () => {
     // $150 left this week + 4 more weeks ($800) + Car gas $250 + Scooter gas $50 = the $1,250 in it.
     expect(envelopeHeld(b, 'food', today)).toBe(125000);
     expect(t.spare - envelopeHeld(b, 'food', today)).toBe(0);
+  });
+
+  it('on the 1st still counts this pay’s gas, and a few cents moved after Food’s $200 isn’t Food going over', () => {
+    const b = foodGasBudget();
+    const tiny = { date: '2026-12-01', description: 'To: 12-3456-0654321-00 Debit Transfer 3', amount: -17 };
+    b.accountTransactions = {
+      food: [
+        { date: '2026-11-22', description: 'To: 12-3456-0654321-00 Debit Transfer 1', amount: -8000 },
+        { date: '2026-11-27', description: 'To: 12-3456-0654321-00 Debit Transfer 2', amount: -20000 },
+        tiny,
+      ],
+      day: [
+        { date: '2026-11-23', description: 'Z ENERGY', amount: -8049 },
+        { date: '2026-11-30', description: 'PAK N SAVE', amount: -20898 },
+        { date: '2026-11-30', description: 'PAK N SAVE', amount: -1192 },
+      ],
+    };
+    const today = '2026-12-01';
+    const env = Object.fromEntries(accountEnvelopes(b, 'food', today).map((e) => [e.item.id, e]));
+    expect(env.car.spent).toBe(8000);
+    expect(env.shop.spent).toBe(20000);
+    expect(env.shop.over).toBe(false);
+    expect(unsortedTransfers(b, 'food', today)).toEqual([]);
+    // One you said was for Food counts even then.
+    b.envelopeTransfers = { [transferKey('food', tiny)]: 'shop' };
+    expect(envelopeStatus(b, b.items[0], today).left).toBe(-17);
   });
 });
