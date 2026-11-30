@@ -68,5 +68,6 @@ Repo: `keegan-fit8531/budget-app`. Use `gh api` (REST) for GitHub. `gh pr` and G
 7. **Tell the owner**, in a few lines: what changed for them, that it's live and to refresh (on a phone, close and reopen the app),
    and what you changed in the notes and why (if you shortened a note, what it lost). If you stopped short of live, say where and why.
 
-After merging, keep working on the same branch name: if more is asked, start the branch again from the new `main`
-(`git fetch origin main && git checkout -B <branch> origin/main`, carrying over anything not yet merged) and open a new PR.
+After merging, bring the session branch up to date with a plain merge and push it: `git fetch origin main && git merge origin/main && git push`.
+The squashed copy changes no files, and later PRs from the branch then show only new work. Don't reset the branch to `main`
+(`checkout -B`): the remote branch would then need a force push, which Claude Code's auto mode refuses. More work goes on the same branch, in a new PR.
