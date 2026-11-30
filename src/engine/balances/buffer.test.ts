@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { bufferLine, potBuffer, runningLow } from './buffer';
+import { billTracker } from './billTracker';
+import { periodContaining } from '../periods';
+import { budget } from '../../testing/fixtures';
+import type { Item } from '../../core/types';
+
+const TODAY = '2026-11-25';
+
+/** Rent paid from a monthly pay (the 19th): $400 every Friday, $1,739.25 sent each payday, $1,550.25 in it today. */
+function rentBudget(items: Item[] = [{ id: 'rent', name: 'Rent', amount: 40000, frequency: 'weekly', start: '2026-11-20', accountId: 'rent' }]) {
+  const b = budget();
+  b.accounts.push({ id: 'rent', name: 'Rent', kind: 'bank', color: '#000', groupId: 'needs' });
+  b.split.push({ accountId: 'rent', amount: 173925, mode: 'fixed' });
+  b.items.push(...items);
+  b.balances = { rent: { amount: 155025, asOf: TODAY } };
+  return b;
+}
+const thisPay = (b: ReturnType<typeof budget>) => periodContaining(TODAY, b.settings);
+
+describe('runningLow: the lowest the running balance falls below zero', () => {
+  it('needs about nothing for a 5-payment pay after two 4-payment pays', () => {
+    expect(runningLow([13925, 13925, -26075])).toEqual({ buffer: 0, at: -1 });
+  });
+  it('needs more for two 5-payment pays close together', () => {
+    expect(runningLow([-26075, -26075, 13925]).buffer).toBe(52150);
+    expect(runningLow([-26075, 13925, -26075]).buffer).toBe(38225);
+    expect(runningLow([-26075, 13925, -26075]).at).toBe(2);
+  });
+  it('is 0 with nothing due', () => {
+    expect(runningLow([]).buffer).toBe(0);
+    expect(runningLow([0, 0]).buffer).toBe(0);
+  });
+});
+
+describe('potBuffer', () => {
+  it('weekly rent from a monthly pay: $350.25 left before 18 Dec, $260.75 held for the 18 Dec pay, $89.50 free', () => {
+    const b = rentBudget();
+    const t = billTracker(b, 'rent', TODAY);
+    expect(t.rows.filter((r) => r.status !== 'paid').map((r) => r.date)).toEqual(['2026-11-27', '2026-12-04', '2026-12-11']);
+    expect(t.spare).toBe(35025);
+    // The 18 Dec pay has 5 Fridays, the two after it 4.
+    const x = potBuffer(b, 'rent', thisPay(b), t.spare, 3, TODAY);
+    expect(x.run.map((r) => [r.period.start, r.need])).toEqual([['2026-12-18', 200000], ['2027-01-19', 160000], ['2027-02-19', 160000]]);
+    expect(x).toMatchObject({ left: 35025, buffer: 26075, free: 8950 });
+    expect(x.lowest).toMatchObject({ pays: 1, need: 200000, deposit: 173925 });
+    expect(bufferLine(x)).toBe('$350.25 left after bills before 18 Dec · $260.75 held for the 18 Dec pay (needs $2,000, gets $1,739.25) · $89.50 free');
+  });
+
+  it('over the next 12 pays (a year), names a later pay when the running balance is lowest there', () => {
+    const b = rentBudget();
+    const x = potBuffer(b, 'rent', thisPay(b), 35025, 12, TODAY);
+    expect(x.lowest!.pays).toBeGreaterThan(1);
+    expect(x.buffer).toBe(x.lowest!.need - x.lowest!.deposit);
+    expect(bufferLine(x)).toContain(`held for the ${x.lowest!.period.start.slice(8, 10).replace(/^0/, '')} `);
+    expect(bufferLine(x)).toContain(`the ${x.lowest!.pays} pays to then need`);
+  });
+
+  it('never shows money as free when the pot can’t cover its bills', () => {
+    const b = rentBudget();
+    const x = potBuffer(b, 'rent', thisPay(b), 10000, 3, TODAY);
+    expect(x.free).toBe(10000 - 26075);
+    expect(bufferLine(x)).toBe('$100 left after bills before 18 Dec · $260.75 needed for the 18 Dec pay (needs $2,000, gets $1,739.25) · $160.75 short');
+    expect(bufferLine(x)).not.toContain('free');
+  });
+
+  it('uses what each pay will send: a bigger deposit for the 5-Friday pay needs no buffer', () => {
+    const b = rentBudget();
+    b.overrides = { '2026-12-18': { rent: 200000 } };
+    expect(potBuffer(b, 'rent', thisPay(b), 35025, 3, TODAY).buffer).toBe(0);
+  });
+
+  it('is 0 for a pot with no recurring bills', () => {
+    const b = rentBudget([]);
+    const x = potBuffer(b, 'rent', thisPay(b), 50000, 12, TODAY);
+    expect(x).toMatchObject({ buffer: 0, free: 50000 });
+    expect(x.lowest).toBeUndefined();
+  });
+
+  it('counts fortnightly, monthly and one-off bills in the pay they fall in', () => {
+    const b = rentBudget([
+      { id: 'f', name: 'Fortnightly', amount: 10000, frequency: 'fortnightly', start: '2026-11-20', accountId: 'rent' },
+      { id: 'm', name: 'Monthly', amount: 50000, frequency: 'monthly', start: '2026-12-01', accountId: 'rent' },
+      { id: 'o', name: 'One-off', amount: 300000, frequency: 'once', start: '2027-01-25', accountId: 'rent' },
+    ]);
+    const x = potBuffer(b, 'rent', thisPay(b), 0, 3, TODAY);
+    // 18 Dec pay: fortnightly 18 Dec, 1 Jan, 15 Jan + monthly 1 Jan. 19 Jan pay: 29 Jan, 12 Feb + 1 Feb + the one-off.
+    expect(x.run.map((r) => r.need)).toEqual([80000, 370000, 70000]);
+    expect(x.buffer).toBe(80000 + 370000 - 2 * 173925);
+  });
+
+  it('puts a bill on payday in the new pay, and one the day before in the old pay', () => {
+    const b = rentBudget([
+      { id: 'a', name: 'On payday', amount: 100000, frequency: 'once', start: '2027-01-19', accountId: 'rent' },
+      { id: 'c', name: 'Day before', amount: 300000, frequency: 'once', start: '2027-01-18', accountId: 'rent' },
+    ]);
+    const x = potBuffer(b, 'rent', thisPay(b), 0, 2, TODAY);
+    expect(x.run.map((r) => [r.period.start, r.need])).toEqual([['2026-12-18', 300000], ['2027-01-19', 100000]]);
+  });
+});

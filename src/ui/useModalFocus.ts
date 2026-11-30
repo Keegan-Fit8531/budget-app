@@ -1,0 +1,75 @@
+import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
+
+// What every pop-up (components → Modal) does with focus and the Back button, so a keyboard, a screen reader
+// and a phone's Back gesture each treat it as a dialog:
+// - focus moves into it (unless a box inside took it with autoFocus), Tab stays inside, and focus goes back
+//   to where it was when it closes;
+// - Back closes the pop-up on top instead of leaving the page: each one adds a history entry (same address)
+//   and takes it off again when it's closed another way, unless the address has moved on (a link inside it).
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/**
+ * Steps back we take ourselves (a pop-up closed by its X or Escape takes its entry off). One listener, there
+ * before any pop-up's, eats them: counted only in a pop-up's own listener, they went uneaten with no pop-up
+ * left open, and the next pop-up ignored a real Back.
+ */
+let ownPops = 0;
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', (e) => { if (ownPops > 0) { ownPops--; e.stopImmediatePropagation(); } }, true);
+}
+
+/**
+ * A pop-up that has just closed, whose history entry is still there. A pop-up opening straight after (the Add
+ * menu swapped for its form, or React's second run in development) takes that entry over; otherwise it's taken
+ * off a moment later. Taking it off and adding one at once lost an entry, so Back then left the page.
+ */
+let leaving: { id: string; opener: HTMLElement | null } | null = null;
+
+/** `withHistory` off: Back isn't the pop-up's (it has its own address, which Back already leaves). */
+export function useModalFocus(panel: RefObject<HTMLElement | null>, id: string, isTop: () => boolean, onBack: () => void, active = true, withHistory = true): void {
+  // What had focus as it opened: taken while drawing, before a box inside takes it (autoFocus), and once
+  // (React runs effects twice in development).
+  const [before] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null));
+  useEffect(() => {
+    if (!active) return;
+    const el = panel.current;
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    const onPop = () => { if (isTop()) onBack(); };
+    // Where focus goes back to: what opened it, or, when that was in the pop-up it replaced, what opened that one.
+    let opener = before;
+    if (withHistory) {
+      const state = { ...(history.state ?? {}), paydaysModal: id };
+      if (leaving) {
+        if (!opener?.isConnected) opener = leaving.opener;
+        leaving = null;
+        history.replaceState(state, '');
+      } else history.pushState(state, '');
+      window.addEventListener('popstate', onPop);
+    }
+    return () => {
+      if (withHistory) {
+        window.removeEventListener('popstate', onPop);
+        if ((history.state as { paydaysModal?: string } | null)?.paydaysModal === id) {
+          const me = { id, opener };
+          leaving = me;
+          setTimeout(() => { if (leaving === me) { leaving = null; ownPops++; history.back(); } }, 0);
+        }
+      }
+      if (opener?.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus({ preventScroll: true });
+    };
+    // `isTop` and `onBack` are read when Back is pressed; the pop-up's entry is made once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, id, withHistory, before]);
+}
+
+/** Tab and Shift+Tab go round the pop-up's own buttons and boxes, not out to the page behind it. */
+export function trapTab(e: KeyboardEvent<HTMLElement>): void {
+  if (e.key !== 'Tab') return;
+  const panel = e.currentTarget;
+  if (!panel.contains(e.target as Node)) return; // from a pop-up opened over this one
+  const all = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
+  if (!all.length) { e.preventDefault(); return; }
+  const first = all[0], last = all[all.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}

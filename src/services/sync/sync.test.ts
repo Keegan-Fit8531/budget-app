@@ -1,0 +1,168 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { seedBudget } from '../../core/seed';
+import { planSync, pullBudget, pushBudget, SyncError, type SyncConfig } from './sync';
+
+const c: SyncConfig = { repo: 'me/budget-data', path: 'budget.json', token: 't' };
+
+/** A pretend GitHub contents API holding one file. `big`: answer as GitHub does for a file over 1 MB (no content). */
+function fakeGitHub({ big = false } = {}) {
+  const file: { content?: string; sha?: string } = {};
+  let n = 0;
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes('/git/blobs/')) {
+      const raw = (init?.headers as Record<string, string>)?.Accept?.includes('raw');
+      return url.endsWith(`/${file.sha}`) && raw ? new Response(new TextDecoder().decode(Uint8Array.from(atob(file.content!), (ch) => ch.charCodeAt(0)))) : new Response('{}', { status: 404 });
+    }
+    if (big && !init?.method && file.sha) return Response.json({ content: '', encoding: 'none', sha: file.sha });
+    if (!url.includes('/contents/')) return new Response('{}', { status: 200 }); // the repo exists
+    if (init?.method === 'PUT') {
+      const body = JSON.parse(String(init.body)) as { content: string; sha?: string };
+      if (file.sha !== body.sha) return new Response('{}', { status: 409 });
+      file.content = body.content; file.sha = `v${++n}`;
+      return Response.json({ content: { sha: file.sha } });
+    }
+    return file.sha ? Response.json({ content: file.content, sha: file.sha }) : new Response('{}', { status: 404 });
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('sync with a private GitHub repo', () => {
+  it('no file yet: pull gives nothing, and the first push creates it', async () => {
+    fakeGitHub();
+    expect(await pullBudget(c)).toBeNull();
+    const b = { ...structuredClone(seedBudget), updatedAt: '2026-11-13T00:00:00Z' };
+    const sha = await pushBudget(c, b);
+    expect(sha).toBe('v1');
+    expect((await pullBudget(c))!.budget).toEqual(b);
+  });
+  it('keeps names and symbols intact (e.g. "Café · ā")', async () => {
+    fakeGitHub();
+    const b = structuredClone(seedBudget);
+    b.accounts[0].name = 'Café · ā';
+    await pushBudget(c, b);
+    expect((await pullBudget(c))!.budget.accounts[0].name).toBe('Café · ā');
+  });
+  it('a file over 1 MB (GitHub sends no content) is read from its blob, the same version', async () => {
+    const fetch = fakeGitHub({ big: true });
+    const b = { ...structuredClone(seedBudget), updatedAt: '2026-12-20T00:00:00Z' };
+    const sha = await pushBudget(c, b);
+    const got = await pullBudget(c);
+    expect(got).toEqual({ budget: b, sha });
+    expect(fetch.mock.calls.some(([u]) => String(u).endsWith(`/git/blobs/${sha}`))).toBe(true);
+  });
+  it('saving over a copy changed in another browser is refused, so nothing is lost', async () => {
+    fakeGitHub();
+    const first = await pushBudget(c, seedBudget);
+    await pushBudget(c, seedBudget, first); // another browser saves
+    await expect(pushBudget(c, seedBudget, first)).rejects.toMatchObject({ status: 409 });
+  });
+  it('a bad token says so', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })));
+    await expect(pullBudget(c)).rejects.toBeInstanceOf(SyncError);
+    await expect(pullBudget(c)).rejects.toThrow(/token/);
+  });
+});
+
+describe('connect another device by QR code', () => {
+  function stubBrowser(hash = '') {
+    const store = new Map<string, string>();
+    const loc = { origin: 'https://me.github.io', pathname: '/budget-app/', hash };
+    const replaceState = vi.fn((_: unknown, __: string, url: string) => { loc.hash = url.slice(url.indexOf('#')); });
+    vi.stubGlobal('location', loc);
+    vi.stubGlobal('history', { replaceState });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    return { loc, replaceState };
+  }
+  it('the link connects the other device and is cleared from the address straight away', async () => {
+    const { pairingLink, takePairingFromUrl, readSyncConfig } = await import('./sync');
+    stubBrowser();
+    const link = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 1_000);
+    expect(link.startsWith('https://me.github.io/budget-app/#/connect/')).toBe(true);
+    expect(link).not.toContain('secret'); // encoded, not readable at a glance
+    const b = stubBrowser(link.slice(link.indexOf('#')));
+    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true, config: { repo: 'me/budget-data', token: 'secret' } });
+    expect(b.loc.hash).toBe('#/settings');
+    expect(readSyncConfig()).toMatchObject({ repo: 'me/budget-data', token: 'secret' });
+  });
+  it('can carry the bank connection passphrase too', async () => {
+    const { pairingLink, takePairingFromUrl } = await import('./sync');
+    const { readBankConfig } = await import('../bank/bankConfig');
+    stubBrowser();
+    const link = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 1_000, undefined, 'four random words here');
+    expect(link).not.toContain('four random');
+    stubBrowser(link.slice(link.indexOf('#')));
+    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true });
+    expect(readBankConfig()).toMatchObject({ key: 'four random words here' });
+  });
+  it('an old code (over 10 minutes) is refused and saves nothing', async () => {
+    const { pairingLink, takePairingFromUrl, readSyncConfig } = await import('./sync');
+    stubBrowser();
+    const link = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 0);
+    stubBrowser(link.slice(link.indexOf('#')));
+    expect(takePairingFromUrl(11 * 60_000)).toMatchObject({ ok: false });
+    expect(readSyncConfig()).toBeNull();
+  });
+  it('can carry the Google key for reading documents; without it, the key on this device is left alone', async () => {
+    const { pairingLink, takePairingFromUrl } = await import('./sync');
+    const { readReaderConfig, writeReaderConfig } = await import('../reader/config');
+    stubBrowser();
+    const withKey = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 1_000, 'AIza-test-key');
+    expect(withKey).not.toContain('AIza');
+    stubBrowser(withKey.slice(withKey.indexOf('#')));
+    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true, aiKey: true });
+    expect(readReaderConfig()).toMatchObject({ key: 'AIza-test-key' });
+    // A link without the key (or from an older version of the app) still connects, and keeps the key already here.
+    const without = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 1_000);
+    stubBrowser(without.slice(without.indexOf('#')));
+    writeReaderConfig({ provider: 'gemini', key: 'already-here' });
+    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true, aiKey: false });
+    expect(readReaderConfig()).toMatchObject({ key: 'already-here' });
+    // An old-style link, made before the key field existed.
+    const old = `#/connect/${btoa(JSON.stringify({ r: 'me/budget-data', p: 'budget.json', t: 'secret', e: 5_000 })).replace(/=+$/, '')}`;
+    stubBrowser(old);
+    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true, config: { token: 'secret' } });
+  });
+  it('a normal address is left alone', async () => {
+    const { takePairingFromUrl } = await import('./sync');
+    const b = stubBrowser('#/planner');
+    expect(takePairingFromUrl()).toBeNull();
+    expect(b.replaceState).not.toHaveBeenCalled();
+  });
+});
+
+describe('which copy a sync keeps (planSync)', () => {
+  const at = (t: string) => ({ updatedAt: t });
+  const remote = (t: string, sha: string) => ({ budget: at(t), sha });
+  const base = { sha: 'v1', updatedAt: 'T1' };
+  it('nothing changed since the last sync: nothing to do', () => {
+    expect(planSync(at('T1'), remote('T1', 'v1'), base)).toEqual({ take: 'none' });
+  });
+  it('only this browser changed: it is saved, nothing to keep', () => {
+    expect(planSync(at('T2'), remote('T1', 'v1'), base)).toEqual({ take: 'local', keepRemote: false });
+  });
+  it('only the repo changed: its copy is used, nothing to keep', () => {
+    expect(planSync(at('T1'), remote('T2', 'v2'), base)).toEqual({ take: 'remote', keepLocal: false });
+  });
+  it('both changed and this browser is newer: the repo’s changes are kept as a saved copy before saving over them', () => {
+    expect(planSync(at('T3'), remote('T2', 'v2'), base)).toEqual({ take: 'local', keepRemote: true });
+  });
+  it('both changed and the repo is newer: this browser’s changes are kept as a saved copy', () => {
+    expect(planSync(at('T2'), remote('T3', 'v2'), base)).toEqual({ take: 'remote', keepLocal: true });
+  });
+  it('no record of the last sync (first run): whichever copy is replaced is kept', () => {
+    expect(planSync(at('T3'), remote('T2', 'v2'), {})).toEqual({ take: 'local', keepRemote: true });
+    expect(planSync(at('T2'), remote('T3', 'v2'), {})).toEqual({ take: 'remote', keepLocal: true });
+  });
+  it('just connected: the repo’s copy comes in, and what this browser had is kept', () => {
+    expect(planSync(at('T5'), remote('T2', 'v2'), {}, true)).toEqual({ take: 'remote', keepLocal: true });
+  });
+  it('a blank browser (never changed) takes the repo’s copy without keeping the blank one', () => {
+    expect(planSync({}, remote('T2', 'v2'), {})).toEqual({ take: 'remote', keepLocal: false });
+  });
+  it('no file in the repo yet: this browser’s copy is saved', () => {
+    expect(planSync(at('T1'), null, {})).toEqual({ take: 'local', keepRemote: false });
+  });
+});

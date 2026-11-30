@@ -1,0 +1,324 @@
+import { SyncPill } from '../../shared/SyncPill';
+import { useEffect, useMemo, useState } from 'react';
+import { DebtChart } from './DebtChart';
+import { Icon } from '../../ui/Icon';
+import {
+  AccIcon, CardColumns, Collapse, DetailsToggle, MoveButtons, ReorderToggle, useFlip, FlatDetails,
+} from '../../ui/components';
+import { moveAmong } from '../../core/order';
+import { bankSync, readBankConfig } from '../../services/bank/bank';
+import { DebtPayday } from './DebtPayday';
+import { DebtPlans } from './DebtPlans';
+import { PlanCheckButton, PlanCheckModal, usePlanCheck } from './PlanCheck';
+import { DebtPayments, DebtPaydayHistory, StatementDueLine } from './DebtActivity';
+import { TransactionList } from '../../shared/Transactions';
+import { fmtDay, fmtShort, monthName, todayISO, type ISODate } from '../../core/dates';
+import { gemPlan } from './logic/gem/gem';
+import { debtAdvice, offRecommended as isOffRecommended, type DebtAdvice } from './logic/advice';
+import { debtPay, historyOwed, owed, projectedOwed, unplanned } from './logic/amounts';
+import { debtSchedules } from './logic/schedule';
+import { upcomingPayPeriod } from '../../engine/periods';
+import { planFor } from '../../engine/plan';
+import { DayPicker, useDayView } from '../../shared/DayPicker';
+import { cash, centsToInput, parseMoney } from '../../core/money';
+import { useBudget } from '../../state/store';
+import type { Cents, Debt, DebtPlan } from '../../core/types';
+import { BalanceEditor, type DebtTab, DebtEditModal } from './DebtEditModal';
+import { PaymentModal } from './PaymentModal';
+import { PlanModal } from './PlanModal';
+import { DebtModal } from './DebtModal';
+import { KIND_LABEL } from './logic/labels';
+
+function monthYear(d: ISODate) { return `${monthName(d).slice(0, 3)} ${d.slice(0, 4)}`; }
+
+export function DebtsPage() {
+  const { budget, update } = useBudget();
+  const debts = useMemo(() => budget.debts ?? [], [budget.debts]);
+  const today = todayISO();
+  const s = budget.settings;
+  // Which pay and day to look at: today in the pay you're in now, by default.
+  const dv = useDayView('paydays.debts.view', { endOfPay: true });
+  const period = dv.view;
+  const day = dv.day;
+  const plan = useMemo(() => planFor(budget, period), [budget, period]);
+  /** What a debt owes at the end of the chosen day: now (today), projected (later), or from its history (earlier). */
+  const owedOn = (d: Debt): Cents | undefined => day === today ? owed(d) : day > today ? projectedOwed(d, s, day, debtPay(budget, d)) : historyOwed(d, day);
+  const [planModal, setPlanModal] = useState<{ debt: Debt; plan?: DebtPlan; prefill?: number } | null>(null);
+  const [debtModal, setDebtModal] = useState<{ debt?: Debt } | null>(null);
+  const [payModal, setPayModal] = useState<Debt | null>(null);
+  const [reorder, setReorder] = useState(false);
+  const order = debts.map((d) => d.id);
+  const flip = useFlip(order.join());
+  const move = (id: string, dir: -1 | 1) => { flip.capture(); update((b) => { moveAmong(b.debts ?? [], order, id, dir); return b; }); };
+  // Every card starts closed.
+  const [open, setOpen] = useState<string[]>([]);
+  const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
+  const [editDebt, setEditDebt] = useState<{ debt: Debt; tab?: DebtTab } | null>(null);
+  // Big card purchases the bank can't say the plan of: asked about in a pop-up that opens by itself.
+  const check = usePlanCheck();
+
+  // Recommended payments are for the next payday.
+  // Recommendations are for the pay being viewed (or the next one to come, if that pay has already started).
+  const nextPeriod = useMemo(() => (period.start > today ? period : upcomingPayPeriod(budget, today)), [budget, today, period]);
+  // Payroll-deducted debts (e.g. student loan) aren't paid from the split, so they're not in the recommendations.
+  const advice = useMemo(() => debts.filter((d) => !d.payroll).map((d) => debtAdvice(budget, d, nextPeriod)), [budget, debts, nextPeriod]);
+  const recTotal = advice.reduce((t, a) => t + a.recommended, 0);
+  const sendTotal = advice.reduce((t, a) => t + a.sending, 0);
+  function applyRecommended(list: DebtAdvice[]) {
+    update((b) => {
+      for (const a of list) {
+        const line = b.split.find((l) => l.accountId === a.debt.accountId);
+        if (!line) continue;
+        delete line.auto;
+        if (a.apply.mode === 'exact') line.mode = 'exact';
+        else { line.mode = 'fixed'; line.amount = a.apply.amount; }
+      }
+      return b;
+    });
+  }
+
+
+  const totalOwed = debts.reduce((t, d) => t + owed(d), 0);
+  const onDay = debts.map((d) => owedOn(d));
+  const totalOnDay = onDay.every((v) => v !== undefined) ? onDay.reduce<number>((t, v) => t + (v ?? 0), 0) : undefined;
+  const totalLimit = debts.reduce((t, d) => t + (d.limit ?? 0), 0);
+  const cardOwed = debts.filter((d) => d.limit).reduce((t, d) => t + (owedOn(d) ?? owed(d)), 0);
+  const ends = debts.flatMap((d) => debtSchedules(d, s, debtPay(budget, d))).map((x) => x.paidOffBy).filter(Boolean) as ISODate[];
+  const debtFree = debts.some((d) => d.plans.some((p) => p.remaining > 0)) && ends.length ? ends.sort()[ends.length - 1] : undefined;
+
+  const offRecommended = advice.filter(isOffRecommended);
+  // Where what's owed came from: the bank connection, or the last balance you checked (a payment seen
+  // leaving your bank since then keeps it current, so it shows as synced on that day).
+  const sourcePill = (d: Debt) => {
+    // Someone you owe, or a loan from your salary: nothing to keep up to date.
+    if (d.payroll || d.kind === 'person') return null;
+    const sync = bankSync(budget, `debt:${d.id}`);
+    if (sync.linked) return <SyncPill source="bank" at={sync.at ?? d.balance?.asOf} />;
+    // The latest of: a document or balance you gave it, or a payment seen leaving your bank.
+    const seen = d.bankPayments?.[d.bankPayments.length - 1]?.date;
+    const planDays = d.rules === 'afterpay' || d.kind === 'bnpl' ? d.plans.map((p) => p.asOf) : [];
+    const at = [d.checkedOn, d.checked?.asOf, d.balance?.asOf, seen, ...planDays].filter(Boolean).sort().pop();
+    // A card's balance can still change on a sync (payments seen in ANZ; Gem links itself once added in Akahu).
+    const canSync = !!readBankConfig() && (d.kind === 'card' || d.kind === 'bnpl');
+    return at ? <SyncPill source="entered" at={at} canSync={canSync} /> : <SyncPill source="none" />;
+  };
+
+
+  return (
+    <>
+      <DayPicker dv={dv} title="Debts">
+        <div className="page-actions">
+          <PlanCheckButton count={check.questions.length} onClick={() => check.setOpen(true)} />
+          {debts.length > 1 && <ReorderToggle on={reorder} onChange={setReorder} />}
+          <button className="btn primary" onClick={() => setDebtModal({})}><Icon name="plus" /> Add debt</button>
+        </div>
+      </DayPicker>
+
+      <section className="stats">
+        <div className="stat">
+          <span className="small muted">{day === today ? 'Total owed today' : `Owed on ${fmtDay(day)}`}</span>
+          <b>{totalOnDay !== undefined ? cash(totalOnDay) : '—'}</b>
+          {day !== today && <span className="small muted">{day > today ? `projected · ${cash(totalOwed, { whole: true })} today` : totalOnDay === undefined ? 'no record that far back' : 'from your records'}</span>}
+        </div>
+        <div className="stat"><span className="small muted">Credit used</span><b>{totalLimit ? `${Math.round((cardOwed / totalLimit) * 100)}%` : '—'}</b><span className="small muted">{cash(cardOwed, { whole: true })} of {cash(totalLimit, { whole: true })}</span></div>
+        {advice.length > 0 && (
+          <div className="stat">
+            <span className="small muted">{fmtShort(nextPeriod.start)} pay sends</span>
+            <b>{cash(sendTotal)}</b>
+            <span className={`small ${sendTotal < recTotal ? 'neg' : 'muted'}`}>{sendTotal === recTotal ? 'as recommended' : `recommended ${cash(recTotal)}`}</span>
+          </div>
+        )}
+        <div className="stat"><span className="small muted">Debt-free by</span><b>{debtFree ? monthYear(debtFree) : totalOwed ? '—' : 'Now'}</b></div>
+      </section>
+
+      {/* Recommended against what's being sent, worked out for each debt on its own terms. */}
+      {offRecommended.length > 0 && (
+        <div className="tip between">
+          <span>
+            <b>{offRecommended.length === 1 ? `${offRecommended[0].debt.name} isn't` : `${offRecommended.length} debts aren't`} on the recommended amount</b> for your {fmtShort(nextPeriod.start)} pay
+            ({fmtShort(nextPeriod.start)} – {fmtShort(nextPeriod.end)}). Open a debt to see why.
+          </span>
+          <button className="btn small primary" onClick={() => applyRecommended(offRecommended)}>Use {offRecommended.length === 1 ? 'recommended' : 'all recommended'}</button>
+        </div>
+      )}
+
+      {debts.length === 0 && <p className="note">No debts yet. Add a card, Afterpay, a loan or someone you owe to plan its payments.</p>}
+
+      <CardColumns innerRef={flip.ref} className={reorder ? 'reordering' : undefined}>
+      {debts.map((d, i) => {
+        const acc = budget.accounts.find((a) => a.id === d.accountId) ?? (d.color ? { color: d.color } : undefined);
+        const schedules = debtSchedules(d, s, debtPay(budget, d));
+        const gem = d.rules === 'gem' && d.plans.length + unplanned(d) > 0 ? gemPlan(d, s, debtPay(budget, d)) : null;
+        const o = owed(d);
+        const oDay = owedOn(d);
+        // Looking at a later day: the limit used then, after the payments before it.
+        const used = d.limit ? Math.min(100, Math.max(0, ((oDay ?? o) / d.limit) * 100)) : 0;
+        const funded = plan.accounts.find((a) => a.account.id === d.accountId);
+        const isOpen = open.includes(d.id);
+        const adv = advice.find((a) => a.debt.id === d.id);
+        const diff = adv ? (adv.extra ? adv.usual : adv.sending) - adv.recommended : 0;
+        const upcoming = schedules.flatMap((x) => x.payments).filter((x) => x.date > day).sort((a, b) => a.date.localeCompare(b.date));
+        const nextAmt = upcoming[0] ? upcoming.filter((x) => x.date === upcoming[0].date).reduce((t, x) => t + x.amount, 0) : 0;
+        const offBy = schedules.map((x) => x.paidOffBy).filter(Boolean).sort().pop();
+        const perPay = adv ? adv.sending : d.payroll?.perPay;
+        return (
+          <section key={d.id} className="card acct" data-flip={d.id}>
+            <div className="acct-head">
+              <AccIcon color={acc?.color} name={d.kind === 'person' || d.payroll ? 'send' : 'card'} />
+              <div className="grow min0">
+                <h2 className="h2 clip">{d.name}</h2>
+                {/* Where its money waits until statement day is said under Details. */}
+                <p className="small muted clip">{KIND_LABEL[d.kind]}{d.rate ? ` · ${d.rate}% p.a.` : ''}</p>
+              </div>
+              <div className="acct-side">
+                {sourcePill(d)}
+                {reorder
+                  ? <MoveButtons name={d.name} first={i === 0} last={i === debts.length - 1} onMove={(dir) => move(d.id, dir)} />
+                  : <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${d.name}: balance, purchases, payments, details`} onClick={() => setEditDebt({ debt: d })}><Icon name="edit" size={14} /></button>}
+              </div>
+            </div>
+
+            {(
+                <div className="acct-fig">
+                  <b className="fig">{cash(day === today ? o : oDay ?? o)}</b>
+                  {day !== today && (
+                    <span className="xs muted note-line">{oDay !== undefined ? `${day > today ? 'Projected' : 'Owed'} ${fmtShort(day)} · ${cash(o)} today` : `No record for ${fmtShort(day)} · ${cash(o)} today`}</span>
+                  )}
+                </div>
+              )}
+
+            <div className="trio">
+              <div className="stat">
+                <span className="small muted">Next due</span>
+                <b>{upcoming[0] ? cash(nextAmt) : '—'}</b>
+                <span className="xs muted">{upcoming[0] ? fmtShort(upcoming[0].date) : 'none planned'}</span>
+              </div>
+              <div className="stat">
+                <span className="small muted">Each pay</span>
+                <b>{perPay !== undefined ? cash(perPay) : '—'}</b>
+                <span className={`xs ${diff < 0 && !adv?.extra ? 'neg' : 'muted'}`}>{d.payroll ? 'from salary' : !adv ? '' : adv.extra ? `incl. ${cash(adv.extra)} extra` : diff === 0 ? 'suggested' : diff < 0 ? `${cash(-diff)} under` : `${cash(diff)} over`}</span>
+              </div>
+              {d.limit ? (
+                <div className="stat">
+                  <span className="small muted">Available</span>
+                  <b className={d.limit - o < 0 ? 'neg' : ''}>{cash(d.limit - o, { whole: true })}</b>
+                  <span className="xs muted">of {cash(d.limit, { whole: true })}</span>
+                </div>
+              ) : (
+                <div className="stat">
+                  <span className="small muted">Paid off</span>
+                  <b>{o === 0 ? 'Done' : offBy ? monthYear(offBy) : '—'}</b>
+                  <span className="xs muted">{o === 0 ? 'nothing owed' : offBy ? 'at this rate' : 'no end date'}</span>
+                </div>
+              )}
+            </div>
+
+            <DetailsToggle open={isOpen} onChange={() => toggle(d.id)} />
+            <Collapse open={isOpen} stacked><FlatDetails.Provider value>
+            <div className="acct-body sections">
+            {d.payroll && <p className="small muted">Taken from your salary: about {cash(d.payroll.perPay)} each payday, before pay reaches you. Not part of the payday split.</p>}
+            {adv && (
+              <div className="stack gap-8">
+                <AllocationRow advice={adv} onApply={() => applyRecommended([adv])} />
+                <p className="small muted"><b>Why {cash(adv.recommended)}:</b> {adv.reason}</p>
+                <StatementDueLine debt={d} />
+              </div>
+            )}
+
+            <BalanceEditor debt={d} used={used} on={day > today ? day : undefined} onAddPlan={() => setPlanModal({ debt: d, prefill: unplanned(d) })} />
+
+            {gem && gem.perPay < gem.recommended && (
+              <p className="small error">At {cash(gem.perPay)} a pay, some interest-free plans won’t clear in time.</p>
+            )}
+
+            <DebtPlans debt={d} schedules={schedules} period={period} onEdit={(p) => setPlanModal({ debt: d, plan: p })} />
+
+            <DebtPayments debt={d} linked={bankSync(budget, `debt:${d.id}`).linked} />
+            <TransactionList items={d.transactions ?? []} pending={d.pending} card />
+            {!d.payroll && d.kind !== 'person' && <DebtPaydayHistory debt={d} />}
+
+            {!d.payroll && <DebtPayday debt={d} funded={funded} period={period} />}
+            </div>
+            </FlatDetails.Provider></Collapse>
+          </section>
+        );
+      })}
+      </CardColumns>
+
+      {debts.length > 0 && <DebtChart budget={budget} />}
+
+      {editDebt && (() => { const live = debts.find((x) => x.id === editDebt.debt.id); return live ? <DebtEditModal debt={live} tab={editDebt.tab} onClose={() => setEditDebt(null)} onDelete={(dd) => {
+        update((b) => {
+          b.debts = (b.debts ?? []).filter((x) => x.id !== dd.id);
+          const a = b.accounts.find((x) => x.id === dd.accountId);
+          if (a) a.archived = true;
+          return b;
+        });
+        setEditDebt(null);
+      }} /> : null; })()}
+      {check.open && <PlanCheckModal questions={check.questions} onClose={() => check.setOpen(false)} />}
+      {payModal && <PaymentModal debt={payModal} onClose={() => setPayModal(null)} />}
+      {planModal && <PlanModal debt={planModal.debt} plan={planModal.plan} prefill={planModal.prefill} onClose={() => setPlanModal(null)} />}
+      {debtModal && <DebtModal debt={debtModal.debt} onClose={() => setDebtModal(null)} onDelete={(d) => {
+        update((b) => {
+          b.debts = (b.debts ?? []).filter((x) => x.id !== d.id);
+          const a = b.accounts.find((x) => x.id === d.accountId);
+          if (a) a.archived = true;
+          return b;
+        });
+        setDebtModal(null);
+      }} />}
+    </>
+  );
+}
+
+/** Recommended vs allocated for a debt, editable in place, with a one-tap Apply. */
+function AllocationRow({ advice: a, onApply }: { advice: DebtAdvice; onApply: () => void }) {
+  const { update } = useBudget();
+  // The steady amount each pay; extra for this pay only is shown beside it.
+  const each = a.extra ? a.usual : a.sending;
+  const [text, setText] = useState(centsToInput(each));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => { if (!focused) setText(centsToInput(each)); }, [each, focused]);
+  const diff = each - a.recommended;
+
+  function commit() {
+    setFocused(false);
+    const c = parseMoney(text);
+    if (c === null || c < 0) { setText(centsToInput(each)); return; }
+    if (c === each) return;
+    // Typing an amount sets a fixed payday amount for this debt.
+    update((b) => {
+      const line = b.split.find((l) => l.accountId === a.debt.accountId);
+      if (line) { line.mode = 'fixed'; line.amount = c; delete line.auto; }
+      else b.split.push({ accountId: a.debt.accountId, amount: c, mode: 'fixed' });
+      return b;
+    });
+  }
+
+  return (
+    <div className="row wrap bottom gap-8">
+      <div className="stat tight" style={{ minWidth: 120 }}>
+        <span className="small muted">Recommended</span>
+        <b>{cash(a.recommended)}</b>
+      </div>
+      <label className="field" style={{ width: 150 }}>
+        <span>Sent each pay</span>
+        <input inputMode="decimal" value={text} aria-label={`${a.debt.name} amount each pay`}
+          onFocus={() => setFocused(true)} onChange={(e) => setText(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+          style={{ fontWeight: 600 }} />
+      </label>
+      {diff !== 0 && (
+        <>
+          <span className={`small ${diff < 0 ? 'neg' : 'muted'}`} style={{ paddingBottom: 12 }}>
+            {diff < 0 ? `${cash(-diff)} under` : `${cash(diff)} over`}
+          </span>
+          <button className="btn primary" onClick={onApply}>Use {cash(a.recommended)}</button>
+        </>
+      )}
+      {diff === 0 && <span className="small muted" style={{ paddingBottom: 12 }}>As recommended</span>}
+      {a.extra ? <span className="small muted" style={{ paddingBottom: 12, flexBasis: '100%' }}>Plus {cash(a.extra)} extra this pay only, so {cash(a.sending)} goes to {a.debt.name}. It comes off what's owed in the forecast.</span> : null}
+    </div>
+  );
+}
