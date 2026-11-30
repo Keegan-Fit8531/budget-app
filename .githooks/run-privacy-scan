@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Runs scripts/privacy-scan.ts for the git hooks here (switched on by npm install: package.json "prepare").
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if [ ! -x node_modules/.bin/vite-node ]; then
+  echo "Privacy check: run npm install first (it can't check this without it)." >&2
+  exit 1
+fi
+exec node_modules/.bin/vite-node scripts/privacy-scan.ts -- "$@"

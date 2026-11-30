@@ -29,7 +29,7 @@ export const FUEL_SHOPS = /z energy|\bmobil\b|\bbp\b|gull|caltex|waitomo|\bnpd\b
 export const EXPORT_CODE = /^(?:VT|DD|DC|AP|AT|EP|IF|BP(?! (?:CONNECT|2GO|EXPRESS|FUEL)\b)) /;
 
 /** Shop name patterns, in order (the first that matches wins), with a tidy name for the shop. */
-const RULES: [RegExp, SpendCategory, string?][] = [
+export const RULES: [RegExp, SpendCategory, string?][] = [
   [/payment received|thank you|\btfr\b|transfer|internet banking|online banking|automatic payment|\bA\/P\b|direct credit|salary|wages/i, 'transfers'],
   // Money put into an investment or savings fund (Kernel's custodian, Sharesies…) is saved, not spent.
   [/custodial|\bkernel\b|sharesies|simplicity|investnow|\bkiwisaver\b/i, 'transfers'],

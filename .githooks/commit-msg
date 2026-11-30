@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stops a commit whose message has private data or a key (scripts/privacy-scan.ts).
+exec "$(dirname "$0")/run-privacy-scan" --commit-msg "$1"
