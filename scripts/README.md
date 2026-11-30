@@ -6,6 +6,7 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 (the privacy checks stop it; make numbers up: `src/testing/fixtures.ts`).
 
 ## Files
+- `real-budget.md`: reading the real budget (`../budget-data`) and trying a change on it: matching it to GitHub, NZ dates, the gotchas, and a throwaway `_try.ts`.
 - `uses.mjs`: `npm run uses -- <name>` lists every file and line in `src/` that uses a function, type or field; `npm run uses -- engine/envelope.ts` does it for each thing a file exports. A whole-word search, so a field with the same name shows up too. Tests are listed apart.
 - `inspect.ts`: `npm run inspect -- [account] [--today YYYY-MM-DD] [--file path]` prints the real budget (`../budget-data/budget.json` by default) as the app loads and sees it (`src/state/upgrade.ts`, `src/testing/inspect.ts`). Read-only.
 - `screenshot.mjs`: `npm run screenshot -- '#/accounts' [--today …] [--file …] [--width 400] [--dark] [--out file.png]` pictures a page of the running dev server (`npm run dev` first) holding the real budget, in NZ time, and prints where it saved it. Options below.
@@ -14,17 +15,6 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 - `privacy-scan.ts`, `privacy-hook.sh`: the privacy checks (`src/testing/README.md`) before a commit or push (git: `.githooks/`, on after `npm install`) and before Claude Code sends text out (gh, curl, a GitHub tool). `-- --why <file:line>`: what a flagged line matched.
 - `copy-ocr.mjs`: copies Tesseract.js and its English data into `public/ocr/` (git-ignored) for the on-device reader. Runs before `npm run dev` and `npm run build`.
 - `crawl.mjs`: `npm run crawl -- savings[,planner]` (options in its header, as `screenshot.mjs`) clicks everything on a page of the dev server and in each pop-up it opens, then lists errors, odd text (NaN, undefined) and sideways overflow. Confirm prompts are answered No. A page takes about 2 minutes: run it in the background.
-
-## Reading the real budget
-- Match `../budget-data` to GitHub first (`git -C ../budget-data fetch origin main && git -C ../budget-data checkout -B main origin/main`): the app saves to `main`. Not `pull`: the history can be rewritten, so a pull stops ("divergent branches").
-  `inspect`'s first line says when that copy was saved: older than the owner's screenshot means the browser has changes the repo hasn't got.
-- Give `--today` as the NZ date: this container's clock is UTC, a day behind NZ until 1pm.
-- A bill "to come" that's already gone was often paid on the EFTPOS card under a cut-off name ("Paypal *Canv"): look in `inspect -- weekly` for it and its make-up transfer.
-- Every save is a commit, so compare saves to see what an upload or tap changed: `git -C ../budget-data show <commit>:budget.json | jq '.debts[] | select(.id=="gem")'`.
-  One field across the last saves: `for c in $(git -C ../budget-data log --format=%h -20); do git -C ../budget-data show $c:budget.json | jq -c .billChecks; done`.
-- `inspect -- gem` shows a debt's payday account, not its plans: query them with `jq '.debts[]|select(.id=="gem")|{balance,plans,pending,t:.transactions[-20:]}' ../budget-data/budget.json`, or as the app loads it with `_try.ts` (below).
-- A jump in one pay (a debt's amount in one month) is often a one-pay amount, not the rules: `jq .overrides`. The owner resets it in that pay's "What's different this pay". The clone is shallow: `fetch --unshallow` before searching old saves.
-- To see a state the real budget isn't in yet (a card newly linked, a pending payment), make a changed copy in your scratchpad with `jq` and pass it with `--file`.
 
 ## Screenshot options
 - The Planner opens on the next pay: `--click '[aria-label="Previous pay period"]'` for the pay you're in.
@@ -37,19 +27,5 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 ## Checking a deploy with live
 - Built JSX text is split up, and comments are dropped: search a CSS class, a string prop (`sub="…"`), a `localStorage` key or a string from a `.ts` file, exactly as the code has it (`/plan transfer/i`, not "PLAN TRANSFER" from a comment), or `--wait` runs 8 minutes for nothing.
 - It also finds text the old build had, so pick something new to this change, and check the file it names (`assets/index-….js`) differs from before the merge: the same name means the deploy hasn't finished. The app keeps an offline copy (`public/sw.js`), so a phone can need a reopen before it shows it.
-
-## Trying a change on the real budget
-To see what an answer or a change would do ("what if Bill check is answered Still to send?"), or old vs new figures pay by pay, write a throwaway
-`scripts/_try.ts` (vite-node won't load a file outside the repo), run it with `npx vite-node scripts/_try.ts`, then delete it (it prints the owner's money; it's git-ignored, but lint still fails on an `any`):
-```ts
-import { readFileSync } from 'node:fs';
-import { bringUpToDate } from '../src/state/upgrade';
-let b = bringUpToDate(JSON.parse(readFileSync('../budget-data/budget.json', 'utf8')));
-// change it as the app would (call a check's apply/undo, set a field), then look with a fresh copy:
-b = structuredClone(b); // matching results are cached per budget object, so clone after each change
-```
-Then call what you need (`billTracker`, `billChecks`, `recordCardPayments`…) with a fixed `today`; code that reads `todayISO()` itself (Gem's hold top-up) needs `Date` pinned as `scripts/inspect.ts` does.
-For anything a sync changes (`applyBank`), run it twice, then load the result again (`bringUpToDate(JSON.parse(JSON.stringify(b)))`): if the figures move, they'll drift on every sync.
-A bank reply for a linked card can be rebuilt from what's saved (`accounts: [{ id, type: 'CREDITCARD', balance: -owed, … }]`, `pending` from `debt.pending`).
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).
