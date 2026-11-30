@@ -5,10 +5,11 @@
 //   --commit-msg <file> the commit's message
 //   --push              before a push: every commit going up (git gives them on stdin), lines later deleted included
 //   --hook              a Claude Code PreToolUse event on stdin: the command or tool input, and files it sends
+//   --why <file:line>   what on that line matched, and as what: prints the value, so only in your own terminal
 // Prints where ("file:line (kind)", never the value) and stops the commit, push or command.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { commitsText, problems } from '../src/testing/privacyScan';
+import { allTerms, commitsText, problems } from '../src/testing/privacyScan';
 
 const mode = process.argv.find((a) => a.startsWith('--') && a !== '--') ?? '';
 const stdin = () => { try { return readFileSync(0, 'utf8'); } catch { return ''; } };
@@ -54,6 +55,13 @@ else if (mode === '--commit-msg') {
   const f = process.argv[process.argv.indexOf('--commit-msg') + 1];
   found = problems({ 'the commit message': readFileSync(f, 'utf8').split('\n').filter((l) => !l.startsWith('#')).join('\n') });
 } else if (mode === '--push') found = push();
+else if (mode === '--why') {
+  // "/src/x.ts:53" as the checks print it (from the repo's root), or any path.
+  const [, file, n] = (process.argv[process.argv.indexOf('--why') + 1] ?? '').match(/^(.*):(\d+)$/) ?? [];
+  const line = readFileSync(existsSync(file) ? file : file.replace(/^\//, ''), 'utf8').split('\n')[Number(n) - 1] ?? '';
+  for (const { kind, re } of allTerms()) for (const m of line.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`))) console.log(`${kind}: ${JSON.stringify(m[0])}`);
+  process.exit(0);
+}
 else if (mode === '--hook') {
   const r = hook();
   if (r.found.length) {
@@ -62,7 +70,7 @@ else if (mode === '--hook') {
   }
   process.exit(0);
 } else {
-  console.error('Use --staged, --commit-msg <file>, --push or --hook (see the top of this file).');
+  console.error('Use --staged, --commit-msg <file>, --push, --hook or --why <file:line> (see the top of this file).');
   process.exit(2);
 }
 
