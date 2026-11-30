@@ -58,7 +58,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   const funded = !avg ? a.funded : isPay ? leftover : split ? v(a.funded) : v(planned?.get(a.account.id)?.sent ?? 0);
   const need = split ? v(a.need) : longRun ? v(planned?.get(a.account.id)?.need ?? 0) : a.need;
   // With a balance entered, the pill shows what the account ends the period with —
-  // after reserving unspent month envelopes (Gas assumed spent this month).
+  // after reserving unspent month envelopes (Gas assumed spent this pay).
   const rawEnds = !avg ? a.endBalance : undefined;
   // Envelope money is assumed spent: unspent now, and (a later pay) what each payday till then funds.
   const gasHeld = rawEnds !== undefined ? envelopeSpentBy(budget, a.account.id, period.end, today) : 0;
@@ -219,7 +219,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
                       <span className="cost-name">{r.name}</span>
                       <span className="cost-meta muted">
                         {r.envelope
-                          ? `${r.span === 'week' ? 'Week' : r.span === 'fortnight' ? 'Fortnight' : 'Month'} envelope${r.envelopeBudget ? ` ${cash(r.envelopeBudget)}` : ''} · resets each ${r.span ?? 'month'} · leftover is yours`
+                          ? `${r.span === 'week' ? 'Week' : r.span === 'fortnight' ? 'Fortnight' : 'Pay'} envelope${r.envelopeBudget ? ` ${cash(r.envelopeBudget)}` : ''} · resets each ${r.span === 'week' || r.span === 'fortnight' ? r.span : 'payday'} · leftover is yours`
                           : r.aside
                           ? `Put aside on payday, stays in the account${r.maxSaved ? ` · max ${cash(r.maxSaved)}` : ''}`
                           : same ? `${r.dates.length} × ${cash(each, { whole: each % 100 === 0 })}` : r.dates.length === 1 ? fmtShort(r.dates[0]) : `${r.dates.length} payments`}

@@ -1,30 +1,42 @@
-import { addDays, diffDays, fmtShort, monthName, todayISO, type ISODate } from '../core/dates';
+import { addDays, diffDays, fmtShort, todayISO, type ISODate } from '../core/dates';
 import { periodContaining } from './periods';
 import { envelopeBudget, envelopeSpan, envelopeWindow, isEnvelope } from './setAside';
-import { envelopesAt, purchaseEnvelope } from './envelopeMatch';
+import { envelopesAt, isTransferOut, purchaseEnvelope, transferEnvelope, transferKey, txnsIn } from './envelopeMatch';
 export { envelopesAt, guessTransfer, isTransferOut, matchesEnvelope, purchaseEnvelope, transferKey, type TransferGuess } from './envelopeMatch';
 import { shopMap } from '../features/insights/logic/spending';
-import { isTransferOut, transferEnvelope, txnsIn } from './envelopeMatch';
 import type { Budget, Cents, EnvelopeSpan, Item, Txn } from '../core/types';
 
 export {
-  envelopeBudget, envelopeOn, envelopePerPay, envelopeSpan, envelopesOn, envelopeWindow, hasEnvelopes, paydaysInMonth,
+  envelopeBudget, envelopeOn, envelopePerPay, envelopeSpan, envelopesOn, envelopeWindow, hasEnvelopes, spanWord,
 } from './setAside';
 
-/** Purchases (and transfers you counted for it) on the account in one span that count against the envelope. */
+/**
+ * Purchases (and transfers you counted for it) on the account in one span that count against the envelope.
+ * A transfer the app only guessed stops counting once the span's budget is used up: Food's $200 moved, then
+ * a 17c top-up near a shop isn't Food going over (the allowance paid the rest). One you chose always counts.
+ */
 export function envelopeTxns(b: Budget, item: Item, { from, to }: { from: ISODate; to: ISODate }): Txn[] {
   const mine = shopMap(b);
-  return txnsIn(b, item.accountId, from, to).filter((t) => isTransferOut(t, mine)
-    ? transferEnvelope(b, item.accountId, t, mine) === item.id
-    : purchaseEnvelope(envelopesAt(b, item.accountId, t.date), t, mine)?.id === item.id);
+  const budget = envelopeBudget(item);
+  let spent = 0;
+  const out: Txn[] = [];
+  for (const t of txnsIn(b, item.accountId, from, to).reverse()) {
+    if (isTransferOut(t, mine)) {
+      if (transferEnvelope(b, item.accountId, t, mine) !== item.id) continue;
+      if (spent >= budget && b.envelopeTransfers?.[transferKey(item.accountId, t)] === undefined) continue;
+    } else if (purchaseEnvelope(envelopesAt(b, item.accountId, t.date), t, mine)?.id !== item.id) continue;
+    spent -= t.amount;
+    out.push(t);
+  }
+  return out.reverse();
 }
 
 export interface EnvelopeStatus {
   item: Item;
-  /** The span being tracked (this week, fortnight or calendar month). */
+  /** The span being tracked (this week, fortnight or pay). */
   from: ISODate;
   to: ISODate;
-  /** "November", or "21 Nov – 27 Nov" for a week or fortnight. */
+  /** "21 Nov – 27 Nov". */
   label: string;
   /** How long it lasts before starting fresh. */
   span: EnvelopeSpan;
@@ -35,7 +47,7 @@ export interface EnvelopeStatus {
   txns: Txn[];
   /**
    * Weeks or fortnights still to start before payday: this pay funded them too (Food $200/week on a
-   * 5-Thursday pay put $1,000 in), so that money is spoken for as well. 0 for a month envelope.
+   * 5-Thursday pay put $1,000 in), so that money is spoken for as well. 0 for a month (pay) envelope.
    */
   laterCount: number;
   later: Cents;
@@ -43,7 +55,7 @@ export interface EnvelopeStatus {
 
 /** Budget / spent / left for one envelope in the span (week, fortnight or month) holding `today`. */
 export function envelopeStatus(b: Budget, item: Item, today: ISODate = todayISO()): EnvelopeStatus {
-  const { from, to } = envelopeWindow(item, today);
+  const { from, to } = envelopeWindow(item, today, b.settings);
   const span = envelopeSpan(item);
   const budget = envelopeBudget(item);
   const txns = envelopeTxns(b, item, { from, to });
@@ -59,7 +71,7 @@ export function envelopeStatus(b: Budget, item: Item, today: ISODate = todayISO(
     item,
     from,
     to,
-    label: span === 'month' ? monthName(from) : `${fmtShort(from)} – ${fmtShort(to)}`,
+    label: `${fmtShort(from)} – ${fmtShort(to)}`,
     span,
     budget,
     spent,

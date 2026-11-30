@@ -162,12 +162,12 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
       const info = spareInfo(b, id, period, 12, today);
       if (!info) { notSpare.push({ accountId: id, name, reason: 'No balance entered in Accounts, so the app can\u2019t tell if it has spare money.' }); continue; }
       if (protectedIds.has(id)) { notSpare.push({ accountId: id, name, reason: 'It\u2019s short this pay, so it was topped up instead.' }); continue; }
-      // Unspent envelope budget (Gas left this month, Food left this week) is spoken for until it resets.
+      // Unspent envelope budget (Gas left this pay, Food left this week) is spoken for until it resets.
       const heldEnv = envelopeHeld(b, id, today);
       const spare = Math.max(0, info.spare - heldEnv);
       if (spare <= 0) {
         if (heldEnv > 0) {
-          notSpare.push({ accountId: id, name, reason: `What's left covers what's still budgeted in its envelopes (e.g. Gas this month) — leftover when each resets is yours.` });
+          notSpare.push({ accountId: id, name, reason: `What's left covers what's still budgeted in its envelopes (e.g. Gas this pay) — leftover when each resets is yours.` });
           continue;
         }
         // Steady accounts (e.g. rent) build a buffer for pays with an extra week: that money is spoken for.

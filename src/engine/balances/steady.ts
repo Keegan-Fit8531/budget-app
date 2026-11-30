@@ -101,7 +101,7 @@ export function runStart(b: Budget, accountId: string, today: ISODate, useBalanc
     // Payday morning before the split lands: count the deposit so later pays aren't topped up for a false short.
     const p = periodContaining(known.asOf, b.settings);
     const pending = depositPending(b, accountId, known) ? depositSansBalance(b, accountId, p) : 0;
-    // Envelope money still unspent (Food shop's later weeks, this month's gas) will be spent before the
+    // Envelope money still unspent (Food shop's later weeks, this pay's gas) will be spent before the
     // next payday: it's spoken for, not a cushion. Counted as spare, an envelope account's next pay sent almost nothing.
     const held = envelopeHeld(b, accountId, known.asOf) + unpaidByBalanceDay(b, accountId, known.asOf, today)
       + (capped !== undefined ? Math.min(capped, asideSpareNow(b, accountId, known.asOf) ?? 0) : 0);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { convert } from '../engine/frequency';
-import { envelopeBudget, setAsidePerPay } from '../engine/setAside';
+import { envelopeBudget, setAsidePerPay, spanWord } from '../engine/setAside';
 import { addDays, todayISO, weekday, WEEKDAY_NAMES } from '../core/dates';
 import { amountError, cash, centsToInput, parseMoney } from '../core/money';
 import { newId, useBudget } from '../state/store';
@@ -18,7 +18,7 @@ const FREQS: { v: Frequency; label: string }[] = [
 const SPANS: { v: EnvelopeSpan; label: string }[] = [
   { v: 'week', label: 'Week' },
   { v: 'fortnight', label: 'Fortnight' },
-  { v: 'month', label: 'Month' },
+  { v: 'month', label: 'Pay (monthly)' },
 ];
 
 export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId?: string; onClose: () => void }) {
@@ -140,11 +140,11 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
         <label className="check-row" style={{ alignItems: 'flex-start' }}>
           <input type="checkbox" checked={envelope} disabled={aside} onChange={(e) => { setEnvelope(e.target.checked); if (e.target.checked) setAside(false); }} style={{ width: 20, height: 20, flex: 'none', marginTop: 2, accentColor: 'var(--brand)' }} />
           <span>
-            Put aside for the {envOn ? span : 'week, fortnight or month'}
+            Put aside for the {envOn ? spanWord(span) : 'week, fortnight or pay'}
             <span className="small muted block">
               {envOn && cents !== null && cents > 0
-                ? <>This {span}’s budget is <b>{cash(envelopeBudget({ amount: cents, frequency: freq, envelope: span }))}</b>. Payday funds it; bank purchases that match (e.g. supermarkets for Food, fuel for Gas) count against it. What’s left at the end of the {span} is yours — it doesn’t roll over.</>
-                : 'For everyday spending like food or gas: set a total for the week, fortnight or month, track what is left from synced purchases, and keep any leftover as spare when it ends.'}
+                ? <>This {spanWord(span)}’s budget is <b>{cash(envelopeBudget({ amount: cents, frequency: freq, envelope: span }))}</b>. Payday funds it; bank purchases that match (e.g. supermarkets for Food, fuel for Gas) count against it. What’s left at the end of the {spanWord(span)} is yours — it doesn’t roll over.</>
+                : 'For everyday spending like food or gas: set a total for the week, fortnight or pay, track what is left from synced purchases, and keep any leftover as spare when it ends.'}
             </span>
           </span>
         </label>
@@ -183,7 +183,7 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
         )}
       </div>
       {keep ? <p className="small muted">Starts on the first payday on or after this date.</p> : null}
-      {envOn && span === 'month' ? <p className="small muted">Budget resets each calendar month. Leftover at month end is spare to spend on yourself.</p> : null}
+      {envOn && span === 'month' ? <p className="small muted">Budget runs payday to payday. Leftover when the next pay comes is spare to spend on yourself.</p> : null}
       {envOn && span !== 'month' && start ? <p className="small muted">Each {span} runs {WEEKDAY_NAMES[weekday(start)]} to {span === 'fortnight' ? 'the ' : ''}{WEEKDAY_NAMES[weekday(addDays(start, -1))]}{span === 'fortnight' ? ' after next' : ''}, counting from this date. Leftover when it ends is spare to spend on yourself.</p> : null}
       {!keep && !envOn && (freq === 'weekly' || freq === 'fortnightly') ? <p className="small muted">Repeats on the same weekday as the first date.</p> : null}
       {!keep && !envOn && freq === 'monthly' ? <p className="small muted">Repeats on the same day each month (or the last day in shorter months).</p> : null}

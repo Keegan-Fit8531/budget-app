@@ -9,6 +9,8 @@ export interface PrivateTerm { kind: string; re: RegExp }
 
 /** Names that are also everyday words: a person called Will mustn't fail every "will" (or Math.max). */
 const COMMON_WORDS = new Set(['will', 'max', 'mark', 'bill', 'may', 'june', 'april', 'august', 'grace', 'rose', 'page', 'jack', 'frank', 'art', 'ray', 'hope', 'joy', 'sky', 'dawn', 'summer', 'river', 'pay', 'card', 'rent']);
+/** Shop keys that are ordinary words the code uses anyway (Insights' transport rule says "public transport"). */
+const COMMON_PHRASES = new Set(['public transport']);
 /** Words a pay deposit's description has that aren't the employer. */
 const PAY_WORDS = new Set(['salary', 'wages', 'payroll', 'direct', 'credit', 'deposit', 'limited', 'company', 'transfer', 'payment', 'from']);
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -81,7 +83,7 @@ export function privateTerms(b: unknown, extraWords: string[] = []): PrivateTerm
   const shops = { ...obj(root.shopGuesses), ...obj(root.shopCategories) };
   for (const [key, category] of Object.entries(shops)) {
     const parts = key.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!parts.every((w) => /^[a-z][a-z'-]*$/.test(w)) || own.has(key.toLowerCase())) continue;
+    if (!parts.every((w) => /^[a-z][a-z'-]*$/.test(w)) || own.has(key.toLowerCase()) || COMMON_PHRASES.has(parts.join(' '))) continue;
     const person = category === 'transfers' || category === 'other';
     if (parts.length === 1 && person && parts[0].length >= 3) words.add(parts[0]);
     else if (parts.length > 1 && (parts.every((w) => w.length >= 4) || (person && parts.every((w) => w.length >= 3)))) phrases.add(parts.join(' '));

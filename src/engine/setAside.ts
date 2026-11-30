@@ -1,8 +1,8 @@
-import { addDays, addMonths, dateInMonth, daysInMonth, diffDays, todayISO, type ISODate } from '../core/dates';
+import { addDays, diffDays, todayISO, type ISODate } from '../core/dates';
 import { debtPaymentsIn } from '../features/debts/logic/funding';
 import type { Budget, Cents, EnvelopeSpan, Item } from '../core/types';
 import { convert } from './frequency';
-import { type PayRules, periodContaining, shiftPeriod } from './periods';
+import { type PayRules, periodContaining } from './periods';
 import { itemDates } from './occurrences';
 
 // ---------- Money put aside ----------
@@ -143,8 +143,15 @@ export function asideSplit(b: Pick<Budget, 'items'>, accountId: string, amount: 
   return out.filter((x) => x.amount > 0);
 }
 
-/** How long an envelope lasts before it starts fresh (a calendar month, week or fortnight). */
+/**
+ * How long an envelope lasts before it starts fresh. 'month' is a pay (payday to the day before the next):
+ * pay comes monthly, and the gas a pay sends is spent across that pay, so on 1 Dec the 19 Nov pay's fills
+ * still count. 'week' / 'fortnight' are counted from the item's start.
+ */
 export const envelopeSpan = (item: Pick<Item, 'envelope'>): EnvelopeSpan => item.envelope ?? 'month';
+
+/** The span in words, for "this pay", "this week". */
+export const spanWord = (span: EnvelopeSpan): string => (span === 'month' ? 'pay' : span);
 
 const SPAN_DAYS = { week: 7, fortnight: 14 } as const;
 
@@ -153,64 +160,35 @@ export function envelopeBudget(item: Pick<Item, 'amount' | 'frequency' | 'envelo
   return item.frequency === 'once' ? item.amount : convert(item.amount, item.frequency, envelopeSpan(item));
 }
 
-/** First and last day of a calendar month ("YYYY-MM"). */
-function calendarMonthRange(ym: string): { from: ISODate; to: ISODate } {
-  const [y, m] = ym.split('-').map(Number);
-  return { from: `${ym}-01`, to: dateInMonth(y, m - 1, daysInMonth(y, m - 1)) };
-}
-
 /**
- * The span of an envelope that holds `date`: its calendar month, or the week / fortnight counted from
- * the item's start (a weekly envelope starting on a Thursday runs Thursday to Wednesday).
+ * The span of an envelope that holds `date`: its pay period ('month'), or the week / fortnight counted
+ * from the item's start (a weekly envelope starting on a Thursday runs Thursday to Wednesday).
  */
-export function envelopeWindow(item: Pick<Item, 'start' | 'envelope'>, date: ISODate): { from: ISODate; to: ISODate } {
+export function envelopeWindow(item: Pick<Item, 'start' | 'envelope'>, date: ISODate, s: PayRules): { from: ISODate; to: ISODate } {
   const span = envelopeSpan(item);
-  if (span === 'month') return calendarMonthRange(date.slice(0, 7));
+  if (span === 'month') { const p = periodContaining(date, s); return { from: p.start, to: p.end }; }
   const len = SPAN_DAYS[span];
   const from = addDays(item.start, Math.floor(diffDays(item.start, date) / len) * len);
   return { from, to: addDays(from, len - 1) };
 }
 
-/** Paydays whose actual pay date falls in this calendar month. */
-export function paydaysInMonth(ym: string, s: PayRules): ISODate[] {
-  const { from, to } = calendarMonthRange(ym);
-  const out: ISODate[] = [];
-  let p = periodContaining(from, s);
-  if (p.start < from) p = shiftPeriod(p, 1, s);
-  for (; p.start <= to; p = shiftPeriod(p, 1, s)) out.push(p.start);
-  return out;
-}
-
 /**
- * What a payday puts into an envelope. A month envelope: an even share of the calendar month's budget
- * across the paydays in that month (last payday gets any remainder), and the whole of the next month's when
- * that month has no payday of its own (paid on the 31st: 31 Jan a Sunday moves to Mon 1 Feb, so January has
- * none, and the 31 Dec pay that runs through it funds it). A week or fortnight envelope: the budget of every
- * week / fortnight that starts in this pay (from the item's start, up to its end).
+ * What a payday puts into an envelope. A month envelope: its budget, when it runs at some point in the
+ * pay. A week or fortnight envelope: the budget of every week / fortnight that starts in this pay (from
+ * the item's start, up to its end).
  */
 export function envelopePerPay(item: Item, payday: ISODate, s: PayRules): Cents {
   if (!isEnvelope(item)) return 0;
+  const p = periodContaining(payday, s);
+  if (p.start !== payday) return 0;
   const span = envelopeSpan(item);
-  if (span !== 'month') {
-    const p = periodContaining(payday, s);
-    if (p.start !== payday) return 0;
-    const len = SPAN_DAYS[span];
-    let from = envelopeWindow(item, payday).from;
-    if (from < payday) from = addDays(from, len);
-    let count = 0;
-    for (; from <= p.end && (!item.end || from <= item.end); from = addDays(from, len)) if (from >= item.start) count++;
-    return count * envelopeBudget(item);
-  }
-  if (item.start > payday || (item.end && payday > item.end)) return 0;
-  const budget = envelopeBudget(item);
-  const pays = paydaysInMonth(payday.slice(0, 7), s);
-  const i = pays.indexOf(payday);
-  if (i < 0) return 0;
-  const each = Math.floor(budget / pays.length);
-  if (i < pays.length - 1) return each;
-  const next = addMonths(`${payday.slice(0, 7)}-01`, 1);
-  const alsoNext = !paydaysInMonth(next.slice(0, 7), s).length && (!item.end || item.end >= next);
-  return budget - each * (pays.length - 1) + (alsoNext ? budget : 0);
+  if (span === 'month') return item.start > p.end || (item.end && item.end < p.start) ? 0 : envelopeBudget(item);
+  const len = SPAN_DAYS[span];
+  let from = envelopeWindow(item, payday, s).from;
+  if (from < payday) from = addDays(from, len);
+  let count = 0;
+  for (; from <= p.end && (!item.end || from <= item.end); from = addDays(from, len)) if (from >= item.start) count++;
+  return count * envelopeBudget(item);
 }
 
 /** Envelope amounts a payday funds in an account. */
