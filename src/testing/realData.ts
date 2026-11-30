@@ -5,6 +5,8 @@
 // Read only by tests: nothing here ships in the app.
 // ---------------------------------------------------------------------------------------------
 
+import { categorize, RULES } from '../features/insights/logic/spending';
+
 export interface PrivateTerm { kind: string; re: RegExp }
 
 /** Names that are also everyday words: a person called Will mustn't fail every "will" (or Math.max). */
@@ -83,6 +85,8 @@ export function privateTerms(b: unknown, extraWords: string[] = []): PrivateTerm
     const parts = key.toLowerCase().split(/\s+/).filter(Boolean);
     if (!parts.every((w) => /^[a-z][a-z'-]*$/.test(w)) || own.has(key.toLowerCase())) continue;
     const person = category === 'transfers' || category === 'other';
+    // A shop the app's own rules already name is a public one ("public transport" of AT Public Transport).
+    if (!person && (categorize(key).category !== 'other' || RULES.some(([re]) => re.source.toLowerCase().includes(key.toLowerCase())))) continue;
     if (parts.length === 1 && person && parts[0].length >= 3) words.add(parts[0]);
     else if (parts.length > 1 && (parts.every((w) => w.length >= 4) || (person && parts.every((w) => w.length >= 3)))) phrases.add(parts.join(' '));
   }
