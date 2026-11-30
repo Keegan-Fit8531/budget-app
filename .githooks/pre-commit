@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stops a commit that adds private data, a key or a data file (scripts/privacy-scan.ts).
+exec "$(dirname "$0")/run-privacy-scan" --staged

@@ -33,3 +33,26 @@ public/ocr/
 
 # Throwaway "try a change on the real budget" script (scripts/README.md): it prints the owner's money.
 scripts/_try.ts
+
+# Never in the repo (it's public): keys, bank exports, documents, photos and screenshots, saved budgets.
+# src/testing/privacy.test.ts and the git hooks in .githooks/ check for these too, even when forced in.
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+CLAUDE.local.md
+*.csv
+*.tsv
+*.ofx
+*.qif
+*.qfx
+*.pdf
+*.xls
+*.xlsx
+*.heic
+*.jpg
+*.jpeg
+*.webp
+*.png
+!public/*.png
+budget*.json

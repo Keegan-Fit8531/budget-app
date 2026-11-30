@@ -32,7 +32,7 @@ src/
 ```
 
 Outside `src/`: `public/` (icons, manifest, `sw.js`; no README, as all of it is published), `scripts/` (dev tools, own README),
-`.github/workflows/` (`checks.yml` tests every PR; `pages.yml` tests, then deploys `main`), `.claude/settings.json` (the Stop hook).
+`.github/workflows/` (`checks.yml` tests every PR; `pages.yml` tests, then deploys `main`), `.claude/settings.json` (the Stop and privacy hooks), `.githooks/` (privacy checks before a commit or push).
 
 ## Where to look
 

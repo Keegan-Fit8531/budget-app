@@ -2,8 +2,8 @@
 
 Node scripts run by `npm` (see `package.json`), not part of the app itself.
 
-`inspect` and `screenshot` show the owner's own money: read the output, but never paste it into commits, PRs,
-code or test fixtures (make up the numbers there, as `src/testing/fixtures.ts` does).
+`inspect` and `screenshot` show the owner's own money: never paste it into the repo, a commit or a PR
+(the privacy checks stop it; make numbers up, as `src/testing/fixtures.ts` does).
 
 ## Files
 - `uses.mjs`: `npm run uses -- <name>` lists every file and line in `src/` that uses a function, type or field; `npm run uses -- engine/envelope.ts` does it for each thing a file exports. A whole-word search, so a field with the same name shows up too. Tests are listed apart.
@@ -11,6 +11,7 @@ code or test fixtures (make up the numbers there, as `src/testing/fixtures.ts` d
 - `screenshot.mjs`: `npm run screenshot -- '#/accounts' [--today …] [--file …] [--width 400] [--dark] [--out file.png]` pictures a page of the running dev server (`npm run dev` first) holding the real budget, in NZ time, and prints where it saved it. Options below.
 - `live.mjs`: `npm run live -- <text> [--wait]` says whether some text is in the published app's code or stylesheet; `--wait` checks every 10s for up to 8 minutes.
 - `stop-checks.sh`: the Stop hook (`.claude/settings.json`): when an agent finishes, runs tests, type-check and lint (about 10s) and hands failures back. Skips when nothing changed since its last pass (`.git/claude-checks-passed`); after 3 blocks in a row it lets the agent stop.
+- `privacy-scan.ts`, `privacy-hook.sh`: the privacy checks (`src/testing/README.md`) before a commit or push (git: `.githooks/`, on after `npm install`) and before Claude Code sends text out (gh, curl, a GitHub tool).
 - `copy-ocr.mjs`: copies Tesseract.js and its English data into `public/ocr/` (git-ignored) for the on-device reader. Runs before `npm run dev` and `npm run build`.
 - `crawl.mjs`: `npm run crawl -- savings[,planner]` (options in its header, as `screenshot.mjs`) clicks everything on a page of the dev server, and in each pop-up it opens, and lists errors, odd text (NaN, undefined) and sideways overflow. Confirm prompts are answered No. A page takes about 2 minutes: run it in the background.
 
@@ -21,7 +22,6 @@ code or test fixtures (make up the numbers there, as `src/testing/fixtures.ts` d
 - A bill "to come" that's already gone was often paid on the EFTPOS card under a cut-off name ("Paypal *Canv"): look in `inspect -- weekly` for it and its make-up transfer.
 - Every save is a commit, so compare saves to see what an upload or tap changed: `git -C ../budget-data show <commit>:budget.json | jq '.debts[] | select(.id=="gem")'`.
   One field across the last saves: `for c in $(git -C ../budget-data log --format=%h -20); do git -C ../budget-data show $c:budget.json | jq -c .billChecks; done`.
-- A synced balance already has pending transactions out (don't take them off again), and can be ahead of its transactions (`services/bank/README.md`). A card is the other way round: the bank leaves pending purchases out, and the app adds `Debt.pending` back.
 - `inspect -- gem` shows a debt's payday account, not its plans: query them with `jq '.debts[]|select(.id=="gem")|{balance,plans,pending,t:.transactions[-20:]}' ../budget-data/budget.json`, or as the app loads it with `_try.ts` (below).
 - A jump in one pay (a debt's amount in one month) is often a one-pay amount, not the rules: `jq .overrides`. The owner resets it in that pay's "What's different this pay". The clone is shallow: `fetch --unshallow` before searching old saves.
 - To see a state the real budget isn't in yet (a card newly linked, a pending payment), make a changed copy in your scratchpad with `jq` and pass it with `--file`.

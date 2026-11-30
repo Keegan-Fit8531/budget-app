@@ -11,6 +11,19 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*github.*|mcp__.*GitHub.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/privacy-hook.sh\"",
+            "timeout": 60,
+            "statusMessage": "Checking for private data…"
+          }
+        ]
+      }
     ]
   }
 }

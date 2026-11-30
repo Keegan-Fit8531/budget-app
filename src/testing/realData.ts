@@ -7,7 +7,8 @@
 
 import { categorize, RULES } from '../features/insights/logic/spending';
 
-export interface PrivateTerm { kind: string; re: RegExp }
+/** `joined`: matched against the text with the separators inside numbers taken out. */
+export interface PrivateTerm { kind: string; re: RegExp; joined?: boolean }
 
 /** Names that are also everyday words: a person called Will mustn't fail every "will" (or Math.max). */
 const COMMON_WORDS = new Set(['will', 'max', 'mark', 'bill', 'may', 'june', 'april', 'august', 'grace', 'rose', 'page', 'jack', 'frank', 'art', 'ray', 'hope', 'joy', 'sky', 'dawn', 'summer', 'river', 'pay', 'card', 'rent']);
@@ -117,16 +118,23 @@ export function privateTerms(b: unknown, extraWords: string[] = []): PrivateTerm
   const dollars = cents.map((a) => `${Math.floor(a / 100).toLocaleString('en-NZ').replace(/,/g, ',?')}\\.${String(a % 100).padStart(2, '0')}`);
   const whole = cents.filter((a) => a % 100 === 0).map((a) => (a / 100).toLocaleString('en-NZ').replace(/,/g, ',?'));
   const extra = extraWords.map((w) => w.trim()).filter(Boolean);
+  // An account number's body (7+ digits) also found with its dashes or spaces taken out, or inside a longer run.
+  const longNumbers = [...refs].filter((r) => /^\d{7,}$/.test(r));
   const terms: [string, string, string][] = [
     ['a number or reference', refs.size ? `(?<![A-Za-z0-9])(?:${[...refs].join('|')})(?![A-Za-z0-9])` : '', 'g'],
+    ['a number written another way', longNumbers.length ? `(?:${longNumbers.join('|')})` : '', 'gj'],
     ['a name', single.length ? `\\b(?:${single.map(nameWord).join('|')})\\b` : '', 'g'],
     ['a shop or person', phrases.size ? `\\b(?:${[...phrases].map((p) => escape(p).replace(/ /g, '\\s+')).join('|')})` : '', 'gi'],
     ['an amount', cents.length ? `(?<![\\d.,])(?:${cents.join('|')})(?!\\d|\\.\\d)|(?<![\\d,])(?:${dollars.join('|')})(?!\\d)` : '', 'g'],
     ['an amount', whole.length ? `\\$(?:${whole.join('|')})(?![\\d,]|\\.\\d)` : '', 'g'],
     ['a private word', extra.length ? `\\b(?:${extra.map((w) => escape(w).replace(/\s+/g, '\\s+')).join('|')})\\b` : '', 'gi'],
   ];
-  return terms.filter(([, source]) => source).map(([kind, source, flags]) => ({ kind, re: new RegExp(source, flags) }));
+  return terms.filter(([, source]) => source)
+    .map(([kind, source, flags]) => ({ kind, re: new RegExp(source, flags.replace('j', '')), ...(flags.includes('j') ? { joined: true } : {}) }));
 }
+
+/** The text with the separators inside numbers taken out ("12-3456 0654321" → "1234560654321"): same lines. */
+const joinDigits = (t: string) => t.replace(/(\d)[ .\-_/]+(?=\d)/g, '$1');
 
 /** Where `terms` match in `files` (path → text), as "file:line (kind)": never the value itself. */
 export function findPrivate(files: Record<string, string>, terms: PrivateTerm[]): string[] {
@@ -134,8 +142,17 @@ export function findPrivate(files: Record<string, string>, terms: PrivateTerm[])
   for (const [file, raw] of Object.entries(files)) {
     // The address the app is published at names its GitHub account: that's public.
     const t = raw.replace(/[\w-]+(?=\.github\.io)|(?<=github\.com\/)[\w-]+/gi, 'owner');
-    for (const { kind, re } of terms) {
-      for (const m of t.matchAll(re)) found.add(`${file}:${t.slice(0, m.index).split('\n').length} (${kind})`);
+    const j = terms.some((x) => x.joined) ? joinDigits(t) : t;
+    const lines = new Set<number>();
+    // Plain matches first; a number found only once its separators are gone counts where nothing else did.
+    for (const { kind, re, joined } of [...terms.filter((x) => !x.joined), ...terms.filter((x) => x.joined)]) {
+      const s = joined ? j : t;
+      for (const m of s.matchAll(re)) {
+        const line = s.slice(0, m.index).split('\n').length;
+        if (joined && lines.has(line)) continue;
+        lines.add(line);
+        found.add(`${file}:${line} (${kind})`);
+      }
     }
   }
   return [...found];
