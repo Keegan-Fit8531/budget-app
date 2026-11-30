@@ -71,5 +71,8 @@ export function commitsText(...range: string[]): { texts: Record<string, string>
 
 /** Everything wrong with some texts and file names, as lines to show ("file:line (kind)"); empty when clean. */
 export function problems(texts: Record<string, string>, paths: string[] = [], read: (p: string) => string | null = readText, terms = allTerms()): string[] {
-  return [...badFiles(paths, read), ...findPrivate(texts, terms)];
+  // The GitHub account the repo belongs to is public (in its address and GitHub's merge messages), so it's not checked.
+  const owner = /github\.com[/:]([\w-]+)\//.exec(git('remote', 'get-url', 'origin') ?? '')?.[1];
+  const shown = owner ? Object.fromEntries(Object.entries(texts).map(([k, t]) => [k, t.replace(new RegExp(owner, 'gi'), 'owner')])) : texts;
+  return [...badFiles(paths, read), ...findPrivate(shown, terms)];
 }
