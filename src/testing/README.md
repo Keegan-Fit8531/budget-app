@@ -17,6 +17,6 @@ Shared test helpers, and the tests that keep the notes honest and short. A featu
 - Pass a fixed `today` to the functions you test, so a test gives the same answer every day.
 - File size counts lines, or non-space characters at the code's average a line (45; 63 in CSS), whichever is more: joining lines never makes room, splitting does.
 - CSS imported with `?raw` comes back empty under Vitest, so `structure.test.ts` reads stylesheets from disk; `import.meta.glob` skips folders starting with a dot, so `privacy.test.ts` reads `.github/` and `.claude/` from disk.
-- A made-up figure or name can match the real budget by chance (`privacy.test.ts` fails): change it. A person in the budget whose name is an everyday word (Will) goes in `realData.ts` → `COMMON_WORDS` (an everyday shop phrase the code uses, "public transport": `COMMON_PHRASES`), or every "will" fails.
+- A made-up figure or name can match the real budget by chance (`privacy.test.ts` fails): change it. A person in the budget whose name is an everyday word (Will) goes in `realData.ts` → `COMMON_WORDS`, or every "will" fails. To see what a flagged line matched: `scripts/privacy-scan.ts -- --why file:line`.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).

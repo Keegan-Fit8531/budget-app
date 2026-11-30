@@ -3,7 +3,7 @@
 Node scripts run by `npm` (see `package.json`), not part of the app itself.
 
 `inspect` and `screenshot` show the owner's own money: never paste it into the repo, a commit or a PR
-(the privacy checks stop it; make numbers up, as `src/testing/fixtures.ts` does).
+(the privacy checks stop it; make numbers up: `src/testing/fixtures.ts`).
 
 ## Files
 - `uses.mjs`: `npm run uses -- <name>` lists every file and line in `src/` that uses a function, type or field; `npm run uses -- engine/envelope.ts` does it for each thing a file exports. A whole-word search, so a field with the same name shows up too. Tests are listed apart.
@@ -11,9 +11,9 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 - `screenshot.mjs`: `npm run screenshot -- '#/accounts' [--today …] [--file …] [--width 400] [--dark] [--out file.png]` pictures a page of the running dev server (`npm run dev` first) holding the real budget, in NZ time, and prints where it saved it. Options below.
 - `live.mjs`: `npm run live -- <text> [--wait]` says whether some text is in the published app's code or stylesheet; `--wait` checks every 10s for up to 8 minutes.
 - `stop-checks.sh`: the Stop hook (`.claude/settings.json`): when an agent finishes, runs tests, type-check and lint (about 10s) and hands failures back. Skips when nothing changed since its last pass (`.git/claude-checks-passed`); after 3 blocks in a row it lets the agent stop.
-- `privacy-scan.ts`, `privacy-hook.sh`: the privacy checks (`src/testing/README.md`) before a commit or push (git: `.githooks/`, on after `npm install`) and before Claude Code sends text out (gh, curl, a GitHub tool).
+- `privacy-scan.ts`, `privacy-hook.sh`: the privacy checks (`src/testing/README.md`) before a commit or push (git: `.githooks/`, on after `npm install`) and before Claude Code sends text out (gh, curl, a GitHub tool). `-- --why <file:line>`: what a flagged line matched.
 - `copy-ocr.mjs`: copies Tesseract.js and its English data into `public/ocr/` (git-ignored) for the on-device reader. Runs before `npm run dev` and `npm run build`.
-- `crawl.mjs`: `npm run crawl -- savings[,planner]` (options in its header, as `screenshot.mjs`) clicks everything on a page of the dev server, and in each pop-up it opens, and lists errors, odd text (NaN, undefined) and sideways overflow. Confirm prompts are answered No. A page takes about 2 minutes: run it in the background.
+- `crawl.mjs`: `npm run crawl -- savings[,planner]` (options in its header, as `screenshot.mjs`) clicks everything on a page of the dev server and in each pop-up it opens, then lists errors, odd text (NaN, undefined) and sideways overflow. Confirm prompts are answered No. A page takes about 2 minutes: run it in the background.
 
 ## Reading the real budget
 - Match `../budget-data` to GitHub first (`git -C ../budget-data fetch origin main && git -C ../budget-data checkout -B main origin/main`): the app saves to `main`. Not `pull`: the history can be rewritten, so a pull stops ("divergent branches").
