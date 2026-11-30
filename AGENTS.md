@@ -65,17 +65,18 @@ Each row names the folder or file to start in; its README has the detail.
 ## Checking a change against the real budget
 
 Most "why does it show X?" questions are answered by the owner's real budget in `../budget-data` (its README says what
-each account is for). `scripts/README.md` has the how-to and gotchas:
+each account is for). How-to and gotchas: `scripts/real-budget.md`.
 
 - `git -C ../budget-data fetch origin main && git -C ../budget-data checkout -B main origin/main` first: the app saves to `main`.
 - `npm run inspect -- <account> --today <NZ date>`: an account as the app sees it. The container's clock is UTC, a day behind NZ until 1pm.
-  Any other figure (old vs new numbers across pays): a throwaway `scripts/_try.ts` (`scripts/README.md`).
 - `npm run dev`, then `npm run screenshot -- '#/accounts' --today <NZ date> --width 400 --dark`: the page as the owner sees it on their phone;
-  `npm run crawl -- planner` clicks every button and pop-up on a page and reports crashes and broken text. Don't edit code while either runs.
+  `npm run crawl -- planner` clicks every button and pop-up and reports crashes. Don't edit code while either runs.
+  A change to pop-ups, Back or focus: check `npm run build` + `npx vite preview` too: development mode hides some bugs (`ui/README.md`).
 - For a card's plans, the card's own app is the truth: ask the owner for a screenshot and compare plan by plan.
 
-That output is private: never put it in commits, PRs, code, fixtures or notes (`testing/privacy.test.ts` fails on anything from it, or a word in
-`../budget-data/private-words.txt`). Tests use made-up amounts, names and shops (`testing/fixtures.ts`: `foodGasBudget()` and `heldGemBudget()` are shaped like the real Food and gas and Misc bills accounts).
+That output is private: never put it in code, notes, fixtures, commit messages, PR text or comments. `testing/privacy.test.ts`, git (`.githooks/`)
+and the Claude hook refuse anything from it or `../budget-data/private-words.txt`: when one does, take the detail out, never get round it.
+Tests use made-up amounts, names and shops (`testing/fixtures.ts`: `foodGasBudget()` and `heldGemBudget()` are shaped like the real Food and gas and Misc bills accounts).
 
 ## Rules the code relies on
 
@@ -149,10 +150,7 @@ npx tsc -b         # type-check (app code is ES2020: no .at())
 npm run lint
 npm run build      # production build in dist/ (pushing to main deploys it)
 npm run uses -- envelopeHeld   # every file and line that uses a name (or a file's exports)
-npm run inspect -- food        # the real budget (../budget-data) as the app sees it, one account
-npm run screenshot -- '#/accounts' --today 2026-11-22   # a page with the real budget (needs npm run dev)
-npm run crawl -- savings --today 2026-11-22   # click everything on a page, report crashes (needs npm run dev)
-npm run live -- parts-tip --wait   # after merging: waits until the published app has that text
+# inspect, screenshot, crawl (the real budget): above; live (after merging): Making a change live
 ```
 
 Edit code with the Edit and Write tools, not a Python or sed heredoc in Bash: a heredoc holding JS (`delete x[k]`, `${…}`) can be refused by Claude Code's removal check.
@@ -160,7 +158,7 @@ To check a new test catches the bug, run it with the fix set aside: `git stash p
 
 ## Other sessions change `main` too
 
-Several chats merge often. Before you edit a shared file (`ui/`, `engine/`), and before you push, run
+Several chats merge often. History before the repo's first commit (and PR numbers in old comments) is in the owner's private `budget-app-old`. Before you edit a shared file (`ui/`, `engine/`), and before you push, run
 `git fetch origin main && git log --oneline HEAD..origin/main --stat`; if main moved, `git merge origin/main` and check the files you both touched.
 
 ## Making a change live

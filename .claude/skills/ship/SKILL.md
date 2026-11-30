@@ -17,8 +17,7 @@ The owner wants every finished change **live**, without having to say "make it l
 
 1. AGENTS.md is already loaded (CLAUDE.md imports it). Find the task in **Where to look**.
 2. Read only that folder's `README.md`, then only the files it points to. Search (`grep`, `npm run uses -- <name>`) before opening big files.
-3. `npm install` if `node_modules` is missing. Sync first: `git fetch origin main && git merge origin/main`. A fresh clone has no
-   `origin/main`, so until you fetch, `privacy.test.ts` checks main's own commits and fails on a merge commit naming the owner's GitHub account.
+3. `npm install` if `node_modules` is missing. Sync first: `git fetch origin main && git merge origin/main`.
 4. Keep a running list as you go of **what cost time**: a note that was wrong, missing or said in the wrong place; a file you read for
    nothing; a command that failed; a gotcha you only found by trial. Step 3 turns this list into fixes.
 
@@ -59,13 +58,13 @@ Repo: `keegan-fit8531/budget-app`. Use `gh api` (REST) for GitHub. `gh pr` and G
    ```
    Red ✗ → read the failing step (`gh api repos/keegan-fit8531/budget-app/actions/runs?head_sha=<sha>`), fix, push, wait again.
    Never merge red, and never skip, disable or loosen a test to get green.
-5. **Merge**, squashed (a merge commit's message names the owner's GitHub account, which the privacy check flags):
-   `gh api -X PUT repos/keegan-fit8531/budget-app/pulls/<n>/merge -f merge_method=squash`.
+5. **Merge**, squashed: `gh api -X PUT repos/keegan-fit8531/budget-app/pulls/<n>/merge -f merge_method=squash`.
    Refused because main moved? Go back to 1.
-6. **Check it's published**: `pages.yml` tests again and publishes in 2 to 3 minutes. In the background run
-   `npm run live -- <text new to this change> --wait` (which text works: scripts/README.md → **Checking a deploy with live**).
-   For a change with no new text (notes, tests, scripts), check the deploy run instead:
-   `gh api 'repos/keegan-fit8531/budget-app/actions/runs?branch=main&per_page=1' --jq '.workflow_runs[0]|{name,status,conclusion}'`.
+6. **Check it's published**: `pages.yml` tests again and publishes in 2 to 3 minutes. Confirm its run is green, as the site keeps
+   serving the old copy when a deploy fails (a Pages server error: re-run the failed jobs once):
+   `gh api 'repos/keegan-fit8531/budget-app/actions/runs?branch=main&per_page=1' --jq '.workflow_runs[0]|{id,name,status,conclusion}'`.
+   Then, for a change the owner can see, run `npm run live -- <text new to this change> --wait` in the background
+   (which text works: scripts/README.md → **Checking a deploy with live**).
 7. **Tell the owner**, in a few lines: what changed for them, that it's live and to refresh (on a phone, close and reopen the app),
    and what you changed in the notes and why (if you shortened a note, what it lost). If you stopped short of live, say where and why.
 
