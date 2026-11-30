@@ -20,6 +20,6 @@ Plan check, or a card linked to the bank (then `services/bank/README.md`).
 - When the plans add up to more than the balance, what's over comes off our guesses (`card-` plans) first, never off a pending purchase's plan: Gem's payment order would otherwise move money between plans on every sync.
 - The recommended payment is worked out per statement (each instalment, other purchases in full, each interest-free plan over its statements left), so it drops as plans finish (to just the instalments once the interest-free plans are clear), not one level amount.
 - Gem's split can't be directed at one plan; `gem.ts` reproduces Latitude's order. Keep it in line with the clause quoted at the top of that file.
-- Check a change here with two syncs and a reload of a copy of the real budget (`scripts/README.md`): if the plans move between syncs, they'll drift every hour.
+- Check a change here with two syncs and a reload of a copy of the real budget (`scripts/real-budget.md`): if the plans move between syncs, they'll drift every hour.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).
