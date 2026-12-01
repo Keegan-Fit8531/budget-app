@@ -1,6 +1,7 @@
 import { addDays, diffDays, todayISO, type ISODate } from '../core/dates';
 import { debtPaymentsIn } from '../features/debts/logic/funding';
 import type { Budget, Cents, EnvelopeSpan, Item } from '../core/types';
+import { asideBought } from './asideBought';
 import { convert } from './frequency';
 import { type PayRules, periodContaining } from './periods';
 import { itemDates } from './occurrences';
@@ -110,7 +111,7 @@ export function hasEnvelopes(b: Pick<Budget, 'items'>, accountId: string): boole
  * set-aside on the account has a max (e.g. Haircut $60). Undefined when any set-aside is uncapped —
  * those can keep building without a ceiling.
  */
-export function asideMaxSaved(b: Pick<Budget, 'items' | 'asideSpends' | 'accountTransactions' | 'pendingTransactions' | 'settings'>,
+export function asideMaxSaved(b: SpendSource,
   accountId: string, date: ISODate = todayISO()): Cents | undefined {
   const asides = b.items.filter((i) => i.accountId === accountId && isSetAside(i));
   if (!asides.length || !asides.every((i) => i.maxSaved && i.maxSaved > 0)) return undefined;
@@ -124,14 +125,19 @@ export function asideMaxes(b: Budget, accountId: string, date: ISODate): { now: 
   return { now, full: b.items.reduce((t, i) => t + (i.accountId === accountId && isSetAside(i) ? i.maxSaved ?? 0 : 0), 0) };
 }
 
-type SpendSource = Pick<Budget, 'asideSpends' | 'accountTransactions' | 'pendingTransactions' | 'settings'>;
+type SpendSource = Pick<Budget, 'items' | 'accounts' | 'asideSpends' | 'accountTransactions' | 'pendingTransactions' | 'settings'>;
 const spendCache = new WeakMap<object, Map<string, ISODate[]>>();
 
 /**
- * The days money was spent on each put-aside cost (`budget.asideSpends`: Haircut ← $60 moved to Weekly
- * allowance), by the cost's id. The key is `envelopeMatch.ts` → `transferKey` (account|amount|description).
+ * The days money was spent on a put-aside cost: its purchases found by shop (`asideBought.ts`: Haircut ←
+ * "Smz*Hair" on any card), and money out you said was for it (`budget.asideSpends`, keyed by
+ * `envelopeMatch.ts` → `transferKey`: account|amount|description).
  */
-function asideSpendDays(b: SpendSource, itemId: string): ISODate[] {
+function asideSpendDays(b: SpendSource, item: Item): ISODate[] {
+  return [...notedSpendDays(b, item.id), ...asideBought(b, item).map((x) => x.txn.date)];
+}
+
+function notedSpendDays(b: SpendSource, itemId: string): ISODate[] {
   const said = b.asideSpends;
   if (!said) return [];
   let by = spendCache.get(said);
@@ -156,7 +162,7 @@ function asideSpendDays(b: SpendSource, itemId: string): ISODate[] {
  */
 export function asideCap(b: SpendSource, item: Item, date: ISODate): Cents {
   const max = item.maxSaved ?? 0;
-  const last = asideSpendDays(b, item.id).filter((d) => d <= date).sort().pop();
+  const last = asideSpendDays(b, item).filter((d) => d <= date).sort().pop();
   if (!last || max <= 0) return max;
   const per = setAsidePerPay(item);
   let built = 0;
@@ -172,7 +178,7 @@ export function asideCap(b: SpendSource, item: Item, date: ISODate): Cents {
  * puts aside a month (WOF $70 and maintenance $130 a month: 35% and 65%). What's left over when every one is full
  * isn't in the list (it's spare).
  */
-export function asideSplit(b: Pick<Budget, 'items'> & SpendSource, accountId: string, amount: Cents,
+export function asideSplit(b: SpendSource, accountId: string, amount: Cents,
   date: ISODate = todayISO()): { item: Item; amount: Cents }[] {
   const asides = b.items.filter((i) => i.accountId === accountId && isSetAside(i));
   const out = asides.map((item) => ({ item, amount: 0 }));

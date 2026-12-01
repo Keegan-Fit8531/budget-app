@@ -6,6 +6,7 @@ import { isTransferOut, transferKey, txnsIn } from '../../../engine/envelopeMatc
 import { periodContaining } from '../../../engine/periods';
 import { isHeldInAccount, isSetAside } from '../../../engine/setAside';
 import { ownTransfer } from '../../../engine/transfers';
+import { asideBought, asideShopMatch, autoTracked } from '../../../engine/asideBought';
 import { shopMap } from '../../insights/logic/spending';
 
 // What money put aside (Car maintenance: WOF / rego, maintenance) was spent on. Money leaves the account
@@ -17,21 +18,6 @@ import { shopMap } from '../../insights/logic/spending';
 const NEAR_DAYS = 3;
 /** Money that comes back this soon (out to Misc bills, back the next day) was only moving through. */
 const BACK_DAYS = 7;
-
-/** Shops for a put-aside cost, by its name: rego / WOF → NZ Transport, VTNZ …; haircut → hair salons; maintenance → tyres, mechanics. */
-const SHOPS: [RegExp, RegExp][] = [
-  [/wof|rego|registration|licen[cs]e/i, /nz ?transport|nzta|waka ?kotahi|vtnz|vinz|\bwof\b|\brego\b|registration|testing station/i],
-  [/hair|barber/i, /hair|barber|salon/i],
-  [/maint|service|repair|tyre|tire|mechanic|part/i, /tyre|tire|mechanic|automotive|\bauto\b|service|repair|repco|supercheap|midas|beaurepaires|bridgestone|\bparts\b|\bmotors\b/i],
-];
-
-/** Whether a purchase looks like it was for this put-aside cost (by its shop, or a word of the cost's name). */
-export function asideShopMatch(item: Pick<Item, 'name'>, t: Pick<Txn, 'description' | 'merchant'>): boolean {
-  const hay = `${t.description} ${t.merchant ?? ''}`;
-  if (SHOPS.some(([name, shops]) => name.test(item.name) && shops.test(hay))) return true;
-  const words = item.name.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4 && !/^(aside|set|money|fund)$/.test(w));
-  return words.some((w) => hay.toLowerCase().includes(w));
-}
 
 export interface AsideSpend {
   txn: Txn;
@@ -101,13 +87,22 @@ export function unsortedAsideSpends(b: Budget, accountId: string, today: ISODate
     .map((t) => describe(b, accountId, t, mine));
 }
 
-/** Everything you said was paid from the put-aside money, newest first. */
+/**
+ * Everything the put-aside money paid for, newest first: what you said, and a capped cost's purchases found
+ * by shop on any card (Haircut ← "Smz*Hair", `engine/asideBought.ts`), each once.
+ */
 export function asideSpends(b: Budget, accountId: string): AsideSpend[] {
   const said = b.asideSpends ?? {};
   const mine = shopMap(b);
-  return txnsIn(b, accountId, '0000-01-01', '9999-12-31')
+  const noted = txnsIn(b, accountId, '0000-01-01', '9999-12-31')
     .filter((t) => t.amount < 0 && said[transferKey(accountId, t)])
     .map((t) => describe(b, accountId, t, mine));
+  const id = (t: Txn) => `${t.date}|${t.amount}|${t.description}`;
+  const shown = new Set(noted.flatMap((s) => [s.txn, s.paidFor?.txn].filter((t): t is Txn => !!t).map(id)));
+  const found = b.items.filter((i) => i.accountId === accountId && autoTracked(i)).flatMap((item) => asideBought(b, item)
+    .filter((x) => !shown.has(id(x.txn)))
+    .map((x): AsideSpend => ({ txn: x.txn, key: x.key, itemId: item.id, paidFor: { txn: x.txn, accountId: x.accountId }, likely: asidesAt(b, accountId, x.txn.date) })));
+  return [...noted, ...found].sort((x, y) => y.txn.date.localeCompare(x.txn.date));
 }
 
 /** What each put-aside cost has had spent on it since a date (WOF / rego → $200). */
