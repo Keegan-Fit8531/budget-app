@@ -32,13 +32,26 @@ const TRANSFER = /plan transfer/i;
 const planFor = (debt: Debt, date: ISODate, amount: Cents) =>
   debt.plans.find((p) => p.original === amount && Math.abs(diffDays(p.purchaseDate, date)) <= 5);
 
+/**
+ * True when plan transfer `x` moved purchase `t`: the same amount, or (Gem moves a month's purchases in one
+ * transfer: a bike and its parts) `t` with other $250+ purchases in the 30 days before it adding up to it.
+ */
+function movedBy(txns: { date: ISODate; amount: Cents; description: string }[], x: { date: ISODate; amount: Cents }, t: { date: ISODate; amount: Cents }): boolean {
+  if (x.amount === t.amount) return true;
+  const others = txns.filter((o) => o !== t && o.amount <= -PLAN_MIN && !TRANSFER.test(o.description) && o.date <= x.date && o.date >= addDays(x.date, -30)).slice(0, 10);
+  for (let mask = 1; mask < 1 << others.length; mask++) {
+    if (others.reduce((sum, o, i) => (mask & (1 << i) ? sum + o.amount : sum), t.amount) === x.amount) return true;
+  }
+  return false;
+}
+
 /** Big Gem purchases with no plan transfer that aren't answered and aren't already a special deal here. */
 export function planQuestions(b: Budget, today: ISODate): PlanQuestion[] {
   const out: PlanQuestion[] = [];
   for (const debt of b.debts ?? []) {
     if (debt.rules !== 'gem') continue;
     const txns = debt.transactions ?? [];
-    const moved = (t: { date: ISODate; amount: Cents }) => txns.some((x) => /plan transfer in/i.test(x.description) && x.amount === t.amount && x.date >= t.date && x.date <= addDays(t.date, 30));
+    const moved = (t: { date: ISODate; amount: Cents }) => txns.some((x) => /plan transfer in/i.test(x.description) && x.date >= t.date && x.date <= addDays(t.date, 30) && movedBy(txns, x, t));
     const candidates = [
       ...txns.filter((t) => diffDays(t.date, today) >= POSTED_WAIT).map((t) => ({ ...t, pending: false })),
       ...(debt.pending ?? []).filter((t) => diffDays(t.date, today) >= PENDING_WAIT).map((t) => ({ ...t, pending: true })),

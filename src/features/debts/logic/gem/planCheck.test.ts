@@ -13,6 +13,10 @@ describe('Plan check: big Gem purchases the bank can’t say the plan of', () =>
       // Moved onto a 6-month plan: never asked about.
       { date: '2026-11-10', description: 'TAILOR SHOP AUCKLAND NZ', amount: -30000 },
       { date: '2026-11-13', description: 'PLAN TRANSFER OUT', amount: 30000 }, { date: '2026-11-13', description: 'PLAN TRANSFER IN', amount: -30000 },
+      // Moved together in one transfer: never asked about.
+      { date: '2026-05-06', description: 'SCOOTER SHOP', amount: -90000 },
+      { date: '2026-05-07', description: 'HELMET SHOP', amount: -40000 },
+      { date: '2026-05-09', description: 'PLAN TRANSFER IN', amount: -130000 },
       // No transfer: a special deal, or an older 6-month plan.
       { date: '2026-07-26', description: 'IN STORE PURCHASE', amount: -30000 },
       { date: '2026-07-06', description: 'BIKE SHOP', amount: -50000 },
