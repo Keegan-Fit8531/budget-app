@@ -20,6 +20,11 @@ describe('what a linked card owes (cardOwed)', () => {
     // It leaves the pending list: the balance alone.
     expect(cardOwed(170000, [], [{ ...tv, description: 'IN STORE PURCHASE' }], before)).toBe(170000);
   });
+  it('a figure already doubled at the last sync is repaired from the day before’s', () => {
+    const lastSync = { owed: 290000, pending: [tv] };
+    expect(cardOwed(170000, [tv], [], lastSync)).toBe(290000);
+    expect(cardOwed(170000, [tv], [], lastSync, { owed: 170000, pending: [tv] })).toBe(170000);
+  });
   it('a rise the new lines explain (a purchase, a fee) is owed on top', () => {
     const before = { owed: 170000, pending: [tv] };
     const shoes = { date: '2026-11-12', description: 'SHOES', amount: -30000 };
