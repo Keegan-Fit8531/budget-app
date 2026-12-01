@@ -103,6 +103,14 @@ export function chartSlices(b: Budget, plan: PeriodPlan, sentOf: (a: AccountPlan
   ].filter((x) => x.value > 0);
 }
 
+/**
+ * The Planner's bar as the whole pay: each group's share (`chartSlices`), then what's Left after the plan, the
+ * headline's own figure, in green as spare is on Accounts' bars. Nothing is added when the pay is spent or short.
+ */
+export function payParts(slices: Slice[], left: Cents): Slice[] {
+  return left > 0 ? [...slices, { label: 'Left', color: 'var(--good)', value: left }] : slices;
+}
+
 export interface PlannerFigures extends ViewScale {
   plan: PeriodPlan;
   /** The pay you're in now (the Planner opens on the next one to come). */

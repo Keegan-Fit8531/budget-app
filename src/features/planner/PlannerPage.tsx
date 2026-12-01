@@ -17,7 +17,7 @@ import { clearOptimiseUndo, OptimiseModal, readOptimiseUndo, type OptimiseUndo }
 import { undoAllocation } from './logic/allocate';
 import { resetPay, setThisPay as setPayAmount } from './logic/thisPay';
 import { modesChangedIn, rememberModes, takeModes } from './logic/modeMemory';
-import { plannerFigures, type LastBalance } from './logic/plannerFigures';
+import { payParts, plannerFigures, type LastBalance } from './logic/plannerFigures';
 import { todayISO } from '../../core/dates';
 import { shiftPeriod, upcomingPayPeriod } from '../../engine/periods';
 import { cash, moneyParts, centsToInput, parseMoney } from '../../core/money';
@@ -143,23 +143,15 @@ export function PlannerPage() {
           then anything to do and What's different, across the width (pages.css → Planner). */}
       <section className="card stack gap-16 planner-hero">
         <div className="hero-left">
-          <div className="between nowrap top">
-            <div className="min0">
-              <p className="eyebrow">{!known ? 'Total budgeted' : split
-                ? `Left after plan, per ${mode} · this pay's ${period.days} days are ${(period.days / spanDays).toFixed(1)} ${mode}s`
-                : mode === 'month' ? 'Left after plan, per month (average of the next 12 pays)'
-                : mode === 'year' ? 'Left after plan over the next 12 pays'
-                : 'Left after your plan'}</p>
-              <p className={`big ${known && leftover < 0 ? 'neg' : ''}`} style={{ marginTop: 6 }}>
-                {known ? parts.main : splitParts.main}<small>{known ? parts.cents : splitParts.cents}</small>
-              </p>
-            </div>
-            {/* Put what's left over to work (once the pay is balanced), or change where it went. */}
-            {!avg && known && (canOptimise || undoHere || extrasHere) && (
-              <button className="btn small primary" onClick={() => setOptimiseOpen(true)}>
-                <Icon name="wand" size={16} />{undoHere || extrasHere ? 'Change' : 'Put to work'}
-              </button>
-            )}
+          <div className="min0">
+            <p className="eyebrow">{!known ? 'Total budgeted' : split
+              ? `Left after plan, per ${mode} · this pay's ${period.days} days are ${(period.days / spanDays).toFixed(1)} ${mode}s`
+              : mode === 'month' ? 'Left after plan, per month (average of the next 12 pays)'
+              : mode === 'year' ? 'Left after plan over the next 12 pays'
+              : 'Left after your plan'}</p>
+            <p className={`big ${known && leftover < 0 ? 'neg' : ''}`} style={{ marginTop: 6 }}>
+              {known ? parts.main : splitParts.main}<small>{known ? parts.cents : splitParts.cents}</small>
+            </p>
           </div>
           {(!known || plan.leftover < 0) && (
             <p className="small muted" style={{ marginTop: 8 }}>
@@ -171,6 +163,12 @@ export function PlannerPage() {
               Leftover put to work ({undoHere.label}). <button className="btn link" onClick={() => setOptimiseOpen(true)}>Edit</button>
               {' · '}<button className="btn link" onClick={undoOptimise}>Undo</button>
             </p>
+          )}
+          {/* Put what's left over to work (once the pay is balanced), or change where it went: under the figure it acts on. */}
+          {!avg && known && (canOptimise || undoHere || extrasHere) && (
+            <button className="btn small primary hero-act" onClick={() => setOptimiseOpen(true)}>
+              <Icon name="wand" size={16} />{undoHere || extrasHere ? 'Change' : 'Put to work'}
+            </button>
           )}
         </div>
 
@@ -232,7 +230,7 @@ export function PlannerPage() {
             <span className="small muted">{split ? `Where this pay goes, per ${mode}` : mode === 'month' ? 'Where pay goes, per month' : mode === 'year' ? 'Where pay goes over a year' : 'Where this pay goes'}</span>
             <a href="#/insights" className="btn small ghost">Insights</a>
           </div>
-          <PartsBar parts={slices} label="Where this pay goes, by group" keyed />
+          <PartsBar parts={payParts(slices, known ? leftover : 0)} label="Where this pay goes, by group, and what's left" keyed />
         </div>
 
         {/* Balancing is automatic, so it only speaks up when there's something left to do. */}
