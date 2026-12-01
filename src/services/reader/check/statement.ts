@@ -1,7 +1,7 @@
 import { orderPieces } from './upcoming';
 import { addDays, addMonths, fmtShort, type ISODate } from '../../../core/dates';
 import { gemPlanEnds, gemPlanType, planEnds } from '../../../features/debts/logic/gem/gem';
-import { owed } from '../../../features/debts/logic/amounts';
+import { orderCost, owed } from '../../../features/debts/logic/amounts';
 import { cash } from '../../../core/money';
 import type { Budget, Cents, DebtPlan, StatementDue } from '../../../core/types';
 import { NEW_DEBT, type Draft, type PlanUpdate, type OrderUpdate, type Issue, type Review } from './draft';
@@ -177,8 +177,9 @@ export function reviewAfterpay(d: Draft, b: Budget, today: ISODate): Review {
     if (done) ignored.push(`${name}: ${done} instalment${done === 1 ? '' : 's'} already paid or due before today, already counted.`);
     const all = inst.reduce((t, i) => t + i.amount, 0);
     const remainingSum = keep.reduce((t, i) => t + i.amount, 0);
-    // Upcoming payments often only shows the amount still due, not the original order total.
-    const orderTotal = total?.cents ?? (all || remainingSum);
+    // Upcoming payments often only shows the amount still due, not the original order total: worked out
+    // from "3 of 4" (two already paid), so the plan's bar starts at what's been paid.
+    const orderTotal = total?.cents ?? Math.max(all, orderCost(keep));
     if (total === null && !keep.length && !inst.length) { block(`Check the total for ${name}.`); continue; }
     if (total === null && keep.length) note(`${name}: no order total on the screen — using the ${cash(remainingSum)} still due.`);
     if (total?.cents && inst.length >= 4 && Math.abs(all - total.cents) > 4) note(`${name}: the instalments add up to ${cash(all)}, not the total of ${cash(total.cents)}. Check them.`);
@@ -197,7 +198,7 @@ export function reviewAfterpay(d: Draft, b: Budget, today: ISODate): Review {
     if (plan) {
       used.add(plan.id);
       if (!keep.length) paidOff.push(plan.id);
-      else updates.push({ planId: plan.id, instalments: keep });
+      else updates.push({ planId: plan.id, instalments: keep, original: orderTotal });
     } else if (!keep.length) {
       ignored.push(`${name}: fully paid, so it isn’t added.`);
     } else {

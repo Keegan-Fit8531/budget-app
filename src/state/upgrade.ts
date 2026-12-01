@@ -1,6 +1,6 @@
 import { freezeLockedPays } from '../engine/balances/freeze';
 import { autoBalance } from '../engine/rebalance';
-import { debtPay } from '../features/debts/logic/amounts';
+import { debtPay, orderCost } from '../features/debts/logic/amounts';
 import { fitPlansToBalance, redateEarlyPaid, settleDue } from '../features/debts/logic/payments';
 import { syncGemToRecommended } from '../features/debts/logic/funding';
 import { todayISO } from '../core/dates';
@@ -79,6 +79,14 @@ export function tidy(b: Budget, notes?: string[]): Budget {
   if (!b.flags.includes('endings-with-suffix')) {
     for (const a of b.accounts) { const e = a.number ? endingOf(a.number) : undefined; if (e) a.ending = e; }
     b.flags.push('endings-with-suffix');
+  }
+  // An Afterpay order joined from pieces saved one payment each kept a piece's total, under what's left
+  // ("$0 of $50.63 paid"): its total from "3 of 4" (`orderCost`), once.
+  if (!b.flags.includes('afterpay-order-cost')) {
+    for (const d of b.debts) for (const p of d.plans) {
+      if (p.type === 'afterpay' && p.instalments?.length) p.original = Math.max(p.original, p.remaining, orderCost(p.instalments));
+    }
+    b.flags.push('afterpay-order-cost');
   }
   return b;
 }

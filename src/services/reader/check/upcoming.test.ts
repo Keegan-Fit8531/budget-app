@@ -38,6 +38,8 @@ describe('Afterpay Upcoming payments, a row per payment', () => {
       ['Gizmo Ltd', 4, 1999], ['Gizmo Ltd', 4, 3201], ['Shop A', 4, 4001],
     ]);
     expect(plans.find((p) => p.name === 'Shop A')!.id).toBe('a3');
+    // Its total is the whole order, not the piece's $10.00, so its bar shows what's been paid.
+    expect(plans.find((p) => p.name === 'Shop A')!.original).toBe(4001);
     // The joined piece isn't counted as a payment made.
     expect((debt(b, 'afterpay').paid ?? []).some((x) => x.planId === 'a4')).toBe(false);
   });
@@ -50,5 +52,14 @@ describe('Afterpay Upcoming payments, a row per payment', () => {
     expect(r.issues.filter((i) => i.level === 'block')).toEqual([]);
     expect(r.issues.map((i) => i.text).join(' ')).toMatch(/already Gizmo Ltd, so this one is added as a new order/);
     expect(debt(b, 'afterpay').plans).toHaveLength(2);
+  });
+
+  it('an order part-way through ("3 of 4") gets its whole cost, so the payments made show as paid', () => {
+    const b = debtBudget();
+    debt(b, 'afterpay').plans = [{ id: 'p3', name: 'Coat Co', type: 'afterpay', original: 4000, remaining: 4000, asOf: '2026-11-27', purchaseDate: '2026-11-27', instalments: [{ date: '2026-12-31', amount: 4000 }] }];
+    const two: Extraction = { kind: 'afterpay', afterpay: { listsAllDue: true, orders: [row('Coat Co', '2026-12-31', '40.00', '3 of 4'), row('Coat Co', '2027-01-14', '39.98', '4 of 4')] } };
+    upload(b, two, '2026-12-01');
+    const p = debt(b, 'afterpay').plans[0];
+    expect([p.remaining, p.original]).toEqual([7998, 15998]);
   });
 });
