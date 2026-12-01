@@ -10,6 +10,7 @@ import type { BankConfig } from './bankConfig';
 import { nextColor } from '../../core/colors';
 import { debtLinked, debtNamed, recordCardPayments, type SeenPayment } from './cardPayments';
 import { syncCardPlans } from '../../features/debts/logic/gem/cardPlans';
+import { cardOwed } from './cardOwed';
 import type { Budget, Txn } from '../../core/types';
 
 // ---------------------------------------------------------------------------------------------
@@ -179,13 +180,14 @@ export function applyBank(b: Budget, data: BankData, links: Record<string, strin
       .map((t) => ({ date: t.date, description: (t.description ?? '').replace(/\s{2,}/g, ' ').trim() || 'Pending', amount: Math.round(t.amount * 100), ...(t.merchant ? { merchant: t.merchant } : {}) }));
     if (type === 'debt') {
       const debt = target as NonNullable<Budget['debts']>[number];
+      const before = debt.balance ? { owed: debt.balance.amount, pending: debt.pending ?? [] } : undefined;
       if (pend) { if (pend.length) debt.pending = pend; else delete debt.pending; }
       const event = `bank-${acc.id}-${today}`;
       if (add.length || (ending && !debt.ending)) applyProposal(b, { kind: 'transactions', target: { type, id }, ...(ending ? { ending } : {}), add, history: [], eventId: event }, today);
       if (live) {
         // Banks show what's owed on a card as a negative balance, leaving out purchases still pending
-        // (Gem: a big purchase can stay pending for days). Those are owed too.
-        const owedNow = Math.max(0, Math.abs(cents) - (debt.pending ?? []).reduce((t, x) => t + x.amount, 0));
+        // (Gem: a big purchase can stay pending for days). Those are owed too, once (`cardOwed`).
+        const owedNow = cardOwed(Math.abs(cents), debt.pending ?? [], add, before);
         // Gem's 6-month plans from its plan transfers, one per statement month. What's left on those is a guess
         // (the bank doesn't say), so what the plans add up to over the balance comes off them first; plans you
         // or a statement set come after, and a still-pending purchase's plan never.
