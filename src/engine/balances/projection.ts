@@ -1,13 +1,15 @@
 import { addDays, todayISO, type ISODate } from '../../core/dates';
 import { shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
-import { estimateBalance, balanceOn } from './estimate';
+import { estimateBalance, balanceOn, envelopeSpentBy } from './estimate';
 import { accountMode, type Outflow, outflows } from './outflows';
 import { depositFor } from './deposits';
 
 /**
  * Money an account can spare this pay: its lowest projected balance over the next `pays` pays,
  * minus its largest single payment in that time (kept in reserve). Needs an entered balance.
+ * Envelope money (Food shop, Car gas) counts as spent as each payday funds it, or a food and gas
+ * account looks like it piles up thousands and balancing trims it short.
  */
 export function spareBalance(b: Budget, accountId: string, period: Period, pays = 12, today: ISODate = todayISO()): Cents {
   return spareInfo(b, accountId, period, pays, today)?.spare ?? 0;
@@ -29,8 +31,9 @@ export function spareInfo(b: Budget, accountId: string, period: Period, pays = 1
   let lowAt = period.end;
   let p = period;
   for (let i = 0; i < pays; i++) {
-    const end = estimateBalance(b, accountId, p.end, today);
-    if (end === undefined) return undefined;
+    const est = estimateBalance(b, accountId, p.end, today);
+    if (est === undefined) return undefined;
+    const end = est - envelopeSpentBy(b, accountId, p.end, today);
     if (end < low) { low = end; lowAt = p.end; }
     if (i < pays - 1) p = shiftPeriod(p, 1, b.settings);
   }

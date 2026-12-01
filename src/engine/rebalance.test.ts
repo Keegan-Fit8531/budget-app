@@ -3,9 +3,19 @@ import { periodContaining, shiftPeriod } from './periods';
 import { autoBalance, balancedMode, balancePay } from './rebalance';
 import { depositFor } from './balances/deposits';
 import { estimateBalance } from './balances/estimate';
-import { budget, heldGemBudget } from '../testing/fixtures';
+import { budget, foodGasBudget, heldGemBudget } from '../testing/fixtures';
 
 describe('automatic balancing', () => {
+  it('a short pay saves less before it trims Food and gas: envelope money each payday funds is spent, not spare', () => {
+    const b = foodGasBudget();
+    b.split.find((l) => l.accountId === 'food')!.mode = 'build';
+    b.accounts.push({ id: 'sv', name: 'Savings', kind: 'bank', color: '#000', groupId: 'savings' });
+    b.split.push({ accountId: 'sv', amount: 450000, mode: 'fixed' });
+    const today = '2026-11-23';
+    const r = balancePay(b, shiftPeriod(periodContaining(today, b.settings), 1, b.settings), today);
+    expect(r.changes.map((c) => c.accountId)).toEqual(['sv']);
+  });
+
   it('always runs, and says which payday amount it gives an account', () => {
     const b = budget();
     b.accounts.push({ id: 'bills', name: 'Bills', kind: 'bank', color: '#000', groupId: 'needs' }, { id: 'food', name: 'Food', kind: 'bank', color: '#000', groupId: 'needs' }, { id: 'spare', name: 'Spare', kind: 'bank', color: '#000', groupId: 'needs' });
