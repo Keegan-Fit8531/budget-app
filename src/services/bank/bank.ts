@@ -180,14 +180,18 @@ export function applyBank(b: Budget, data: BankData, links: Record<string, strin
       .map((t) => ({ date: t.date, description: (t.description ?? '').replace(/\s{2,}/g, ' ').trim() || 'Pending', amount: Math.round(t.amount * 100), ...(t.merchant ? { merchant: t.merchant } : {}) }));
     if (type === 'debt') {
       const debt = target as NonNullable<Budget['debts']>[number];
-      const before = debt.balance ? { owed: debt.balance.amount, pending: debt.pending ?? [] } : undefined;
+      // What it owed at the last sync, and at the end of the day before (only purchases pending 2 days before
+      // it count as listed then: what was listed that day isn't kept). See `cardOwed`.
+      const before = debt.balance ? [{ owed: debt.balance.amount, pending: debt.pending ?? [] }] : [];
+      const day = (debt.history ?? []).filter((h) => h.asOf < today).pop();
+      if (day) before.push({ owed: day.amount, pending: (debt.pending ?? []).filter((t) => t.date <= addDays(day.asOf, -2)) });
       if (pend) { if (pend.length) debt.pending = pend; else delete debt.pending; }
       const event = `bank-${acc.id}-${today}`;
       if (add.length || (ending && !debt.ending)) applyProposal(b, { kind: 'transactions', target: { type, id }, ...(ending ? { ending } : {}), add, history: [], eventId: event }, today);
       if (live) {
         // Banks show what's owed on a card as a negative balance, leaving out purchases still pending
         // (Gem: a big purchase can stay pending for days). Those are owed too, once (`cardOwed`).
-        const owedNow = cardOwed(Math.abs(cents), debt.pending ?? [], add, before);
+        const owedNow = cardOwed(Math.abs(cents), debt.pending ?? [], add, ...before);
         // Gem's 6-month plans from its plan transfers, one per statement month. What's left on those is a guess
         // (the bank doesn't say), so what the plans add up to over the balance comes off them first; plans you
         // or a statement set come after, and a still-pending purchase's plan never.
