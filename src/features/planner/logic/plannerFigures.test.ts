@@ -4,7 +4,7 @@ import { periodContaining } from '../../../engine/periods';
 import { planFor, type AccountPlan, type PeriodPlan } from '../../../engine/plan';
 import type { BalanceResult } from '../../../engine/rebalance';
 import { budget, heldGemBudget } from '../../../testing/fixtures';
-import { chartSlices, paydayCards, payNotes, plannerFigures, shortAccounts, viewScale } from './plannerFigures';
+import { chartSlices, payParts, paydayCards, payNotes, plannerFigures, shortAccounts, viewScale } from './plannerFigures';
 
 // Before the pay of 19 Nov starts, so nothing about it is frozen yet.
 const today = '2026-11-10';
@@ -67,6 +67,19 @@ describe('paydayCards', () => {
     b.debts = [{ id: 'gem', name: 'Gem', kind: 'card', accountId: 'gem', holdAccountId: 'bills', plans: [], balance: { amount: 10000, asOf: today } }];
     const plan = fakePlan([row(b.accounts[0], 90000), row(acct('bills', 'needs'), 5000), row(acct('idle', 'needs'), 0), row(acct('gem', 'debt'), 0)]);
     expect(paydayCards(b, plan).map((a) => a.account.id)).toEqual(['bills', 'gem']);
+  });
+});
+
+describe('payParts', () => {
+  const slices = [{ label: 'Essentials', color: '#000', value: 30000 }, { label: 'Debt', color: '#000', value: 20000 }];
+  it('ends the bar with what is left, so it adds up to the pay', () => {
+    const parts = payParts(slices, 4500);
+    expect(parts.map((p) => p.label)).toEqual(['Essentials', 'Debt', 'Left']);
+    expect(parts.reduce((t, p) => t + p.value, 0)).toBe(54500);
+  });
+  it('adds nothing when the pay is exactly spent or short', () => {
+    expect(payParts(slices, 0)).toEqual(slices);
+    expect(payParts(slices, -1200)).toEqual(slices);
   });
 });
 
