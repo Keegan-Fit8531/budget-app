@@ -126,6 +126,8 @@ export function PlannerPage() {
           payLabel={plan.payIsActual ? 'Pay received' : estimated ? 'Expected pay' : 'Pay'} pay={known ? cash(v(plan.pay)) : 'Not in yet'}
           onEdit={() => setPayOpen(true)} />
 
+        {/* Beside the band on a wide screen, under it on a phone. */}
+        <div className="stack gap-16 planner-hero-side">
         {/* One bar of the groups; Insights has them against the budgeting rule, and by account. */}
         <div className="stack gap-8">
           <div className="between">
@@ -160,6 +162,7 @@ export function PlannerPage() {
           <PayNotes notes={notes} usualTotal={usualTotal} pay={plan.pay} short={plan.leftover < 0} thisPay={thisPay}
             adjEdit={adjEdit} setAdjEdit={setAdjEdit} saveAdj={saveAdj} resetAdj={(id) => setThisPay(id, null)} />
         )}
+        </div>
       </section>
 
       {!avg && <ShortAlert budget={budget} shorts={shorts} period={period} />}
