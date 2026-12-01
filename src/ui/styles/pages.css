@@ -83,9 +83,20 @@
 .pay-band .big { color: var(--on-brand); }
 .pay-band .btn.link { color: var(--on-brand); }
 .pay-band .btn.primary { background: var(--on-brand); border-color: var(--on-brand); color: var(--band); }
+.pay-band .btn:not(.primary):not(.link) { background: transparent; border-color: var(--on-brand-line); color: var(--on-brand); }
 .pay-band-figs { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-8); padding-top: var(--s-4); border-top: 1px solid var(--on-brand-line); }
 .pay-band-fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pay-band-fig b { font-size: var(--fs-xl); }
+/* Both labels as tall as the pay's buttons, so the two figures line up. */
+.pay-band-fig > .pay-band-label { min-height: 28px; display: flex; align-items: center; }
+/* On a laptop the band reads across: what's left (and its ring) on the left, the pay and what's budgeted on the right. */
+@media (min-width: 900px) {
+  .pay-band { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s-6); }
+  .pay-band-top { flex: 1; min-width: 0; }
+  .pay-band-figs { flex-direction: row; flex-wrap: nowrap; gap: var(--s-8); border-top: 0; border-left: 1px solid var(--on-brand-line); padding: 0 0 0 var(--s-6); }
+  .pay-band-fig { align-items: flex-end; text-align: right; }
+  .pay-band-fig > .pay-band-label { justify-content: flex-end; }
+}
 .pay-band .icon-btn.mini { width: 28px; height: 28px; background: transparent; border-color: var(--on-brand-line); color: var(--on-brand); }
 .pay-band .icon-btn.mini:hover { background: var(--on-brand-fill); }
 .pay-band .ring b { font-size: var(--fs-xl); }
