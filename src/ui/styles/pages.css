@@ -78,7 +78,7 @@
 .pay-band { background: var(--band); color: var(--on-brand); margin: calc(-1 * var(--s-6)) calc(-1 * var(--s-6)) 0; padding: var(--s-6);
   border-radius: var(--r-xl) var(--r-xl) 0 0; display: flex; flex-direction: column; gap: var(--s-5); }
 @media (max-width: 899px) { .pay-band { margin: calc(-1 * var(--s-4)) calc(-1 * var(--s-4)) 0; padding: var(--s-5) var(--s-4); gap: var(--s-4); } }
-.pay-band-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.pay-band-top { display: flex; align-items: center; gap: var(--s-6); }
 .pay-band-label { font-size: var(--fs-sm); font-weight: 600; color: var(--on-brand-muted); }
 .pay-band .big { color: var(--on-brand); }
 .pay-band .btn.link { color: var(--on-brand); }
@@ -87,13 +87,11 @@
 .pay-band-figs { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-8); padding-top: var(--s-4); border-top: 1px solid var(--on-brand-line); }
 .pay-band-fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pay-band-fig b { font-size: var(--fs-xl); }
-/* Both labels as tall as the pay's buttons, so the two figures line up. */
-.pay-band-fig > .pay-band-label { min-height: 28px; display: flex; align-items: center; }
-/* On a laptop the band reads across: what's left (and its ring) on the left, the pay and what's budgeted on the right. */
+/* The ring sits right after what's left, as it's that figure's share of the pay. On a laptop the band reads across, centred: what's left and its ring on the left, the pay and what's budgeted on the right. */
 @media (min-width: 900px) {
-  .pay-band { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: var(--s-6); }
+  .pay-band { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s-6); }
   .pay-band-top { flex: 1; min-width: 0; }
-  .pay-band-figs { flex-direction: row; flex-wrap: nowrap; align-items: flex-end; align-self: stretch; gap: var(--s-8); border-top: 0; border-left: 1px solid var(--on-brand-line); padding: 0 0 0 var(--s-6); }
+  .pay-band-figs { flex-direction: row; flex-wrap: nowrap; align-items: center; align-self: stretch; gap: var(--s-8); border-top: 0; border-left: 1px solid var(--on-brand-line); padding: 0 0 0 var(--s-6); }
 }
 .pay-band .icon-btn.mini { width: 28px; height: 28px; background: transparent; border-color: var(--on-brand-line); color: var(--on-brand); }
 .pay-band .icon-btn.mini:hover { background: var(--on-brand-fill); }
