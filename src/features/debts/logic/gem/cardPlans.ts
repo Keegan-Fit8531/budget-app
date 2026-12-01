@@ -145,20 +145,33 @@ export function syncCardPlans(debt: Debt, today: ISODate): { guessed: Set<string
   return resetGuesses(debt, today);
 }
 
+/** Where a worked-out plan starts: what Gem last showed left on it (plus purchases joined since), else its total. */
+function startsAt(p: DebtPlan): Cents {
+  const s = p.seen;
+  if (!s || !Number.isFinite(s.remaining) || !Number.isFinite(s.original)) return p.original;
+  return Math.max(0, Math.min(p.original, s.remaining + Math.max(0, p.original - s.original)));
+}
 /** A plan whose amount left is worked out here, not given: our 6-month plans (`card-`), and plans from Plan check answers (`ask-`). */
 export const isGuess = (p: DebtPlan): boolean => p.id.startsWith('card-') || p.id.startsWith('ask-');
 
 /**
- * Every plan whose amount left is worked out here goes back to its full amount (ended ones go), ready to
+ * Every plan whose amount left is worked out here goes back to where it starts (ended ones go), ready to
  * be fitted to the card's balance again: what's left on each is then the same every time, worked out
- * from the balance in Gem's order, never a figure brought down a little more on each sync. Returns those
- * plans, and the plans for purchases still pending.
+ * from the balance in Gem's order, never a figure brought down a little more on each sync. It starts from
+ * what Gem last showed on it (`seen`, from a statement or "My plans" screenshot, plus any purchase that's
+ * joined it since), else its full amount: started full, the balance's split between plans is only a
+ * guess, and a sync undid the screenshot's exact figures. Returns those plans, and the plans for
+ * purchases still pending.
  */
 function resetGuesses(debt: Debt, today: ISODate): { guessed: Set<string>; pending: Set<string> } {
   // A plan for a purchase still pending (a special deal) has had nothing paid off it yet.
   const pending = pendingPlans(debt, today);
   debt.plans = debt.plans.filter((p) => !isGuess(p) || !p.ends || p.ends > today);
-  for (const p of debt.plans) if (isGuess(p) && p.remaining !== p.original) { p.remaining = p.original; p.asOf = today; }
+  for (const p of debt.plans) {
+    if (!isGuess(p)) continue;
+    const from = startsAt(p);
+    if (p.remaining !== from) { p.remaining = from; p.asOf = today; }
+  }
   return { guessed: new Set(debt.plans.filter(isGuess).map((p) => p.id)), pending };
 }
 

@@ -45,7 +45,7 @@ function applyProposalInner(b: Budget, p: Proposal, today: ISODate): Budget {
     const was = (b.debts ?? []).find((d) => d.id === p.debtId);
     const pend = was && p.date >= today ? -(was.pending ?? []).reduce((t, x) => t + x.amount, 0) : 0;
     const keep = was && pend ? [...pendingPlans(was, today)] : [];
-    const debt = applyStatement(b, p.debtId, { ...p, balance: Math.max(0, p.balance + pend), keep }, today);
+    const debt = applyStatement(b, p.debtId, { ...p, balance: Math.max(0, p.balance + pend), keep, seen: true }, today);
     // Kept from the newest statement only.
     if (debt && p.due && p.due.date >= (debt.statementDue?.date ?? '')) debt.statementDue = { ...p.due };
     return b;
@@ -139,7 +139,7 @@ export function windBack(debt: Debt, asOf: ISODate): void {
 }
 
 /** Set what a debt owes, and each plan on the statement, as at the statement date; then count the payments since. */
-export function applyStatement(b: Budget, debtId: string, s: Pick<Extract<Proposal, { kind: 'statement' }>, 'balance' | 'date' | 'limit' | 'plans' | 'newPlans'> & { keep?: string[] }, today: ISODate): Debt | undefined {
+export function applyStatement(b: Budget, debtId: string, s: Pick<Extract<Proposal, { kind: 'statement' }>, 'balance' | 'date' | 'limit' | 'plans' | 'newPlans'> & { keep?: string[]; seen?: boolean }, today: ISODate): Debt | undefined {
   const debt = (b.debts ?? []).find((d) => d.id === debtId);
   if (!debt) return undefined;
   const asOf = s.date <= today ? s.date : today;
@@ -155,6 +155,8 @@ export function applyStatement(b: Budget, debtId: string, s: Pick<Extract<Propos
     if (u.ends) plan.ends = u.ends;
     if (u.months) plan.months = u.months;
     if (u.type) plan.type = u.type;
+    // The card's own figure (not a bank sync's): later syncs work out what's left from here (`cardPlans.ts`).
+    if (s.seen) plan.seen = { remaining: u.remaining, original: plan.original, asOf };
   }
   for (const np of s.newPlans) {
     if (debt.plans.some((x) => x.id === np.id)) continue;

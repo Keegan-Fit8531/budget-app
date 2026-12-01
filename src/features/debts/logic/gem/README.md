@@ -6,7 +6,7 @@ Plan check, or a card linked to the bank (then `services/bank/README.md`).
 
 ## Files
 - `gem.ts`: Gem's rules from its Conditions of Use, clause 14: how a payment is split (instalments due, then expiring interest-free purchases by expiry date…), the minimum payment, plan lengths (`GEM_PLAN_MONTHS`, `gemPlanType`, `gemPlanEnds`), `gemPlan` (the recommended payment, statement by statement: `gemDue`), `gemApply` (a payment before the statement that clears this pay's statement payment logs it in `debt.paid`, so the hold account counts it paid), `gemTakeOff` (Gem's order, with no payment recorded), `beforeStatement`.
-- `cardPlans.ts`: Gem's 6-month plans from the card's own transactions: one `card-` plan per statement month of plan transfers, named as Gem names it, "Purchases from Oct 2026 – Nov 2026" (`syncCardPlans`, `cycleName`; months made are kept in `Debt.cardPlans`). A plan set from a screenshot is used instead. `pendingPlans`: a pending purchase's plan is whole and never brought down. Guessed plans (`isGuess`: `card-` and Plan check's `ask-`) start full each sync and are fitted to the balance afresh (`refitPlans`).
+- `cardPlans.ts`: Gem's 6-month plans from the card's own transactions: one `card-` plan per statement month of plan transfers, named as Gem names it, "Purchases from Oct 2026 – Nov 2026" (`syncCardPlans`, `cycleName`; months made are kept in `Debt.cardPlans`). A plan set from a screenshot is used instead. `pendingPlans`: a pending purchase's plan is whole and never brought down. Guessed plans (`isGuess`: `card-`, Plan check's `ask-`) are fitted to the balance afresh each sync (`refitPlans`).
 - `planCheck.ts`: Plan check: `planQuestions` (a $250+ Gem purchase with no plan transfer after a few days, not answered, not already a 12+ month plan), `answerPlan` (only the length; sets up or corrects its plan, then `refitPlans`; kept in `Debt.planAnswers`), `undoPlanAnswer`, `planAnswers` (each with what's left now).
 - `cardPlans.test.ts` (through `applyBank`, as a sync does), `planCheck.test.ts`.
 
@@ -19,6 +19,7 @@ Plan check, or a card linked to the bank (then `services/bank/README.md`).
 - Compare plan logic plan by plan with a screenshot of Gem's own app ("My plans") before shipping; ask the owner. The bank data alone isn't enough, and a wrong guess moves money between plans on every sync.
 - When the plans add up to more than the balance, what's over comes off our guesses (`card-` plans) first, never off a pending purchase's plan: Gem's payment order would otherwise move money between plans on every sync.
 - The recommended payment is worked out per statement (each instalment, other purchases in full, each interest-free plan over its statements left), so it drops as plans finish (to just the instalments once the interest-free plans are clear), not one level amount.
+- A guessed plan starts each sync from what Gem last showed on it (`DebtPlan.seen`, from an uploaded statement or "My plans" screenshot), else full: started full, a sync undid the screenshot's exact split.
 - Gem's split can't be directed at one plan; `gem.ts` reproduces Latitude's order. Keep it in line with the clause quoted at the top of that file.
 - Check a change here with two syncs and a reload of a copy of the real budget (`scripts/real-budget.md`): if the plans move between syncs, they'll drift every hour.
 
