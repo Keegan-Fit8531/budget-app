@@ -1,11 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { startRead, type ReadJob } from '../../services/reader/job';
 import { applyBalance } from '../../engine/rebalance';
-import { freezePaySplit, unfreezePaySplit } from '../../engine/balances/freeze';
 import { PartsBar } from '../../ui/PartsBar';
-import { Icon } from '../../ui/Icon';
-import { ErrorBoundary } from '../../ui/ErrorBoundary';
 import { AccountEditModal, type AccountTab } from '../accounts/AccountEdit';
 import { WeeksView } from './WeeksView';
 import { PaydayCard, type PlannerView } from './PaydayCard';
@@ -19,28 +15,25 @@ import { resetPay, setThisPay as setPayAmount } from './logic/thisPay';
 import { modesChangedIn, rememberModes, takeModes } from './logic/modeMemory';
 import { leftShare, payParts, plannerFigures, type LastBalance } from './logic/plannerFigures';
 import { PayBand } from './PayBand';
+import { PayModal } from './PayModal';
 import { todayISO } from '../../core/dates';
-import { shiftPeriod, upcomingPayPeriod } from '../../engine/periods';
-import { cash, moneyParts, centsToInput, parseMoney } from '../../core/money';
+import { cash, moneyParts, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Cents } from '../../core/types';
 
 // Loaded only when a document is chosen.
-const UploadQueue = lazy(() => import('../../services/reader/ui/UploadFlow').then((m) => ({ default: m.UploadQueue })));
 
 export function PlannerPage() {
   const { budget, update } = useBudget();
   const today = todayISO();
-  const { offset, setOffset, period, mode } = useViewPeriod();
+  const { period, mode } = useViewPeriod();
   const [showAllDues, setShowAllDues] = useState(false);
   // The account card whose details pop-up is open.
   const [openCard, setOpenCard] = useState<string | null>(null);
-  const [payEdit, setPayEdit] = useState<string | null>(null);
   // A payslip or other document being read (the same flow as the Add button), and the pay to show once it's saved.
-  const [jobs, setJobs] = useState<ReadJob[] | null>(null);
-  const [jumpTo, setJumpTo] = useState<string | null>(null);
   // Last "Balance this pay": what changed and why, plus what to restore on Undo.
   const [optimiseOpen, setOptimiseOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
   // An account's amount for this pay only, being changed from "What's different this pay".
   const [adjEdit, setAdjEdit] = useState<AdjEdit | null>(null);
   const [optUndo, setOptUndo] = useState<OptimiseUndo | null>(() => readOptimiseUndo());
@@ -53,7 +46,6 @@ export function PlannerPage() {
   const [balanced, setBalanced] = useState<LastBalance | null>(null);
   // Account settings opened from a payday-split card (Payday split tab).
   const [editAccount, setEditAccount] = useState<{ id: string; tab: AccountTab } | null>(null);
-  const slipRef = useRef<HTMLInputElement>(null);
 
   // Everything shown for this pay and view (logic/plannerFigures.ts); the page only draws it.
   const fig = useMemo(() => plannerFigures(budget, period, mode, today, balanced), [budget, period, mode, today, balanced]);
@@ -101,40 +93,7 @@ export function PlannerPage() {
     if (optUndo?.periodStart === period.start) { clearOptimiseUndo(); setOptUndo(null); }
   }
 
-  function savePay() {
-    const cleared = (payEdit ?? '').trim() === '';
-    const c = cleared ? null : parseMoney(payEdit ?? '');
-    if (!cleared && (c === null || c < 0)) return; // not an amount: keep editing rather than wiping the pay
-    update((b) => {
-      if (c === null) {
-        delete b.payActuals[period.start];
-        // Payday itself can be re-planned; once the day has passed the split stays locked.
-        if (!(period.start < today)) unfreezePaySplit(b, period.start);
-      } else {
-        b.payActuals[period.start] = c;
-        freezePaySplit(b, period, today);
-      }
-      return b;
-    });
-    setPayEdit(null);
-  }
 
-  // Once a payslip is saved, show that pay (its payday may have moved, so this waits for the saved budget).
-  useEffect(() => {
-    if (!jumpTo) return;
-    setOffset(offsetOf(budget, jumpTo));
-    setJumpTo(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [budget, jumpTo]);
-
-  /** How many pays after the next one to come a pay is (negative = before it), in budget `b`. */
-  function offsetOf(b: typeof budget, start: string): number {
-    let n = 0;
-    let p = upcomingPayPeriod(b, today);
-    const dir = start > p.start ? 1 : -1;
-    while (p.start !== start && Math.abs(n) < 240) { p = shiftPeriod(p, dir, b.settings); n += dir; }
-    return p.start === start ? n : offset;
-  }
 
   return (
     <>
@@ -164,42 +123,8 @@ export function PlannerPage() {
           action={!avg && known && (canOptimise || undoHere || extrasHere) ? { label: undoHere || extrasHere ? 'Change' : 'Use it', onClick: () => setOptimiseOpen(true) } : undefined}
           share={!avg && known ? leftShare(leftover, v(plan.pay)) : 0}
           budgeted={cash(totalBudgeted)}
-          pay={
-            <div className="pay-band-fig">
-              <span className="pay-band-label row nowrap gap-6">
-                {/* "Expected" until a real payslip is added. */}
-                <span title={estimated ? estimateWhy : undefined}>{plan.payIsActual ? 'Pay received' : estimated ? 'Expected pay' : 'Pay'}</span>
-                {payEdit === null && <>
-                  <button className="icon-btn mini" aria-label={plan.payIsActual ? 'Change pay' : 'Type pay'} onClick={() => setPayEdit(centsToInput(plan.pay))}><Icon name="edit" size={16} /></button>
-                  <button className="icon-btn mini" aria-label="Upload payslip" onClick={() => slipRef.current?.click()}><Icon name="upload" size={16} /></button>
-                </>}
-              </span>
-              <input ref={slipRef} type="file" accept="application/pdf,image/*,.csv,text/csv" multiple hidden
-                onChange={(e) => {
-                  const files = [...(e.target.files ?? [])].slice(0, 12);
-                  if (files.length) setJobs(files.map((f) => startRead(f, budget)));
-                  e.target.value = '';
-                }} />
-              {payEdit === null ? (
-                <b>{known ? cash(v(plan.pay)) : 'Not in yet'}</b>
-              ) : (
-                <span className="row wrap gap-6">
-                  <input className="input" aria-label="Actual pay" inputMode="decimal" autoFocus value={payEdit} onChange={(e) => setPayEdit(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') savePay(); if (e.key === 'Escape') setPayEdit(null); }}
-                    style={{ maxWidth: 160, minHeight: 36 }} />
-                  <button className="btn small" onClick={() => setPayEdit(null)}>Cancel</button>
-                  <button className="btn small primary" onClick={savePay}>Save</button>
-                </span>
-              )}
-            </div>
-          } />
-        {jobs && (
-          <ErrorBoundary key={jobs.map((j) => j.file.name + j.file.lastModified).join('|')} onClose={() => { jobs.forEach((j) => j.cancel()); setJobs(null); }}>
-            <Suspense fallback={null}>
-              <UploadQueue jobs={jobs} onClose={() => setJobs(null)} onPayslip={setJumpTo} />
-            </Suspense>
-          </ErrorBoundary>
-        )}
+          payLabel={plan.payIsActual ? 'Pay received' : estimated ? 'Expected pay' : 'Pay'} pay={known ? cash(v(plan.pay)) : 'Not in yet'}
+          onEdit={() => setPayOpen(true)} />
 
         {/* One bar of the groups; Insights has them against the budgeting rule, and by account. */}
         <div className="stack gap-8">
@@ -272,6 +197,7 @@ export function PlannerPage() {
             isCurrent={isCurrent} today={today} />
         </div>
       )}
+      {payOpen && <PayModal period={period} estimateWhy={estimated ? estimateWhy : undefined} onClose={() => setPayOpen(false)} />}
       {optimiseOpen && <OptimiseModal period={period} leftover={plan.leftover} previous={undoHere} onClose={() => setOptimiseOpen(false)} onApplied={(u) => setOptUndo(u)} />}
     </>
   );

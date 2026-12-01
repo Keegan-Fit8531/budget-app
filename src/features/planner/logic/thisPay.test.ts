@@ -4,7 +4,7 @@ import { morningFlag } from '../../../engine/balances/freeze';
 import { periodContaining } from '../../../engine/periods';
 import { planFor } from '../../../engine/plan';
 import { budget } from '../../../testing/fixtures';
-import { resetPay, setThisPay } from './thisPay';
+import { recordPay, resetPay, setThisPay } from './thisPay';
 
 // Spare (fixed $100 a pay) is set to $250 for the 19 Nov pay only.
 function spareBudget() {
@@ -46,5 +46,18 @@ describe('amounts for one pay only', () => {
     b.split.find((l) => l.accountId === 'spare')!.mode = 'smooth';
     resetPay(b, pay(b).start, { spare: 'fixed' });
     expect(b.split.find((l) => l.accountId === 'spare')!.mode).toBe('fixed');
+  });
+});
+
+describe('the pay received (the Pay pop-up)', () => {
+  it('records it for the pay, and clearing it goes back to the expected pay', () => {
+    const b = budget();
+    const p = periodContaining('2026-12-20', b.settings);
+    recordPay(b, p, 480000, '2026-12-01');
+    expect(b.payActuals[p.start]).toBe(480000);
+    expect(planFor(b, p).pay).toBe(480000);
+    recordPay(b, p, null, '2026-12-01');
+    expect(b.payActuals[p.start]).toBeUndefined();
+    expect(planFor(b, p).pay).toBe(b.settings.expectedPay);
   });
 });
