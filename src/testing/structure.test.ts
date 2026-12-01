@@ -154,6 +154,31 @@ describe('folder rules (AGENTS.md)', () => {
     expect(bad).toEqual([]);
   });
 
+  it('a card is built from ui/Card.tsx: CardHead, Tiles, Tile, EditButton (so every card reads alike)', () => {
+    const bad = Object.entries(code)
+      .filter(([f, text]) => f.endsWith('.tsx') && f !== '/src/ui/Card.tsx' && /className="(acct-head|acct-side|trio)"|<Icon name="edit" size=\{14\}/.test(text))
+      .map(([f]) => `${f} builds a card head, a row of tiles or the edit pencil by hand: use CardHead, Tiles + Tile, EditButton from ui/Card`);
+    expect(bad).toEqual([]);
+  });
+
+  it('colours and type sizes are tokens (ui/styles/tokens.css), never raw values in a page or a shared stylesheet', () => {
+    // The only raw colours: the palette and its names, the seed budget, and what isn't drawn by the app
+    // (a spreadsheet's header, a QR code's white, a photo's background, the logo's own art).
+    const RAW_OK = ['/src/core/colors.ts', '/src/core/seed.ts', '/src/features/settings/logic/export.ts', '/src/services/sync/SyncCard.tsx', '/src/services/reader/prepare.ts', '/src/ui/LogoMark.tsx'];
+    const bad = [
+      ...Object.entries(code)
+        .filter(([f, text]) => !f.endsWith('.test.ts') && !f.startsWith('/src/testing/') && !RAW_OK.includes(f) && /['"`]#[0-9a-fA-F]{3,8}\b/.test(text))
+        .map(([f]) => `${f} has a raw colour: use a token (var(--…)) or core/colors`),
+      ...Object.entries(code)
+        .filter(([f, text]) => f.endsWith('.tsx') && /fontSize: *\d/.test(text))
+        .map(([f]) => `${f} sets a font size in px: use a class (.small, .fig …) or a --fs-* token`),
+      ...Object.entries(styles)
+        .filter(([f, text]) => !f.endsWith('/tokens.css') && /font-size: *\d+(\.\d+)?px/.test(text))
+        .map(([f]) => `${f} has a font size in px: add it to the type scale in tokens.css (--fs-*) and use that`),
+    ];
+    expect(bad).toEqual([]);
+  });
+
   it('things that open are ui/components → Disclosure, Section or DetailsToggle, never a native <details>', () => {
     const bad = Object.entries(code)
       .filter(([f, text]) => f.endsWith('.tsx') && /<details[\s>]/.test(text))

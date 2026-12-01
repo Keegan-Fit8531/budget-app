@@ -22,6 +22,7 @@ import { useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
 import { GoalModal } from './GoalModal';
 import { GoalEditModal } from './GoalEditModal';
+import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
 
 export function SavingsPage() {
   const { budget, update } = useBudget();
@@ -60,7 +61,7 @@ export function SavingsPage() {
       <PayNav title="Savings" />
 
       <section className="stats">
-        <div className="stat"><span className="small muted">Saved so far</span><b>{cash(saved)}</b></div>
+        <Tile label="Saved so far" value={cash(saved)} />
         <div className="stat">
           <span className="small muted">{monthName(period.start)} pay</span>
           <b>{cash(goals.reduce((t, g) => t + (plan.accounts.find((a) => a.account.id === g.accountId)?.funded ?? 0), 0))}</b>
@@ -154,20 +155,9 @@ function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; 
 
   return (
     <section className="card acct" data-flip={g.id}>
-      <div className="acct-head">
-        <AccIcon color={acc?.color} name="piggy" />
-        <div className="grow min0">
-          <h2 className="h2 clip">{g.name}</h2>
-          {(() => {
-            const sub = [acc && !acc.name.toLowerCase().includes(g.name.toLowerCase()) ? acc.name : null, g.note].filter(Boolean).join(' · ');
-            return sub ? <p className="small muted clip">{sub}</p> : null;
-          })()}
-        </div>
-        <div className="acct-side">
-          {extra}
-          <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${g.name}: goal, payday split, money in and out`} onClick={onEdit}><Icon name="edit" size={14} /></button>
-        </div>
-      </div>
+      <CardHead icon={<AccIcon color={acc?.color} name="piggy" />} title={g.name}
+        sub={[acc && !acc.name.toLowerCase().includes(g.name.toLowerCase()) ? acc.name : null, g.note].filter(Boolean).join(' · ')}
+        side={<>{extra}<EditButton label={`Edit ${g.name}: goal, payday split, money in and out`} onClick={onEdit} /></>} />
 
       <div className="row nowrap gap-20" style={{ alignItems: 'center' }}>
         <Donut size={104} slices={slices}>
@@ -175,30 +165,18 @@ function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; 
           <span className="xs muted">{direct ? 'covered' : 'saved'}</span>
         </Donut>
         <div className="grow min0 stack gap-4">
-          <b className="fig" style={{ fontSize: 30 }}>{cash(g.balance, { whole: true })}</b>
+          <b className="fig lg">{cash(g.balance, { whole: true })}</b>
           <span className="small muted">{aim ? `of ${cash(aim, { whole: true })}${g.target ? ' target' : ' costs'}` : 'saved'}{direct && !c ? ` · ${cash(direct, { whole: true })} paid already` : ''}</span>
           <span className={`small strong ${status.tone}`}>{status.text}</span>
         </div>
       </div>
 
-      <div className="trio">
-        <div className="stat">
-          {/* The page header names the pay; "This pay" fits the tile on a phone. */}
-          <span className="small muted">This pay</span>
-          <b>{cash(thisPay, { whole: true })}</b>
-          <span className="xs muted">{thisPay !== usual ? `usually ${cash(usual, { whole: true })}` : 'as usual'}</span>
-        </div>
-        <div className="stat">
-          <span className="small muted">Pays left</span>
-          <b>{f.periodsLeft ?? '—'}</b>
-          <span className="xs muted">{g.targetDate ? `to ${fmtShort(g.targetDate)}` : 'no date set'}</span>
-        </div>
-        <div className="stat">
-          <span className="small muted">{c ? 'Still to pay' : 'In 12 pays'}</span>
-          <b>{cash(c ? Math.max(0, c.total - c.paid) : f.projected, { whole: true })}</b>
-          <span className="xs muted">{c ? `${costs.length} cost${costs.length === 1 ? '' : 's'}` : 'projected'}</span>
-        </div>
-      </div>
+      <Tiles>
+        {/* The page header names the pay; "This pay" fits the tile on a phone. */}
+        <Tile label="This pay" value={cash(thisPay, { whole: true })} note={thisPay !== usual ? `usually ${cash(usual, { whole: true })}` : 'as usual'} />
+        <Tile label="Pays left" value={f.periodsLeft ?? '—'} note={g.targetDate ? `to ${fmtShort(g.targetDate)}` : 'no date set'} />
+        <Tile label={c ? 'Still to pay' : 'In 12 pays'} value={cash(c ? Math.max(0, c.total - c.paid) : f.projected, { whole: true })} note={c ? `${costs.length} cost${costs.length === 1 ? '' : 's'}` : 'projected'} />
+      </Tiles>
 
       {/* One-off deposits (payday sends are separate, under Edit → Payday split). */}
       <div className="row wrap gap-8">

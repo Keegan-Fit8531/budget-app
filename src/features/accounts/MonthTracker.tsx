@@ -13,13 +13,14 @@ import { asideMaxSaved, asideSplit, hasSetAsides, isHeldInAccount } from '../../
 import { AsideSpendsDetail, AsideSummary, asideColor } from './AsideCards';
 import { type Period } from '../../engine/periods';
 import { asideNames } from '../../engine/rebalance';
-import { sameColor, tone } from '../../core/colors';
+import { PALETTE, sameColor, tone } from '../../core/colors';
 import { cash } from '../../core/money';
 import type { Account, Budget } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { PartsBar, type Part } from '../../ui/PartsBar';
 import { Collapse, Disclosure, FlatDetails, ShortList } from '../../ui/components';
 import { DateRow, DetailTabs } from '../../ui/DetailParts';
+import { Tile, Tiles } from '../../ui/Card';
 
 /** Takes `amount` off the last parts (what's not covered when the account is short), so the bar ends at the balance. */
 function trimEnd(parts: Part[], amount: number) {
@@ -118,7 +119,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const asideParts = aside && !short ? asideSplit(budget, account.id, asideHeld) : [];
   const greenAmt = short ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined ? spareAmt : leftAmount;
   const heldNames = [...new Set(toCome.filter((r) => r.debtId).map((r) => r.name))];
-  const debtColor = sameColor(account.color, '#1AA89B') ? 'var(--pal-sky)' : 'var(--pal-teal)';
+  const debtColor = sameColor(account.color, PALETTE[0]) ? 'var(--pal-sky)' : 'var(--pal-teal)';
   // Every bill is its own part (tap one to see it); the key adds them up by kind.
   const bar: Part[] = [
     ...toCome.map((r) => r.debtId
@@ -180,24 +181,12 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
           {(total > 0 || gasHeld > 0 || moveOut > 0) && (
             <PartsBar parts={bar} keyed label={`${account.name} this pay: tap a part to see it`} />
           )}
-          <div className="trio">
-            <div className="stat">
-              <span className="small muted">Paid</span>
-              <b>{cash(t.paid)}</b>
-              <span className="xs muted">{paid.length} bill{paid.length === 1 ? '' : 's'}</span>
-            </div>
-            <div className="stat">
-              <span className="small muted">To come</span>
-              <b>{cash(t.toCome)}</b>
-              <span className="xs muted">{heldNames.length === 1 ? `incl. ${heldNames[0].split(' ')[0]}`
-                : toCome[0] ? `next ${fmtShort(toCome[0].date)}` : `before ${fmtShort(t.period.nextPayday)}`}</span>
-            </div>
-            <div className="stat">
-              <span className="small muted">{leftLabel}</span>
-              <b className={leftLabel === 'Short' ? 'neg' : ''}>{cash(leftAmount)}</b>
-              <span className="xs muted">{tileNote}</span>
-            </div>
-          </div>
+          <Tiles>
+            <Tile label="Paid" value={cash(t.paid)} note={<>{paid.length} bill{paid.length === 1 ? '' : 's'}</>} />
+            <Tile label="To come" value={cash(t.toCome)} note={heldNames.length === 1 ? `incl. ${heldNames[0].split(' ')[0]}`
+                : toCome[0] ? `next ${fmtShort(toCome[0].date)}` : `before ${fmtShort(t.period.nextPayday)}`} />
+            <Tile label={leftLabel} value={cash(leftAmount)} note={tileNote} valueClass={leftLabel === 'Short' ? 'neg' : ''} />
+          </Tiles>
           {short && gasHeld > 0 && (
             <p className="small muted">
               Needs {cash(t.toCome)} for bills and {cash(gasHeld)} still budgeted for {envNames}
@@ -312,25 +301,11 @@ export function PayProjectionView({ budget, account, period, day, today = todayI
 
   return (
     <>
-      <div className="trio">
-        <div className="stat">
-          <span className="small muted">On {fmtShort(day)}</span>
-          <b className={onDay !== undefined && onDay < 0 ? 'neg' : ''}>{onDay !== undefined ? cash(onDay, { whole: true }) : '—'}</b>
-          <span className="xs muted">{onDay === undefined ? 'enter a balance' : day > today ? 'estimated' : 'from your balance'}</span>
-        </div>
-        <div className="stat">
-          <span className="small muted">Paid by then</span>
-          <b>{cash(paid, { whole: true })}</b>
-          <span className="xs muted">{paidRows.length} payment{paidRows.length === 1 ? '' : 's'}</span>
-        </div>
-        <div className="stat">
-          <span className="small muted">Still to come</span>
-          <b>{cash(toCome, { whole: true })}</b>
-          <span className={`xs ${left !== undefined && left < 0 ? 'neg' : 'muted'}`}>
-            {left === undefined ? `${comeRows.length} payment${comeRows.length === 1 ? '' : 's'}` : left < 0 ? `${cash(-left, { whole: true })} short` : `${steady ? 'buffer' : 'leaves'} ${cash(left, { whole: true })}`}
-          </span>
-        </div>
-      </div>
+      <Tiles>
+        <Tile label={<>On {fmtShort(day)}</>} value={onDay !== undefined ? cash(onDay, { whole: true }) : '—'} note={onDay === undefined ? 'enter a balance' : day > today ? 'estimated' : 'from your balance'} valueClass={onDay !== undefined && onDay < 0 ? 'neg' : ''} />
+        <Tile label="Paid by then" value={cash(paid, { whole: true })} note={<>{paidRows.length} payment{paidRows.length === 1 ? '' : 's'}</>} />
+        <Tile label="Still to come" value={cash(toCome, { whole: true })} note={<>{left === undefined ? `${comeRows.length} payment${comeRows.length === 1 ? '' : 's'}` : left < 0 ? `${cash(-left, { whole: true })} short` : `${steady ? 'buffer' : 'leaves'} ${cash(left, { whole: true })}`}</>} noteClass={left !== undefined && left < 0 ? 'neg' : 'muted'} />
+      </Tiles>
 
       {pr.lowest && pr.lowest.amount < 0 && (
         <div className="alert small" role="status"><Icon name="alert" /><span>Projected to be <b>{cash(-pr.lowest.amount)} short</b> on {fmtDay(pr.lowest.date)}.</span></div>

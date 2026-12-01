@@ -53,6 +53,7 @@
   --pal-stone: #A7A49C;
 
   /* Type scale */
+  --fs-nano: 10px;      /* week tags in the calendar only */
   --fs-micro: 11px;     /* calendar cells only */
   --fs-xs: 12px;        /* captions, pills */
   --fs-sm: 13px;        /* secondary text */
@@ -61,7 +62,10 @@
   --fs-xl: 18px;        /* section titles */
   --fs-2xl: 22px;       /* stat figures, phone page title */
   --fs-3xl: 28px;       /* page title */
+  --fs-card: 30px;      /* a card's own figure (an account's balance, a debt's owed) */
+  --fs-card-sm: 26px;   /* the same on a phone */
   --fs-hero: 52px;      /* the one big number on the Planner */
+  --fs-hero-sm: 40px;   /* the same on a phone */
 
   /* Spacing (4px steps) */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px;

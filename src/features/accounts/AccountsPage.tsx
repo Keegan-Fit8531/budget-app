@@ -25,6 +25,7 @@ import { accountHistory } from './logic/history';
 import { DetailTabs } from '../../ui/DetailParts';
 import { GoalEditModal } from '../savings/GoalEditModal';
 import { BillCheckButton, BillCheckModal, useBillCheck } from './BillCheck';
+import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
 
 /** Balances: what's in each account, what it's for before next payday, and where it's heading. */
 export function AccountsPage({ deposits }: { deposits?: string }) {
@@ -177,17 +178,11 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
 
   return (
     <section className={`card acct${open ? ' open' : ''}`} data-flip={a.id}>
-      <div className="acct-head">
-        <AccIcon color={a.color} name="bank" />
-        <div className="grow min0">
-          <h2 className="h2 clip">{a.name}</h2>
-          <p className="small muted clip">+{cash(sends)} on {fmtShort(pay.start)}</p>
-        </div>
-        <div className="acct-side">
+      <CardHead icon={<AccIcon color={a.color} name="bank" />} title={a.name} sub={`+${cash(sends)} on ${fmtShort(pay.start)}`}
+        side={<>
           {entry && <SyncPill source={sync.linked ? 'bank' : 'entered'} at={sync.at ?? entry.asOf} />}
-          {mover ?? <button className="icon-btn mini has-tip tip-left" data-tip="Account settings" aria-label={`Edit ${a.name}: balance, payday send, costs`} onClick={() => setEditing(true)}><Icon name="edit" size={14} /></button>}
-        </div>
-      </div>
+          {mover ?? <EditButton label={`Edit ${a.name}: balance, payday split, costs`} onClick={() => setEditing(true)} />}
+        </>} />
 
       {!entry ? (
         <BalanceInput initial="" onSave={(c) => { update((b) => { setBalance(b, a.id, c, today, newId()); return b; }); }} />
@@ -252,20 +247,13 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
   return (
     <section className="card acct" data-flip={a.id}>
       {editing && goal && createPortal(<GoalEditModal goal={goal} onClose={() => setEditing(false)} />, document.body)}
-      <div className="acct-head">
-        <AccIcon color={a.color} name={isPay ? 'wallet' : goal ? 'piggy' : 'bank'} />
-        <div className="grow min0">
-          <h2 className="h2 clip">{a.name}</h2>
-          {goal
-            ? <p className="small muted">Savings goal</p>
-            : <p className="small muted">{isPay ? 'Pay lands here' : 'Not planned'}</p>}
-        </div>
-        <div className="acct-side">
+      {/* A goal's account opens the goal's tabs (as on Savings). */}
+      <CardHead icon={<AccIcon color={a.color} name={isPay ? 'wallet' : goal ? 'piggy' : 'bank'} />} title={a.name}
+        sub={goal ? 'Savings goal' : isPay ? 'Pay lands here' : 'Not planned'}
+        side={<>
           <SyncPill source={sync.linked || goalSync.linked ? 'bank' : bal ? 'entered' : 'none'} at={sync.at ?? goalSync.at ?? bal?.asOf} />
-          {/* The same edit button as everywhere: a goal's account opens the goal's tabs (as on Savings). */}
-          {mover ?? (goal && <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${goal.name}: goal, payday split, money in and out`} onClick={() => setEditing(true)}><Icon name="edit" size={14} /></button>)}
-        </div>
-      </div>
+          {mover ?? (goal && <EditButton label={`Edit ${goal.name}: goal, payday split, money in and out`} onClick={() => setEditing(true)} />)}
+        </>} />
 
       <div className="acct-fig">
         <b className="fig">{bal ? cash(bal.amount) : '—'}</b>
@@ -273,11 +261,11 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
       </div>
 
       {txns.length > 0 ? (
-        <div className="trio">
-          <div className="stat"><span className="small muted">Spent</span><b>{cash(spent, { whole: true })}</b><span className="xs muted">last 30 days</span></div>
-          <div className="stat"><span className="small muted">In</span><b>{cash(inn, { whole: true })}</b><span className="xs muted">last 30 days</span></div>
-          <div className="stat"><span className="small muted">Latest</span><b>{fmtShort(latest.date)}</b><span className="xs muted">{txns.length} in all</span></div>
-        </div>
+        <Tiles>
+          <Tile label="Spent" value={cash(spent, { whole: true })} note="last 30 days" />
+          <Tile label="In" value={cash(inn, { whole: true })} note="last 30 days" />
+          <Tile label="Latest" value={fmtShort(latest.date)} note={<>{txns.length} in all</>} />
+        </Tiles>
       ) : <p className="small muted">Upload a statement or CSV export to see what goes in and out.</p>}
 
       {txns.length > 0 && <DetailsToggle open={open} onChange={setOpen} />}

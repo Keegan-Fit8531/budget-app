@@ -18,7 +18,8 @@
 .acct-side .icon-btn.mini, .acct-side .move-btns .icon-btn { width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--muted); }
 .acct-side .icon-btn.mini:hover { color: var(--ink); }
 .acct-fig { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; min-height: 36px; }
-.acct-fig .fig { font-size: 30px; letter-spacing: -0.01em; margin-right: var(--s-1); }
+.acct-fig .fig, .fig.lg { font-size: var(--fs-card); letter-spacing: -0.01em; }
+.acct-fig .fig { margin-right: var(--s-1); }
 .acct-fig .icon-btn.mini { color: var(--muted); }
 .acct-fig .icon-btn.mini:hover { color: var(--ink); }
 .acct-fig .note-line { flex-basis: 100%; margin-top: -4px; }
@@ -53,7 +54,7 @@
 .acct-body.sections { gap: var(--s-3); }
 .acct-body.sections > * + * { border-top: 1px solid var(--line); padding-top: var(--s-3); }
 .acct-body.sections > .disc + .disc { padding-top: 0; }
-@media (max-width: 899px) { .acct-fig .fig { font-size: 26px; } .acct { gap: var(--s-3); } }
+@media (max-width: 899px) { .acct-fig .fig, .fig.lg { font-size: var(--fs-card-sm); } .acct { gap: var(--s-3); } }
 /* A phone: the pill and the card's buttons stay top right, as on a wider screen; the name is cut short if it must be. */
 @media (max-width: 600px) {
   .acct-sub { max-width: 100%; }
@@ -130,7 +131,7 @@ button.acc-card:hover .acc-more { opacity: 1; }
   .wk-day { padding: 3px; }
   /* Narrow days: the month goes under the day number, and the tags are shortened to fit. */
   .wk-mon { display: block; font-size: var(--fs-micro); line-height: 1.1; }
-  .wk-tag { font-size: 10px; letter-spacing: -0.02em; }
+  .wk-tag { font-size: var(--fs-nano); letter-spacing: -0.02em; }
   .wk-wide { display: none; }
   .wk-chip { gap: 2px; }
   .wk-dot, .wk-chip.lead .wk-dot { width: 3px; height: 10px; border-radius: 2px; }

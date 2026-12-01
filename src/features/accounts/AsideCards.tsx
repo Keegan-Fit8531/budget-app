@@ -9,6 +9,7 @@ import { Disclosure, ShortList } from '../../ui/components';
 import { PartsBar } from '../../ui/PartsBar';
 import { asideSpends, asideSpentSince, unsortedAsideSpends, type AsideSpend } from './logic/asideSpends';
 import { DateRow } from '../../ui/DetailParts';
+import { Tile, Tiles } from '../../ui/Card';
 
 // An account that only holds money put aside (Car maintenance: WOF / rego, maintenance): what's built up
 // for each cost, and what the money has been spent on (asked about as it leaves).
@@ -41,22 +42,14 @@ export function AsideSummary({ budget, account, t, maxAside, today }: {
         }))} />
       )}
       {t.balanceKnown && (
-        <div className="trio">
+        <Tiles>
           {(costs.length > 3 ? [] : costs).map((i) => (
-            <div className="stat" key={i.id}>
-              <span className="small muted clip">{asideLabel(i.name)}</span>
-              <b>{known ? cash(split.get(i.id) ?? 0) : '—'}</b>
-              <span className="xs muted">{sub(i, split.get(i.id) ?? 0)}</span>
-            </div>
+            <Tile key={i.id} label={asideLabel(i.name)} value={known ? cash(split.get(i.id) ?? 0) : '—'} note={sub(i, split.get(i.id) ?? 0)} clip />
           ))}
           {costs.length > 3 && (
-            <div className="stat">
-              <span className="small muted">Put aside</span>
-              <b>{known ? cash(maxAside !== undefined ? Math.min(Math.max(0, t.balance), maxAside) : Math.max(0, t.balance)) : '—'}</b>
-              <span className="xs muted">for {costs.length} costs</span>
-            </div>
+            <Tile label="Put aside" value={known ? cash(maxAside !== undefined ? Math.min(Math.max(0, t.balance), maxAside) : Math.max(0, t.balance)) : '—'} note={<>for {costs.length} costs</>} />
           )}
-        </div>
+        </Tiles>
       )}
       {known && maxAside !== undefined && t.balance > maxAside && (
         <p className="small muted">{cash(t.balance - maxAside)} spare above the {cash(maxAside)} max.</p>
