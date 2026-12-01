@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../../ui/Icon';
 import { Ring } from '../../ui/Ring';
+import { EditButton } from '../../ui/Card';
 
 /**
  * The top of the Planner's card, on petrol (the colour kept for payday): what's left after the plan, a ring of
  * how much of the pay that is (in payday's ochre), "Use it" to put it to work, then the pay and what's budgeted.
  * The figures are worked out by the page (`logic/plannerFigures.ts`); this only lays them out.
  */
-export function PayBand({ label, main, cents, note, used, action, share, pay, budgeted }: {
+export function PayBand({ label, main, cents, note, used, action, share, payLabel, pay, budgeted, onEdit }: {
   /** "Left after your plan", or the view's wording. */
   label: string;
   main: string;
@@ -20,15 +21,21 @@ export function PayBand({ label, main, cents, note, used, action, share, pay, bu
   action?: { label: string; onClick: () => void };
   /** % of the pay left (`leftShare`); no ring at 0. */
   share: number;
-  /** The pay's own slot: its label, figure and buttons, or the box to type it in. */
-  pay: ReactNode;
+  /** "Expected pay" until a payslip is in, then "Pay received". */
+  payLabel: string;
+  pay: string;
   budgeted: string;
+  /** The one edit button (top left, by the label): opens the Pay pop-up. */
+  onEdit: () => void;
 }) {
   return (
     <div className="pay-band">
       <div className="pay-band-top">
         <div className="min0 stack gap-4">
-          <p className="pay-band-label">{label}</p>
+          <div className="row nowrap gap-8">
+            <p className="pay-band-label">{label}</p>
+            <EditButton label="Pay: this pay's amount, payday and expected pay" onClick={onEdit} />
+          </div>
           <p className="big">{main}<small>{cents}</small></p>
           {note}
           {used}
@@ -45,7 +52,10 @@ export function PayBand({ label, main, cents, note, used, action, share, pay, bu
         )}
       </div>
       <div className="pay-band-figs">
-        {pay}
+        <div className="pay-band-fig">
+          <span className="pay-band-label">{payLabel}</span>
+          <b>{pay}</b>
+        </div>
         <div className="pay-band-fig">
           <span className="pay-band-label">Budgeted</span>
           <b>{budgeted}</b>

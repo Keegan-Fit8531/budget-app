@@ -1,11 +1,26 @@
 import type { ISODate } from '../../../core/dates';
 import type { Budget, Cents, PaydayMode } from '../../../core/types';
-import { keepSplitChange } from '../../../engine/balances/freeze';
+import { freezePaySplit, keepSplitChange, unfreezePaySplit } from '../../../engine/balances/freeze';
+import type { Period } from '../../../engine/periods';
 
 // ---------------------------------------------------------------------------------------------
 // Amounts set for one pay only, from the Planner: "What's different this pay" (Change / Reset) and
 // "Reset to defaults".
 // ---------------------------------------------------------------------------------------------
+
+/**
+ * The pay received for `period` (typed in the Planner's Pay pop-up), or with null back to the expected pay.
+ * Recording it locks that pay's split; clearing it unlocks a pay whose payday hasn't passed (one that has stays locked).
+ */
+export function recordPay(b: Budget, period: Period, amount: Cents | null, today: ISODate): void {
+  if (amount === null) {
+    delete b.payActuals[period.start];
+    if (!(period.start < today)) unfreezePaySplit(b, period.start);
+  } else {
+    b.payActuals[period.start] = amount;
+    freezePaySplit(b, period, today);
+  }
+}
 
 /**
  * Set an account's amount for one pay only, or with null put it back to its usual amount. A pay that's
