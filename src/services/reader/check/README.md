@@ -11,11 +11,13 @@ every field is checked here, and only a draft with no blocking problems becomes 
 - `review.ts`: `review(draft, budget, today)`, the entry point: picks the check for the document's kind. Also KiwiSaver statements, payslips, and matching statement rows and Afterpay orders to your plans (`resolvePlanRow`, `resolveOrder`, `purchaseRows`).
 - `statement.ts`: the two biggest checks: card and loan statements, and card-app screenshots (`reviewStatement`), and Afterpay (`reviewAfterpay`).
 - `balances.ts`: a bank's list of accounts and balances: `balanceTargets`, `matchAccount` (by number, else by name), `balancesDraft`, `reviewBalances`.
+- `upcoming.ts`: Afterpay's Upcoming payments, a row per payment: `joinUpcoming` (rows back into whole orders, run by `toDraft`), `orderPieces` (orders saved earlier one payment each, taken over by their whole order). `upcoming.test.ts`: rows joined, pieces taken over, never blocked.
 - `transactions.ts`: bank and card exports and bank statements: `csvTargets`, `matchEnding`, `newTransactions` (skip ones already saved, the bank connection's included), `dropExportTwins` (an export row saved beside the bank's own row for it), `csvBalance` (what's owed after them), `checkedBalance`, `reviewTransactions`.
 - `check.test.ts`: statements, Afterpay, payslips, card screenshots, telling cards apart, and bank balances. Each test reads a made-up answer through `toDraft` → `review` → `applyProposal`. `transactions.test.ts`: one payment from an export and the bank kept once.
 
 ## Watch out for
 - Any new kind of document needs: a `Raw…` type in `../types.ts` and the form in `../prompt.ts`, a `Draft` case here, its check reached from `review()`, a `Proposal` case, and its change in `../apply.ts`.
+- One order matching a plan another already took isn't a reason to block: it's added as a new order, with a note (the rundown's "Which order" changes it). Upcoming payments has no order totals or dates to tell rows apart, so blocking there left Confirm stuck.
 - A plan row with $0 left is a finished plan: matched, it's taken off; unmatched, it's skipped (never added). Gemini is told to send completed plans as 0 (`../prompt.ts`).
 - Amounts are kept as typed text in a draft (so you can correct them) and turned into cents only when checked.
 - An export and the bank connection word one payment differently ("VT SPARK PAY MO" / "Spark Pay Mo Card number …"), so `newTransactions` matches the date, the amount and the first 4 letters and digits after the type code. Each saved row is used up once: two car washes saved keep two of four new ones.

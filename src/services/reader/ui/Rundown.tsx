@@ -10,7 +10,7 @@ import { toCents } from '../check/figures';
 import { useBudget } from '../../../state/store';
 import { Icon } from '../../../ui/Icon';
 import { BalancesCheck, KiwiSaverCheck, TransactionsCheck } from './RundownChecks';
-import { Disclosure } from '../../../ui/components';
+import { Disclosure, ModalFoot } from '../../../ui/components';
 
 /** An amount box: what was read, with the document's own label for it. */
 export function Money({ label, fig, onChange, placeholder }: { label: string; fig: DraftFig; onChange: (v: string) => void; placeholder?: string }) {
@@ -41,8 +41,9 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
   }, [draft]);
   const stale = !!pv && seen !== print;
   const edit = (fn: (d: Draft) => void) => { const d = structuredClone(draft); fn(d); onEdit(d); };
-  const blocks = r.issues.filter((i) => i.level === 'block');
-  const notes = r.issues.filter((i) => i.level === 'note');
+  // Each said once, however many orders or rows raised it.
+  const blocks = [...new Set(r.issues.filter((i) => i.level === 'block').map((i) => i.text))];
+  const notes = [...new Set(r.issues.filter((i) => i.level === 'note').map((i) => i.text))];
   const debts = (budget.debts ?? []).filter((d) => !d.payroll || d.kind === 'loan');
   const s = draft.statement;
   const debt = debts.find((d) => d.id === s.debtId);
@@ -54,11 +55,14 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
     <>
       <span className="pill" style={{ alignSelf: 'flex-start' }}>{sourceLabel}</span>
       {draft.kind !== 'transactions' && (
-        <div className="seg" role="group" aria-label="What this is" style={{ alignSelf: 'flex-start' }}>
-          {(['payslip', 'statement', 'balances', 'kiwisaver', 'afterpay'] as const).map((k) => (
-            <button key={k} aria-pressed={draft.kind === k} onClick={() => edit((d) => { d.kind = k; })}>{k === 'payslip' ? 'Payslip' : k === 'statement' ? 'Card or loan' : k === 'balances' ? 'Bank balances' : k === 'kiwisaver' ? 'KiwiSaver' : 'Afterpay'}</button>
-          ))}
-        </div>
+        // Five kinds: a dropdown, so the one picked is always in view (a .seg scrolled it out of sight on a phone).
+        <label className="field">What this is
+          <select value={draft.kind} onChange={(e) => edit((d) => { d.kind = e.target.value as typeof d.kind; })}>
+            {(['payslip', 'statement', 'balances', 'kiwisaver', 'afterpay'] as const).map((k) => (
+              <option key={k} value={k}>{k === 'payslip' ? 'Payslip' : k === 'statement' ? 'Card or loan statement' : k === 'balances' ? 'Bank balances' : k === 'kiwisaver' ? 'KiwiSaver' : 'Afterpay'}</option>
+            ))}
+          </select>
+        </label>
       )}
 
       {draft.kind === 'transactions' && <TransactionsCheck draft={draft} edit={edit} />}
@@ -149,31 +153,44 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
           <label className="check-row" style={{ alignItems: 'flex-start' }}>
             <input type="checkbox" checked={draft.afterpay.listsAllDue} onChange={(e) => edit((d) => { d.afterpay.listsAllDue = e.target.checked; })} style={{ width: 20, height: 20, flex: 'none', marginTop: 2, accentColor: 'var(--brand)' }} />
             <span>
-              Upcoming payments — everything still due
-              <span className="small muted block">Tick for Afterpay’s Upcoming payments screen: orders not listed are marked paid off. Leave off for a single order.</span>
+              This is Upcoming payments (everything still due)
+              <span className="small muted block">Orders not on it are marked paid off. Leave it off for one order’s details.</span>
             </span>
           </label>
-          {draft.afterpay.orders.map((o, i) => (
-            <div key={o.newId} className="inset stack gap-8" style={{ padding: 'var(--s-3)' }}>
-              <span className="small"><b>{o.merchant || 'Order'}</b>{o.purchaseDate ? `, bought ${fmtShort(o.purchaseDate)}` : ''}{toCents(o.total.value) ? `, ${cash(toCents(o.total.value)!.cents)} total` : ''}</span>
-              <span className="xs muted">{o.instalments.map((x) => `${x.label ?? ''} ${toCents(x.amount) ? cash(toCents(x.amount)!.cents) : x.amount} on ${x.date ? fmtShort(x.date) : '?'}${x.paid ? ' (paid)' : ''}`.trim()).join(' · ') || 'No instalments read'}</span>
-              <label className="field">It’s
-                <select value={o.planId && ap.plans.some((p) => p.id === o.planId) ? o.planId : o.planId === NOT_MINE ? NOT_MINE : ''} onChange={(e) => edit((d) => { d.afterpay.orders[i].planId = e.target.value; })}>
-                  <option value="">Match automatically</option>
-                  {ap.plans.map((p) => <option key={p.id} value={p.id}>{p.name} ({cash(p.remaining)} left)</option>)}
-                  <option value={NOT_MINE}>A new order</option>
-                </select>
-              </label>
-            </div>
-          ))}
+          {draft.afterpay.orders.map((o, i) => {
+            // One line: how many payments, what's left and the next one (each row is behind the total).
+            const due = o.instalments.filter((x) => !x.paid).sort((x, y) => x.date.localeCompare(y.date));
+            const left = due.reduce((t, x) => t + (toCents(x.amount)?.cents ?? 0), 0);
+            const total = toCents(o.total.value)?.cents;
+            return (
+              <div key={o.newId} className="inset stack gap-8" style={{ padding: 'var(--s-3)' }}>
+                <div className="between nowrap">
+                  <b className="small clip">{o.merchant || 'Order'}</b>
+                  <b className="small num">{cash(left)} left</b>
+                </div>
+                <div className="between nowrap">
+                  <span className="xs muted min0">
+                    {due.length ? `${due.length} payment${due.length === 1 ? '' : 's'} · next ${toCents(due[0].amount) ? cash(toCents(due[0].amount)!.cents) : due[0].amount} on ${due[0].date ? fmtShort(due[0].date) : '?'}` : 'All paid'}
+                    {total ? ` · ${cash(total)} order` : ''}{o.purchaseDate ? ` · bought ${fmtShort(o.purchaseDate)}` : ''}
+                  </span>
+                  {/* Small: it's right nearly always, so it doesn't fill the card. */}
+                  <select className="select-sm" aria-label={`Which order ${o.merchant || 'this'} is`} value={o.planId && ap.plans.some((p) => p.id === o.planId) ? o.planId : o.planId === NOT_MINE ? NOT_MINE : ''} onChange={(e) => edit((d) => { d.afterpay.orders[i].planId = e.target.value; })}>
+                    <option value="">Automatic</option>
+                    {ap.plans.map((p) => <option key={p.id} value={p.id}>Your {p.name} · {cash(p.remaining)} left</option>)}
+                    <option value={NOT_MINE}>A new order</option>
+                  </select>
+                </div>
+              </div>
+            );
+          })}
         </>
       )}
 
       {blocks.length > 0 && (
-        <div className="alert small" role="alert"><Icon name="alert" /><div>{blocks.map((b) => <div key={b.text}>{b.text}</div>)}</div></div>
+        <div className="alert small" role="alert"><Icon name="alert" /><div className="stack gap-2">{blocks.map((t) => <div key={t}>{t}</div>)}<b>Fix {blocks.length === 1 ? 'this' : 'these'} to confirm.</b></div></div>
       )}
       {notes.length > 0 && (
-        <div className="tip small"><Icon name="info" /><div className="stack gap-2">{notes.map((n) => <div key={n.text}>{n.text}</div>)}</div></div>
+        <div className="tip small"><Icon name="info" /><div className="stack gap-2">{notes.map((t) => <div key={t}>{t}</div>)}</div></div>
       )}
 
       {pv && (
@@ -199,14 +216,14 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
       )}
 
       {stale && <p className="small" role="status">Your budget changed while this was open (it synced), so the rundown above has been worked out again. Check it, then confirm.</p>}
-      <div className="row end">
+      <ModalFoot>
         <button className="btn" onClick={onCancel}>{cancelLabel}</button>
         <button className="btn primary" disabled={!r.proposal || blocks.length > 0} onClick={() => {
           if (!r.proposal || !pv) return;
           if (stale) { setSeen(print); return; } // show what changed first
           onConfirm(r.proposal, pv);
         }}>Confirm</button>
-      </div>
+      </ModalFoot>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { orderPieces } from './upcoming';
 import { addDays, addMonths, fmtShort, type ISODate } from '../../../core/dates';
 import { gemPlanEnds, gemPlanType, planEnds } from '../../../features/debts/logic/gem/gem';
 import { owed } from '../../../features/debts/logic/amounts';
@@ -155,6 +156,8 @@ export function reviewAfterpay(d: Draft, b: Budget, today: ISODate): Review {
   const updates: OrderUpdate[] = [];
   const paidOff: string[] = [];
   const newPlans: DebtPlan[] = [];
+  // Orders saved earlier as pieces of one on the screen (a row each), taken off as it takes them over.
+  const merged: string[] = [];
   const used = new Set<string>();
   for (const o of d.afterpay.orders) {
     const name = o.merchant || 'An order';
@@ -180,9 +183,18 @@ export function reviewAfterpay(d: Draft, b: Budget, today: ISODate): Review {
     if (total === null && keep.length) note(`${name}: no order total on the screen — using the ${cash(remainingSum)} still due.`);
     if (total?.cents && inst.length >= 4 && Math.abs(all - total.cents) > 4) note(`${name}: the instalments add up to ${cash(all)}, not the total of ${cash(total.cents)}. Check them.`);
 
-    const plan = resolveOrder({ ...o, total: total?.cents ?? remainingSum }, debt);
+    let plan = resolveOrder({ ...o, total: total?.cents ?? remainingSum }, debt);
+    const pieces = o.planId ? [] : orderPieces(o.merchant, inst.map((i) => i.date), debt, used);
+    if (pieces.length && (!plan || pieces.includes(plan))) {
+      plan = plan ?? pieces[0];
+      for (const p of pieces) if (p !== plan) { merged.push(p.id); used.add(p.id); }
+    }
+    if (plan && used.has(plan.id)) {
+      // Not a reason to stop: another order took that one, so this is a new order (change "It's" if not).
+      note(`${name}: another order on the screenshot is already ${plan.name}, so this one is added as a new order.`);
+      plan = undefined;
+    }
     if (plan) {
-      if (used.has(plan.id)) { block(`Two orders on the screenshot matched ${plan.name}. Check them.`); continue; }
       used.add(plan.id);
       if (!keep.length) paidOff.push(plan.id);
       else updates.push({ planId: plan.id, instalments: keep });
@@ -197,19 +209,20 @@ export function reviewAfterpay(d: Draft, b: Budget, today: ISODate): Review {
       });
     }
   }
+  if (merged.length) ignored.push(`${merged.length} order${merged.length === 1 ? '' : 's'} saved earlier as single payments, joined into ${merged.length === 1 ? 'its whole order' : 'their whole orders'}.`);
   const others = debt.plans.filter((p) => !used.has(p.id));
   if (d.afterpay.listsAllDue) {
     // Upcoming payments lists everything still due — anything not on it is paid off.
     for (const p of others) paidOff.push(p.id);
-    if (others.length) note(`${others.length} other order${others.length === 1 ? '' : 's'} not on Upcoming payments: marked paid off.`);
+    if (others.length) note(`Not on Upcoming payments, so marked paid off: ${others.map((p) => p.name).join(', ')}.`);
   } else if (others.length && (updates.length || paidOff.length || newPlans.length)) {
     ignored.push(`${others.length} other order${others.length === 1 ? '' : 's'} not on this screenshot: left as ${others.length === 1 ? 'it is' : 'they are'}.`);
   }
   if (issues.some((i) => i.level === 'block')) return { proposal: null, issues, ignored };
-  if (!updates.length && !paidOff.length && !newPlans.length) {
+  if (!updates.length && !paidOff.length && !newPlans.length && !merged.length) {
     return { proposal: null, ignored, issues: [...issues, { level: 'block', text: d.afterpay.listsAllDue && !debt.plans.length ? 'Nothing to change: Afterpay is already clear.' : 'Nothing to change: every order on the screenshot is already paid.' }] };
   }
-  return { proposal: { kind: 'afterpay', debtId: debt.id, updates, paidOff, newPlans }, issues, ignored };
+  return { proposal: { kind: 'afterpay', debtId: debt.id, updates, paidOff, newPlans, ...(merged.length ? { merged } : {}) }, issues, ignored };
 }
 
 /** What a statement (not an app screen) asks for: its minimum, what avoids interest and the due date, when printed. */

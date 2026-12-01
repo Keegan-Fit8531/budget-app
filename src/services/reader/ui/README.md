@@ -4,7 +4,7 @@ The screens for reading documents: reading, the rundown to check and correct, an
 
 ## Files
 - `UploadFlow.tsx`: the one upload flow, used by the Add button and the Planner (loaded only when a document is chosen): `UploadQueue` (several files, one after another) and `UploadFlow` (reading with progress → rundown → Confirm, or a clear error with Try again, Read on this device, or Type it in instead).
-- `Rundown.tsx`: the rundown: every change the document would make, each field editable, problems shown (from `../check/`), and Confirm. `Money` is its amount field.
+- `Rundown.tsx`: the rundown: every change the document would make, each field editable, problems shown once each (from `../check/`), and Confirm. An Afterpay order is one line (payments, next, left) and a small "Which order" dropdown; the document kind is a dropdown too. `Money` is its amount field.
 - `RundownChecks.tsx`: the rundown's sections for bank balances (`BalancesCheck`), KiwiSaver (`KiwiSaverCheck`) and exports or bank statements (`TransactionsCheck`).
 - `ReaderCard.tsx`: Settings → Reading documents: the Gemini key (kept in this browser only) and the model.
 
