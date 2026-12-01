@@ -25,6 +25,7 @@ rundown and pressed Confirm.
 - `payslip.ts`: the `Payslip` type and reading the one known payslip layout (`parsePayslipText`, `readPdfText`, `readPayslipPdf`).
 - `sortShops.ts`: asking Gemini to place shops the rules left in Other (only shop names and one example each are sent): `sortShops`, `sortInput`, `parseSorted`, `allTxns`. It, and Insights' review, load `gemini.ts` only when they call it, so it stays out of the first download.
 - `apply.ts`: making the changes: `applyProposal`, `applyStatement`, `applyKiwiSaver`, `windBack` (a debt as it was on a date), `preview` and `fingerprint` (to tell whether the preview changed before Confirm).
+- `applyAfterpay.ts`: an Afterpay screenshot's changes (`applyAfterpay`): instalments replaced, orders paid off or joined (`merged`) taken off, new orders added.
 - `check/`: the checks between the reader's answer and the changes (its own README).
 - `ui/`: the upload screens and the Settings card (its own README).
 - `gemini.test.ts`, `bankStatements.test.ts`, `documents.test.ts`: tests. Gemini is always faked.

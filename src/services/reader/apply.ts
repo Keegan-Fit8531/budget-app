@@ -1,11 +1,11 @@
 import { nextColor } from '../../core/colors';
 import { fmtDay, fmtShort, fmtSpan, monthName, type ISODate } from '../../core/dates';
 import { applyPayment, fitPlansToBalance, settleDue } from '../../features/debts/logic/payments';
-import { debtPay, exactForFirstPlan, owed, recordHistory } from '../../features/debts/logic/amounts';
+import { debtPay, exactForFirstPlan, owed } from '../../features/debts/logic/amounts';
 import { planEnds } from '../../features/debts/logic/gem/gem';
 import { recordPayslip } from './documents';
 import { pendingPlans } from '../../features/debts/logic/gem/cardPlans';
-import { paydayFor, periodContaining, recordPayday } from '../../engine/periods';
+import { paydayFor, recordPayday } from '../../engine/periods';
 import { planFor } from '../../engine/plan';
 import { cash } from '../../core/money';
 import { autoBalance, autoPays } from '../../engine/rebalance';
@@ -13,6 +13,7 @@ import { setBalance } from '../../features/accounts/logic/history';
 import { recordReading, statementEarned, statementIn } from '../../features/savings/logic/kiwisaver';
 import type { Budget, Cents, Debt, PaidPayment, Txn } from '../../core/types';
 import type { Proposal } from './check/draft';
+import { applyAfterpay } from './applyAfterpay';
 
 // ---------------------------------------------------------------------------------------------
 // Applying a checked Proposal. applyProposal is a plain function on a budget, so it runs first on a
@@ -49,45 +50,7 @@ function applyProposalInner(b: Budget, p: Proposal, today: ISODate): Budget {
     if (debt && p.due && p.due.date >= (debt.statementDue?.date ?? '')) debt.statementDue = { ...p.due };
     return b;
   }
-  const debt = (b.debts ?? []).find((d) => d.id === p.debtId);
-  if (!debt) return b;
-  // Instalments dropped from a pay that has started stay on that pay's total (same idea as settleDue).
-  const dropped: PaidPayment[] = [];
-  const noteDropped = (plan: { id: string; name: string }, date: ISODate, amount: Cents) => {
-    if (amount <= 0) return;
-    const pay = periodContaining(date, b.settings);
-    if (pay.start > today) return; // still in a future pay: leave it off until it's due
-    if ((debt.paid ?? []).some((x) => x.date === date && x.amount === amount && (x.planId === plan.id || x.name === plan.name))) return;
-    dropped.push({ date, amount, name: plan.name, planId: plan.id });
-  };
-  for (const u of p.updates) {
-    const plan = debt.plans.find((x) => x.id === u.planId);
-    if (!plan) continue;
-    for (const old of plan.instalments ?? []) {
-      const kept = u.instalments.find((i) => i.date === old.date);
-      if (!kept) noteDropped(plan, old.date, old.amount);
-      else if (kept.amount < old.amount) noteDropped(plan, old.date, old.amount - kept.amount);
-    }
-    // The screenshot's instalments replace the ones saved: never added on top.
-    plan.instalments = u.instalments.map((i) => ({ ...i }));
-    plan.remaining = u.instalments.reduce((t, i) => t + i.amount, 0);
-    plan.asOf = today;
-  }
-  for (const id of p.paidOff) {
-    const plan = debt.plans.find((x) => x.id === id);
-    if (!plan) continue;
-    for (const i of plan.instalments ?? []) noteDropped(plan, i.date, i.amount);
-  }
-  if (dropped.length) {
-    debt.paid = [...(debt.paid ?? []), ...dropped].sort((a, b) => a.date.localeCompare(b.date)).slice(-300);
-  }
-  if (p.paidOff.length) debt.plans = debt.plans.filter((x) => !p.paidOff.includes(x.id));
-  for (const np of p.newPlans) {
-    if (debt.plans.some((x) => x.id === np.id)) continue;
-    debt.plans.push(structuredClone(np));
-    exactForFirstPlan(b, debt);
-  }
-  recordHistory(debt, today);
+  applyAfterpay(b, p, today);
   return b;
 }
 
@@ -337,6 +300,7 @@ export function preview(before: Budget, p: Proposal, today: ISODate): Preview {
       lines.push(`${a.name}: ${same ? 'no change' : `${left(a.instalments) || '?'} instalment${left(a.instalments) === 1 ? '' : 's'} left, ${cash(a.remaining)} → ${left(z?.instalments)} left, ${cash(z?.remaining ?? 0)}`}${u.instalments[0] ? `, next ${cash(u.instalments[0].amount)} on ${fmtShort(u.instalments[0].date)}` : ''}`);
     }
     for (const id of p.paidOff) lines.push(`${was.plans.find((x) => x.id === id)?.name ?? 'An order'}: paid off, taken off the list.`);
+    for (const id of p.merged ?? []) lines.push(`${was.plans.find((x) => x.id === id)?.name ?? 'An order'}: a part saved on its own, joined into its order.`);
     for (const np of p.newPlans) lines.push(`New order: ${np.name}, ${cash(np.remaining)} in ${np.instalments!.length} instalment${np.instalments!.length === 1 ? '' : 's'}, next ${cash(np.instalments![0].amount)} on ${fmtShort(np.instalments![0].date)}`);
     if (owed(was) !== owed(now)) lines.push(`${now.name} altogether: ${cash(owed(was))} → ${cash(owed(now))} owed`);
   }

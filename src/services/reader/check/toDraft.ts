@@ -2,6 +2,7 @@ import { todayISO, type ISODate } from '../../../core/dates';
 import { isKiwiSaver } from '../../../features/savings/logic/kiwisaver';
 import type { Budget, Debt } from '../../../core/types';
 import type { Extraction, Fig, RawStatement, ReaderSource } from '../types';
+import { joinUpcoming } from './upcoming';
 import { fig, statementDebts, isStudentLoan, afterpayDebt } from './figures';
 import { NEW_GOAL, type Draft } from './draft';
 import { balancesDraft } from './balances';
@@ -89,10 +90,14 @@ export function toDraft(ex: Extraction, b: Budget, source: ReaderSource, makeId:
     afterpay: {
       debtId: ap?.id ?? '',
       listsAllDue: !!ex.afterpay?.listsAllDue,
-      orders: (ex.afterpay?.orders ?? []).map((o) => ({
-        planId: o.planId ?? '', merchant: o.merchant ?? '', purchaseDate: o.purchaseDate ?? '', total: fig(o.total), newId: makeId(),
-        instalments: (o.instalments ?? []).map((i) => ({ date: i.date ?? '', amount: i.amount ?? '', label: i.label, paid: !!i.paid })),
-      })),
+      orders: (() => {
+        const orders = (ex.afterpay?.orders ?? []).map((o) => ({
+          planId: o.planId ?? '', merchant: o.merchant ?? '', purchaseDate: o.purchaseDate ?? '', total: fig(o.total), newId: makeId(),
+          instalments: (o.instalments ?? []).map((i) => ({ date: i.date ?? '', amount: i.amount ?? '', label: i.label, paid: !!i.paid })),
+        }));
+        // Upcoming payments is a row per payment: joined back into whole orders (upcoming.ts).
+        return ex.afterpay?.listsAllDue ? joinUpcoming(orders, makeId) : orders;
+      })(),
     },
     kiwisaver: (() => {
       const k = ex.kiwisaver ?? {};

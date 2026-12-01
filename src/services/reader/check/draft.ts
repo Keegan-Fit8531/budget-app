@@ -129,7 +129,8 @@ export interface OrderUpdate { planId: string; instalments: { date: ISODate; amo
 export type Proposal =
   | { kind: 'payslip'; slip: Payslip }
   | { kind: 'statement'; debtId: string; newDebt?: { name: string }; balance: Cents; inCredit: boolean; date: ISODate; limit?: Cents; plans: PlanUpdate[]; newPlans: DebtPlan[]; due?: StatementDue }
-  | { kind: 'afterpay'; debtId: string; updates: OrderUpdate[]; paidOff: string[]; newPlans: DebtPlan[] }
+  /** `merged`: orders saved earlier as pieces of one on the screen (a row each): taken off, not counted as paid. */
+  | { kind: 'afterpay'; debtId: string; updates: OrderUpdate[]; paidOff: string[]; newPlans: DebtPlan[]; merged?: string[] }
   | { kind: 'kiwisaver'; goalId: string; newGoal?: { accountId: string; note?: string }; readings: KiwiReading[] }
   | { kind: 'balances'; asOf: ISODate; set: { accountId: string; amount: Cents; number?: string }[]; eventId: string }
   | {
