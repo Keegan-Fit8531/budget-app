@@ -20,11 +20,13 @@ export function withDraft(breaks: DateRange[], draft: { from: string; to: string
 /**
  * A cost's breaks (school holidays for kindergarten fees): it doesn't come out on any day from the first
  * to the last day of a break. Used by `ItemModal.tsx` for ordinary costs that repeat; the break being typed
- * (`draft`) is kept there too, so Save includes it without pressing Add break.
+ * (`draft`) is kept there too, so Save includes it without pressing Add break. Reading a whole year's
+ * timetable also sets the cost's end date (`end`, '' for none) to its last term's last day.
  */
-export function BreaksField({ breaks, onChange, draft, onDraft }: {
+export function BreaksField({ breaks, onChange, draft, onDraft, end, onEnd }: {
   breaks: DateRange[]; onChange: (next: DateRange[]) => void;
   draft: DateRange; onDraft: (d: DateRange) => void;
+  end: string; onEnd: (end: string) => void;
 }) {
   const [err, setErr] = useState('');
   const [reading, setReading] = useState(false);
@@ -37,10 +39,11 @@ export function BreaksField({ breaks, onChange, draft, onDraft }: {
     setReading(true); setErr(''); setReadNote('');
     try {
       const t = await readTimetable(file);
-      const got = withTimetable(breaks, t);
+      const got = withTimetable(breaks, t, end || undefined);
       onChange(got.breaks);
+      onEnd(got.end ?? '');
       const terms = t.terms.length;
-      setReadNote(`Read ${terms ? `${terms} term${terms === 1 ? '' : 's'}` : 'the holidays'}. Check the breaks above, then Save.${got.guessed ? ` The summer break to ${fmtShort(got.guessed.to)} ${got.guessed.to.slice(0, 4)} is a guess from this year’s first term: read next year’s timetable when it’s out.` : ''}`);
+      setReadNote(`Read ${terms ? `${terms} term${terms === 1 ? '' : 's'}` : 'the holidays'}. Check the breaks above, then Save.${got.end ? ` It ends on ${fmtShort(got.end)} ${got.end.slice(0, 4)}, the last day of the last term: read next year’s timetable into it, or add a new cost, when next year’s dates are out.` : ''}`);
     } catch (e) {
       const m = e instanceof ReaderError ? errorMessage(e) : { title: 'Something went wrong.', body: 'Try again.' };
       setErr(e instanceof ReaderError && e.kind === 'unusable' && e.detail ? e.detail : `${m.title} ${m.body}`);

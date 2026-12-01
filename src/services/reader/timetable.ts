@@ -1,4 +1,4 @@
-import { addDays } from '../../core/dates';
+import { addDays, type ISODate } from '../../core/dates';
 import { isDay } from '../../core/repair';
 import type { DateRange } from '../../core/types';
 import { modelOf, readReaderConfig } from './config';
@@ -65,31 +65,34 @@ function cut(list: DateRange[], keep: DateRange[]): DateRange[] {
 }
 
 /**
- * The breaks a timetable gives: the gaps between terms, its holidays, and the summer holidays at each end.
- * Before a Term 1 in January or February: from 1 January. After a term ending in December: up to the day
- * before the same date as this Term 1 next year (`guessed`, as next year's dates aren't out yet).
+ * The breaks a timetable gives: the gaps between terms, its holidays, and 1 January to a Term 1 in January
+ * or February. A timetable whose last term ends in November or December is the whole year: the cost ends
+ * that day (`end`), as next year's fees are a new timetable (often a new cost, "Kindergarten 2027").
  */
-export function timetableBreaks(t: Timetable): { breaks: DateRange[]; guessed?: DateRange } {
+export function timetableBreaks(t: Timetable): { breaks: DateRange[]; end?: ISODate } {
   const terms = joinRanges(t.terms);
   const out: DateRange[] = [...t.holidays];
   for (let i = 1; i < terms.length; i++) out.push({ from: addDays(terms[i - 1].to, 1), to: addDays(terms[i].from, -1) });
-  let guessed: DateRange | undefined;
   const first = terms[0];
   const last = terms[terms.length - 1];
   if (first && Number(first.from.slice(5, 7)) <= 2 && first.from.slice(5) !== '01-01') out.push({ from: `${first.from.slice(0, 4)}-01-01`, to: addDays(first.from, -1) });
-  if (last && last.to.slice(5, 7) === '12' && first && Number(first.from.slice(5, 7)) <= 2) {
-    const year = Number(last.to.slice(0, 4)) + 1;
-    const next = `${year}${first.from.slice(4)}`;
-    guessed = { from: addDays(last.to, 1), to: addDays(isDay(next) ? next : `${year}-02-28`, -1) }; // 29 Feb → 28th
-    out.push(guessed);
-  }
-  return { breaks: joinRanges(cut(out, terms)), guessed };
+  const end = last && Number(last.to.slice(5, 7)) >= 11 ? last.to : undefined;
+  return { breaks: joinRanges(cut(out, terms)), end };
 }
 
-/** A cost's breaks after reading a timetable: its own, cut back wherever a term now runs, joined with the timetable's. */
-export function withTimetable(existing: DateRange[], t: Timetable): { breaks: DateRange[]; guessed?: DateRange } {
+/**
+ * A cost's breaks and end after reading a timetable: its own breaks, cut back wherever a term now runs,
+ * joined with the timetable's. A later year read into a cost that had ended carries it on to the new
+ * end, with a break from the old end to the first new term.
+ */
+export function withTimetable(existing: DateRange[], t: Timetable, oldEnd?: ISODate): { breaks: DateRange[]; end?: ISODate } {
   const read = timetableBreaks(t);
-  return { breaks: joinRanges([...cut(existing, t.terms), ...read.breaks]), guessed: read.guessed };
+  const terms = joinRanges(t.terms);
+  const first = terms[0];
+  const gap = oldEnd && first && first.from > addDays(oldEnd, 1) ? [{ from: addDays(oldEnd, 1), to: addDays(first.from, -1) }] : [];
+  // No year's end read, but terms run past the old end: the cost carries on with no end.
+  const end = read.end ?? (oldEnd && first && terms[terms.length - 1].to > oldEnd ? undefined : oldEnd);
+  return { breaks: joinRanges([...cut(existing, t.terms), ...gap, ...read.breaks]), end };
 }
 
 /** Read a timetable photo or PDF with Gemini (the key from Settings → Reading documents). Throws a ReaderError when it can't. */
