@@ -139,127 +139,127 @@ export function PlannerPage() {
     <>
       <PayNav><ViewModes /></PayNav>
 
-      <section className="grid-2 planner-hero">
-        <div className="card stack gap-16">
-          <div>
-            <div className="between nowrap top">
-              <div className="min0">
-                <p className="eyebrow">{!known ? 'Total budgeted' : split
-                  ? `Left after plan, per ${mode} · this pay's ${period.days} days are ${(period.days / spanDays).toFixed(1)} ${mode}s`
-                  : mode === 'month' ? 'Left after plan, per month (average of the next 12 pays)'
-                  : mode === 'year' ? 'Left after plan over the next 12 pays'
-                  : 'Left after your plan'}</p>
-                <p className={`big ${known && leftover < 0 ? 'neg' : ''}`} style={{ marginTop: 6 }}>
-                  {known ? parts.main : splitParts.main}<small>{known ? parts.cents : splitParts.cents}</small>
-                </p>
-              </div>
-              {/* Put what's left over to work (once the pay is balanced), or change where it went. */}
-              {!avg && known && (canOptimise || undoHere || extrasHere) && (
-                <button className="btn small primary" onClick={() => setOptimiseOpen(true)}>
-                  <Icon name="wand" size={16} />{undoHere || extrasHere ? 'Change' : 'Put to work'}
-                </button>
-              )}
+      {/* One card: what's left and the pay figures side by side on a laptop, then where the pay goes,
+          then anything to do and What's different, across the width (pages.css → Planner). */}
+      <section className="card stack gap-16 planner-hero">
+        <div className="hero-left">
+          <div className="between nowrap top">
+            <div className="min0">
+              <p className="eyebrow">{!known ? 'Total budgeted' : split
+                ? `Left after plan, per ${mode} · this pay's ${period.days} days are ${(period.days / spanDays).toFixed(1)} ${mode}s`
+                : mode === 'month' ? 'Left after plan, per month (average of the next 12 pays)'
+                : mode === 'year' ? 'Left after plan over the next 12 pays'
+                : 'Left after your plan'}</p>
+              <p className={`big ${known && leftover < 0 ? 'neg' : ''}`} style={{ marginTop: 6 }}>
+                {known ? parts.main : splitParts.main}<small>{known ? parts.cents : splitParts.cents}</small>
+              </p>
             </div>
-            {(!known || plan.leftover < 0) && (
-              <p className="small muted" style={{ marginTop: 8 }}>
-                {!known ? 'Add your pay to see what’s left.' : `You've budgeted ${cash(-plan.leftover)} more than this pay.`}
-              </p>
-            )}
-            {!avg && undoHere && (
-              <p className="small" style={{ marginTop: 6 }}>
-                Leftover put to work ({undoHere.label}). <button className="btn link" onClick={() => setOptimiseOpen(true)}>Edit</button>
-                {' · '}<button className="btn link" onClick={undoOptimise}>Undo</button>
-              </p>
+            {/* Put what's left over to work (once the pay is balanced), or change where it went. */}
+            {!avg && known && (canOptimise || undoHere || extrasHere) && (
+              <button className="btn small primary" onClick={() => setOptimiseOpen(true)}>
+                <Icon name="wand" size={16} />{undoHere || extrasHere ? 'Change' : 'Put to work'}
+              </button>
             )}
           </div>
-
-          <div className="pay-stats">
-            <div className="stat">
-              {/* Wraps (buttons drop below, right-aligned) when the label and buttons don't fit,
-                  rather than pushing the buttons out of the card. */}
-              <div className="between gap-6" style={{ minHeight: 32, rowGap: 4 }}>
-                {/* "(estimate)" until a real payslip is added. */}
-                <span className="small muted nowrap" title={estimated ? estimateWhy : undefined}>
-                  {plan.payIsActual ? 'Pay received' : estimated ? 'Expected pay' : 'Pay'}
-                </span>
-                {payEdit === null && (
-                  <span className="row nowrap gap-4" style={{ marginLeft: 'auto' }}>
-                    <button className="icon-btn mini has-tip" data-tip={plan.payIsActual ? 'Change pay' : 'Type in your pay'} aria-label={plan.payIsActual ? 'Change pay' : 'Type pay'}
-                      onClick={() => setPayEdit(centsToInput(plan.pay))}><Icon name="edit" size={16} /></button>
-                    <button className="icon-btn mini has-tip" data-tip="Upload payslip" aria-label="Upload payslip"
-                      onClick={() => slipRef.current?.click()}><Icon name="upload" size={16} /></button>
-                  </span>
-                )}
-              </div>
-              <input ref={slipRef} type="file" accept="application/pdf,image/*,.csv,text/csv" multiple hidden
-                onChange={(e) => {
-                  const files = [...(e.target.files ?? [])].slice(0, 12);
-                  if (files.length) setJobs(files.map((f) => startRead(f, budget)));
-                  e.target.value = '';
-                }} />
-              {payEdit === null ? (
-                <b className={known ? '' : 'muted'}>{known ? cash(v(plan.pay)) : 'Not in yet'}</b>
-              ) : (
-                <>
-                  <input className="input" aria-label="Actual pay" inputMode="decimal" autoFocus value={payEdit} onChange={(e) => setPayEdit(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') savePay(); if (e.key === 'Escape') setPayEdit(null); }}
-                    style={{ marginTop: 4, minHeight: 36 }} />
-                  <span className="row gap-6" style={{ marginTop: 6 }}>
-                    <button className="btn small" onClick={() => setPayEdit(null)}>Cancel</button>
-                    <button className="btn small primary" onClick={savePay}>Save</button>
-                  </span>
-                </>
-              )}
-            </div>
-            <div className="stat">
-              {/* Same height of label row as Pay (which has icons), so the two amounts line up. */}
-              <div className="row" style={{ minHeight: 32 }}><span className="small muted">Total budgeted</span></div>
-              <b>{cash(totalBudgeted)}</b>
-            </div>
-          </div>
-          {jobs && (
-            <ErrorBoundary key={jobs.map((j) => j.file.name + j.file.lastModified).join('|')} onClose={() => { jobs.forEach((j) => j.cancel()); setJobs(null); }}>
-              <Suspense fallback={null}>
-                <UploadQueue jobs={jobs} onClose={() => setJobs(null)} onPayslip={setJumpTo} />
-              </Suspense>
-            </ErrorBoundary>
+          {(!known || plan.leftover < 0) && (
+            <p className="small muted" style={{ marginTop: 8 }}>
+              {!known ? 'Add your pay to see what’s left.' : `You've budgeted ${cash(-plan.leftover)} more than this pay.`}
+            </p>
           )}
-
-          {/* Balancing is automatic, so it only speaks up when there's something left to do. */}
-          {!avg && known && (autoHere ? plan.leftover < 0 : needsBalance || byHand.length > 0) && (
-            <div className={`${autoHere || plan.leftover < 0 ? 'alert' : 'tip'} small stack gap-8`} role="status">
-              <span>
-                {autoHere
-                  ? <><b>Still {cash(-plan.leftover)} short.</b> Every safe trim has been made; the rest needs a bigger change, like lower rent or bills.</>
-                  : needsBalance
-                    ? <><b>{adjustments.length ? 'Needs re-balancing' : 'Not balanced yet'}.</b> {notBalancedWhy}{shortAccounts.length ? ` ${shortAccounts.map((x) => `${x.name} needs ${cash(x.short)} more`).join(' and ')}.` : ''}</>
-                    : passedNote ?? 'Adjusted by hand for this pay.'}
-              </span>
-              {!autoHere && (needsBalance || canReset) && (
-                <span className="row wrap gap-8">
-                  {needsBalance && <button className="btn small primary" onClick={balanceThisPay}>{adjustments.length ? 'Re-balance' : 'Balance this pay'}</button>}
-                  {canReset && <button className="btn small" onClick={resetToDefaults}>Reset to defaults</button>}
-                </span>
-              )}
-              {!autoHere && needsBalance && passedNote && <span>{passedNote}</span>}
-            </div>
-          )}
-
-          {/* A detail, so it's behind a click; it opens by itself when the pay is short. */}
-          {!avg && (notes.length > 0 || usualTotal > plan.pay) && (
-            <PayNotes notes={notes} usualTotal={usualTotal} pay={plan.pay} short={plan.leftover < 0} thisPay={thisPay}
-              adjEdit={adjEdit} setAdjEdit={setAdjEdit} saveAdj={saveAdj} resetAdj={(id) => setThisPay(id, null)} />
+          {!avg && undoHere && (
+            <p className="small" style={{ marginTop: 6 }}>
+              Leftover put to work ({undoHere.label}). <button className="btn link" onClick={() => setOptimiseOpen(true)}>Edit</button>
+              {' · '}<button className="btn link" onClick={undoOptimise}>Undo</button>
+            </p>
           )}
         </div>
 
-        <div className="card stack gap-16">
-          <div className="card-head">
-            <h2 className="h2">{split ? `Where this pay goes, per ${mode}` : mode === 'month' ? 'Where pay goes, per month' : mode === 'year' ? 'Where pay goes over a year' : 'Where this pay goes'}</h2>
+        <div className="pay-stats">
+          <div className="stat">
+            {/* Wraps (buttons drop below, right-aligned) when the label and buttons don't fit,
+                rather than pushing the buttons out of the card. */}
+            <div className="between gap-6" style={{ minHeight: 32, rowGap: 4 }}>
+              {/* "(estimate)" until a real payslip is added. */}
+              <span className="small muted nowrap" title={estimated ? estimateWhy : undefined}>
+                {plan.payIsActual ? 'Pay received' : estimated ? 'Expected pay' : 'Pay'}
+              </span>
+              {payEdit === null && (
+                <span className="row nowrap gap-4" style={{ marginLeft: 'auto' }}>
+                  <button className="icon-btn mini has-tip" data-tip={plan.payIsActual ? 'Change pay' : 'Type in your pay'} aria-label={plan.payIsActual ? 'Change pay' : 'Type pay'}
+                    onClick={() => setPayEdit(centsToInput(plan.pay))}><Icon name="edit" size={16} /></button>
+                  <button className="icon-btn mini has-tip" data-tip="Upload payslip" aria-label="Upload payslip"
+                    onClick={() => slipRef.current?.click()}><Icon name="upload" size={16} /></button>
+                </span>
+              )}
+            </div>
+            <input ref={slipRef} type="file" accept="application/pdf,image/*,.csv,text/csv" multiple hidden
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])].slice(0, 12);
+                if (files.length) setJobs(files.map((f) => startRead(f, budget)));
+                e.target.value = '';
+              }} />
+            {payEdit === null ? (
+              <b className={known ? '' : 'muted'}>{known ? cash(v(plan.pay)) : 'Not in yet'}</b>
+            ) : (
+              <>
+                <input className="input" aria-label="Actual pay" inputMode="decimal" autoFocus value={payEdit} onChange={(e) => setPayEdit(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') savePay(); if (e.key === 'Escape') setPayEdit(null); }}
+                  style={{ marginTop: 4, minHeight: 36 }} />
+                <span className="row gap-6" style={{ marginTop: 6 }}>
+                  <button className="btn small" onClick={() => setPayEdit(null)}>Cancel</button>
+                  <button className="btn small primary" onClick={savePay}>Save</button>
+                </span>
+              </>
+            )}
+          </div>
+          <div className="stat">
+            {/* Same height of label row as Pay (which has icons), so the two amounts line up. */}
+            <div className="row" style={{ minHeight: 32 }}><span className="small muted">Total budgeted</span></div>
+            <b>{cash(totalBudgeted)}</b>
+          </div>
+        </div>
+        {jobs && (
+          <ErrorBoundary key={jobs.map((j) => j.file.name + j.file.lastModified).join('|')} onClose={() => { jobs.forEach((j) => j.cancel()); setJobs(null); }}>
+            <Suspense fallback={null}>
+              <UploadQueue jobs={jobs} onClose={() => setJobs(null)} onPayslip={setJumpTo} />
+            </Suspense>
+          </ErrorBoundary>
+        )}
+
+        {/* One bar of the groups; Insights has them against the budgeting rule, and by account. */}
+        <div className="stack gap-8">
+          <div className="between">
+            <span className="small muted">{split ? `Where this pay goes, per ${mode}` : mode === 'month' ? 'Where pay goes, per month' : mode === 'year' ? 'Where pay goes over a year' : 'Where this pay goes'}</span>
             <a href="#/insights" className="btn small ghost">Insights</a>
           </div>
-          {/* One bar of the groups; Insights has them against the budgeting rule, and by account. */}
           <PartsBar parts={slices} label="Where this pay goes, by group" keyed />
         </div>
+
+        {/* Balancing is automatic, so it only speaks up when there's something left to do. */}
+        {!avg && known && (autoHere ? plan.leftover < 0 : needsBalance || byHand.length > 0) && (
+          <div className={`${autoHere || plan.leftover < 0 ? 'alert' : 'tip'} small stack gap-8`} role="status">
+            <span>
+              {autoHere
+                ? <><b>Still {cash(-plan.leftover)} short.</b> Every safe trim has been made; the rest needs a bigger change, like lower rent or bills.</>
+                : needsBalance
+                  ? <><b>{adjustments.length ? 'Needs re-balancing' : 'Not balanced yet'}.</b> {notBalancedWhy}{shortAccounts.length ? ` ${shortAccounts.map((x) => `${x.name} needs ${cash(x.short)} more`).join(' and ')}.` : ''}</>
+                  : passedNote ?? 'Adjusted by hand for this pay.'}
+            </span>
+            {!autoHere && (needsBalance || canReset) && (
+              <span className="row wrap gap-8">
+                {needsBalance && <button className="btn small primary" onClick={balanceThisPay}>{adjustments.length ? 'Re-balance' : 'Balance this pay'}</button>}
+                {canReset && <button className="btn small" onClick={resetToDefaults}>Reset to defaults</button>}
+              </span>
+            )}
+            {!autoHere && needsBalance && passedNote && <span>{passedNote}</span>}
+          </div>
+        )}
+
+        {/* A detail, so it's behind a click; it opens by itself when the pay is short. */}
+        {!avg && (notes.length > 0 || usualTotal > plan.pay) && (
+          <PayNotes notes={notes} usualTotal={usualTotal} pay={plan.pay} short={plan.leftover < 0} thisPay={thisPay}
+            adjEdit={adjEdit} setAdjEdit={setAdjEdit} saveAdj={saveAdj} resetAdj={(id) => setThisPay(id, null)} />
+        )}
       </section>
 
       {!avg && <ShortAlert budget={budget} shorts={shorts} period={period} />}

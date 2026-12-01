@@ -74,6 +74,14 @@
 .ask-row .row { margin-top: var(--s-1); }
 
 /* ---------- Planner ---------- */
+/* The top card: one column on a phone; on a laptop what's left (left) beside the pay figures (right), then
+   the group bar, anything to do and What's different across the width, so no part of the card stands empty. */
+@media (min-width: 900px) {
+  .planner-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-6); align-items: center; }
+  .planner-hero > * { grid-column: 1 / -1; }
+  .planner-hero > .hero-left { grid-column: 1; }
+  .planner-hero > .pay-stats { grid-column: 2; }
+}
 .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s-3); }
 @media (max-width: 899px) { .acc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); } }
 .acc-card { border-radius: var(--r-lg); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-1); text-decoration: none; color: var(--ink); border: 0; text-align: left; background: var(--card); min-width: 0; }
