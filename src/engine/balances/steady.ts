@@ -95,7 +95,7 @@ export function runStart(b: Budget, accountId: string, today: ISODate, useBalanc
   // An account that keeps money put aside (a car fund): its balance is mostly that money, which isn't
   // there to pay the bills, so its amounts are worked out from the budget's start instead. When every
   // set-aside has a max (Haircut, up to $60), only up to the max is kept: the rest is spare for the bills.
-  const capped = asideMaxSaved(b, accountId);
+  const capped = asideMaxSaved(b, accountId, entry?.asOf ?? today);
   const known = useBalance && entry && entry.asOf <= today && (!hasSetAsides(b, accountId) || capped !== undefined) ? entry : undefined;
   if (known) {
     // Payday morning before the split lands: count the deposit so later pays aren't topped up for a false short.

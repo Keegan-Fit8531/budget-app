@@ -29,7 +29,7 @@ export function AsideSummary({ budget, account, t, maxAside, today }: {
   const unsorted = unsortedAsideSpends(budget, account.id, today);
   const known = t.balanceKnown && t.balanceSource === 'entered';
   const costs = budget.items.filter((i) => i.accountId === account.id && isSetAside(i));
-  const split = new Map(asideSplit(budget, account.id, known ? t.balance : 0).map((x) => [x.item.id, x.amount]));
+  const split = new Map(asideSplit(budget, account.id, known ? t.balance : 0, today).map((x) => [x.item.id, x.amount]));
   const sub = (i: Item, have: number) => (i.maxSaved ? (have >= i.maxSaved ? 'full' : `of ${cash(i.maxSaved)}`) : `${cash(setAsidePerPay(i))} a month`);
   const spent = asideSpends(budget, account.id).filter((s) => s.txn.date >= addDays(today, -365));
   const spentTotal = spent.reduce((a, s) => a - s.txn.amount, 0);
