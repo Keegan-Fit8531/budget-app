@@ -8,10 +8,14 @@ import { useBudget } from '../../state/store';
 import { recordPay } from './logic/thisPay';
 
 /**
- * Everything about pay, from the payday band's edit button: what this pay brought in (typed, or empty for the
- * expected pay), then the pay settings Settings has too. Each saves as it's left; payslips come in through Add.
+ * Everything about this pay, from the payday band's edit button: what's left and Put it to work (Optimise), what
+ * this pay brought in (typed, or empty for the expected pay), then the pay settings Settings has too. Each saves as it's left; payslips come in through Add.
  */
-export function PayModal({ period, estimateWhy, onClose }: { period: Period; estimateWhy?: string; onClose: () => void }) {
+export function PayModal({ period, estimateWhy, left, onClose }: {
+  period: Period; estimateWhy?: string; onClose: () => void;
+  /** What's left and the button that opens Optimise ("Put it to work"), when there's something to do with it. */
+  left?: { amount: string; action: string; open: () => void };
+}) {
   const { budget, update } = useBudget();
   const actual = budget.payActuals[period.start];
   const expected = budget.settings.expectedPay;
@@ -23,10 +27,19 @@ export function PayModal({ period, estimateWhy, onClose }: { period: Period; est
     update((b) => { recordPay(b, period, c, todayISO()); return b; });
   }
   return (
-    <Modal title="Pay" onClose={onClose}>
+    <Modal title="This pay" onClose={onClose}>
       {(close) => (
         <>
-          <section className="stack gap-8">
+          {left && (
+            <section className="stack gap-8">
+              <h3 className="h3">What's left</h3>
+              <div className="between gap-12">
+                <span className="small muted">{left.amount} left after your plan. Send it to savings or a debt.</span>
+                <button className="btn small" onClick={left.open}>{left.action}</button>
+              </div>
+            </section>
+          )}
+          <section className="stack gap-8" style={left ? { borderTop: '1px solid var(--line)', paddingTop: 'var(--s-4)' } : undefined}>
             <h3 className="h3">This pay, {fmtShort(period.start)}</h3>
             <label className="field">{slip ? 'Pay received (from your payslip)' : 'Pay received'}
               <DraftInput inputMode="decimal" value={actual !== undefined ? centsToInput(actual) : ''} placeholder={centsToInput(expected)}
