@@ -8,6 +8,7 @@ import { kiwiHistory, kiwiMonths, kiwiPerPay, recordReading, type KiwiMonth } fr
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
+import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
 
 // ---------------------------------------------------------------------------------------------
 // KiwiSaver on the Savings page. It isn't sent anything on payday and you can't add to it or take
@@ -32,40 +33,20 @@ export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEd
 
   return (
     <section className="card acct" data-flip={goal.id}>
-      <div className="acct-head">
-        <AccIcon color={acc?.color} name="piggy" />
-        <div className="grow min0">
-          <h2 className="h2 clip">{goal.name}</h2>
-          <p className="small muted clip">{goal.note && !/bank connection/i.test(goal.note) ? `${goal.note} · ` : ''}From your pay, locked in until 65</p>
-        </div>
-        <div className="acct-side">
-          {extra}
-          <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${goal.name}: add a balance, details`} onClick={onEdit}><Icon name="edit" size={14} /></button>
-        </div>
-      </div>
+      <CardHead icon={<AccIcon color={acc?.color} name="piggy" />} title={goal.name}
+        sub={`${goal.note && !/bank connection/i.test(goal.note) ? `${goal.note} · ` : ''}From your pay, locked in until 65`}
+        side={<>{extra}<EditButton label={`Edit ${goal.name}: add a balance, details`} onClick={onEdit} /></>} />
 
       <div className="acct-fig">
         <b className="fig">{cash(goal.balance)}</b>
         <span className="xs muted note-line">As at {day(goal.asOf)}</span>
       </div>
 
-      <div className="trio">
-        <div className="stat">
-          <span className="small muted">Returns</span>
-          <b className={points.length > 1 ? (last.returns < 0 ? 'neg' : 'pos') : ''}>{points.length > 1 ? signed(last.returns, { whole: true }) : '—'}</b>
-          <span className="xs muted">{points.length > 1 ? `since ${monthYear(first.date)}` : 'needs two balances'}</span>
-        </div>
-        <div className="stat">
-          <span className="small muted">Went in</span>
-          <b>{points.length > 1 ? cash(wentIn, { whole: true }) : '—'}</b>
-          <span className="xs muted">{points.length > 1 ? `since ${monthYear(first.date)}` : 'contributions'}</span>
-        </div>
-        <div className="stat">
-          <span className="small muted">Each pay</span>
-          <b>{perPay && perPay.total > 0 ? cash(perPay.total) : '—'}</b>
-          <span className="xs muted">{perPay && perPay.total > 0 ? 'you + employer' : 'from a payslip'}</span>
-        </div>
-      </div>
+      <Tiles>
+        <Tile label="Returns" value={points.length > 1 ? signed(last.returns, { whole: true }) : '—'} note={points.length > 1 ? `since ${monthYear(first.date)}` : 'needs two balances'} valueClass={points.length > 1 ? (last.returns < 0 ? 'neg' : 'pos') : ''} />
+        <Tile label="Went in" value={points.length > 1 ? cash(wentIn, { whole: true }) : '—'} note={points.length > 1 ? `since ${monthYear(first.date)}` : 'contributions'} />
+        <Tile label="Each pay" value={perPay && perPay.total > 0 ? cash(perPay.total) : '—'} note={perPay && perPay.total > 0 ? 'you + employer' : 'from a payslip'} />
+      </Tiles>
 
       {last.funds.length > 0 && (
         <div className="row wrap gap-16" style={{ alignItems: 'center' }}>

@@ -39,10 +39,10 @@ export function allocationTargets(b: Budget): AllocTarget[] {
   for (const d of b.debts ?? []) {
     if (owed(d) <= 0 || d.payroll) continue; // payroll-deducted (e.g. student loan): not from the split
     const a = acc(d.accountId);
-    out.push({ id: `debt-${d.id}`, kind: 'debt', name: d.name, accountId: d.accountId, color: a?.color ?? '#999', detail: `Pay extra off ${d.name}` });
+    out.push({ id: `debt-${d.id}`, kind: 'debt', name: d.name, accountId: d.accountId, color: a?.color ?? 'var(--muted)', detail: `Pay extra off ${d.name}` });
   }
   const pay = acc(b.settings.payAccountId);
-  out.push({ id: 'spend', kind: 'spend', name: 'Keep as spending money', color: pay?.color ?? '#999', detail: `Stays in ${pay?.name ?? 'your main account'}` });
+  out.push({ id: 'spend', kind: 'spend', name: 'Keep as spending money', color: pay?.color ?? 'var(--muted)', detail: `Stays in ${pay?.name ?? 'your main account'}` });
   return out;
 }
 

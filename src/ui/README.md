@@ -3,7 +3,12 @@
 The design system: how the app looks, in one place, so every page stays consistent. Nothing here knows about
 the budget's rules (it can use `core/` helpers for dates, money and colours).
 
+**Start with `DESIGN.md`**: how a page, a card, a pop-up and Details are put together, and the rules for
+words, colour and size. The pieces below are what it's built from.
+
 ## Files
+- `DESIGN.md`: building a screen: the pieces in their order, and the rules (✓ = checked by `testing/structure.test.ts`).
+- `Card.tsx`: what every card is built from: `CardHead` (mark, name, one line; sync then edit on the right), `EditButton` (the one pencil), `Tiles` and `Tile` (figure tiles).
 - `components.tsx`: the shared building blocks: `PageHead` (page header), things that open (`Disclosure`, `Section`, `Collapse`, `DetailsToggle`, `FlatDetails`), `Modal`, every pop-up (Escape closes the top one only; `inline` for a form shown as another pop-up's tab; `history={false}` for one with its own address), `ModalFoot` (its buttons: delete left, Cancel then the main one right), `Dot` and `AccIcon` (colour marks), `Chevron`, `ColorPicker`, Reorder (`ReorderToggle`, `MoveButtons`, `useFlip`), `CardColumns`, `ShortList`, and `ago` ("5 min ago").
 - `DetailParts.tsx`: what a card's Details is made of: `DateRow` (every list's row: date and its note, what and its note, amount, a mark or button) and `DetailTabs` (the lists one at a time; a tab with nothing in it is left out).
 - `confirm.tsx`: `askConfirm({ title, text, yes, danger })`, the app's own "Are you sure?" (resolves true for yes), drawn by `ConfirmHost` in `app/App.tsx`. Never the browser's `confirm()` (a test fails on it).
@@ -20,19 +25,14 @@ the budget's rules (it can use `core/` helpers for dates, money and colours).
 
 ## Watch out for
 - `PartsBar`: a tap also focuses the part's button, so only keyboard focus (`:focus-visible`) may set or clear the tip, or a tap next to it hides it again. Picture a tip with `npm run screenshot -- … --tap '<part selector>'` (or `--hover`); for a hand-written Playwright check, touch needs `newContext({ hasTouch: true })` and `page.touchscreen.tap(x, y)`.
-- Use the classes and tokens in `styles/` and the pieces here; don't add one-off colours, sizes or spacing in a page.
 - A tap closes a `Modal` only if it starts on the backdrop, so selecting text and letting go outside doesn't. A pop-up with its own address (Payday split, `#/accounts/deposits`) passes `history={false}`: two history entries for one pop-up make Back reopen it.
 - Back and focus (`useModalFocus.ts`): a pop-up opening as another closes (the Add menu swapped for its form) takes over that one's history entry, and the steps back taken for one closed by X are eaten before any pop-up sees them. Check a change to it on `npm run build` + `npx vite preview` too: React's development double-run hid two such bugs.
-- Brand colour is for the sidebar, primary buttons and payday only. Green and red only ever mean "fine" and "short". An account's colour is only a small mark beside its name, never a whole card.
-- Each screen shows the figures you came for, with the working one click away (a `Disclosure` or a pop-up).
-- Things that open: `Disclosure` (a row), `Section` (a whole card), `DetailsToggle` (a card's foot). One may hold another kind, never one of its own (a Details inside Details): two of the same nested read as one list. A card's Details: the sentences that explain its figures, then its lists as `DetailTabs`, each row a `DateRow` (Accounts: This pay · Next pay · History · Transactions; Debts: Plans · Payments · Transactions · Payday), so the two pages read alike.
-- Choices: up to four short ones are a `.seg`; names (accounts, debts, goals) or longer lists are a `<select>`, so a name never scrolls out of a `.seg` sideways. An edit pop-up's tabs are a `.seg fill` in `.modal-tabs` (accounts, debts, goals).
+- Things that open never nest one of their own kind (a Details inside Details): two of the same read as one list. Accounts' Details tabs are This pay · Next pay · History · Transactions; Debts' are Plans · Payments · Transactions · Payday.
+- A name never goes in a `.seg`: a long one scrolls the choice out of sight sideways on a phone; that's what `<select>` is for.
 - Page headers (`.page-head`): title (`.page-title`), then the page's buttons (`.page-actions`) or view switch, then the pay arrows (`.pay-nav-steps`), always last at the right edge so ‹ › sit in the same place on every page. On a phone the buttons get their own row, in one line. The "Today" / "Next pay" button beside the arrows is always shown, dimmed when you're already there, so nothing moves.
 - The line under a page's title starts with `state/period.tsx` → `payName` ("This pay", "Next pay"): Planner, Savings and Insights open on the next pay, Accounts and Debts on this one. A page's adding is the + button; Reorder sits under its cards (`ReorderToggle`). Check by screenshotting each page's header: `npm run screenshot -- '#/debts' --width 400 --dark --only '.page-head'`.
-- Figure tiles (`.trio`) are about 100px wide on a phone: keep each note under ~15 characters ("next 23 Nov", "after bills"); the full sentence goes behind Details.
 - A bank `SyncPill` that's current is just its icon on a phone, so card names aren't cut off; it's quiet (grey) while current and only stands out once old.
-- A card's summary must fit a phone screen with room to spare (the owner checks on an iPhone, in dark mode):
-  figures and one line per item, plus anything that needs doing. Explanations ("how this works") go behind
-  Details. Put `DetailsToggle` directly above the `Collapse` it opens, so it stays where it was tapped.
+- A card's summary must fit a phone screen with room to spare (the owner checks on an iPhone, in dark mode).
+  Put `DetailsToggle` directly above the `Collapse` it opens, so it stays where it was tapped.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).

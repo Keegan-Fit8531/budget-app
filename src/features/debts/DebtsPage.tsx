@@ -30,6 +30,7 @@ import { PaymentModal } from './PaymentModal';
 import { PlanModal } from './PlanModal';
 import { DebtModal } from './DebtModal';
 import { KIND_LABEL } from './logic/labels';
+import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
 
 function monthYear(d: ISODate) { return `${monthName(d).slice(0, 3)} ${d.slice(0, 4)}`; }
 
@@ -128,7 +129,7 @@ export function DebtsPage() {
             <span className={`small ${sendTotal < recTotal ? 'neg' : 'muted'}`}>{sendTotal === recTotal ? 'as recommended' : `recommended ${cash(recTotal)}`}</span>
           </div>
         )}
-        <div className="stat"><span className="small muted">Debt-free by</span><b>{debtFree ? monthYear(debtFree) : totalOwed ? '—' : 'Now'}</b></div>
+        <Tile label="Debt-free by" value={debtFree ? monthYear(debtFree) : totalOwed ? '—' : 'Now'} />
       </section>
 
       {/* Recommended against what's being sent, worked out for each debt on its own terms. */}
@@ -168,20 +169,15 @@ export function DebtsPage() {
         const perPay = adv ? adv.sending : d.payroll?.perPay;
         return (
           <section key={d.id} className="card acct" data-flip={d.id}>
-            <div className="acct-head">
-              <AccIcon color={acc?.color} name={d.kind === 'person' || d.payroll ? 'send' : 'card'} />
-              <div className="grow min0">
-                <h2 className="h2 clip">{d.name}</h2>
-                {/* Where its money waits until statement day is said under Details. */}
-                <p className="small muted clip">{KIND_LABEL[d.kind]}{d.rate ? ` · ${d.rate}% p.a.` : ''}</p>
-              </div>
-              <div className="acct-side">
+            {/* Where its money waits until statement day is said under Details. */}
+            <CardHead icon={<AccIcon color={acc?.color} name={d.kind === 'person' || d.payroll ? 'send' : 'card'} />} title={d.name}
+              sub={`${KIND_LABEL[d.kind]}${d.rate ? ` · ${d.rate}% p.a.` : ''}`}
+              side={<>
                 {sourcePill(d)}
                 {reorder
                   ? <MoveButtons name={d.name} first={i === 0} last={i === debts.length - 1} onMove={(dir) => move(d.id, dir)} />
-                  : <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${d.name}: balance, purchases, payments, details`} onClick={() => setEditDebt({ debt: d })}><Icon name="edit" size={14} /></button>}
-              </div>
-            </div>
+                  : <EditButton label={`Edit ${d.name}: balance, purchases, payments, details`} onClick={() => setEditDebt({ debt: d })} />}
+              </>} />
 
             {(
                 <div className="acct-fig">
@@ -192,31 +188,15 @@ export function DebtsPage() {
                 </div>
               )}
 
-            <div className="trio">
-              <div className="stat">
-                <span className="small muted">Next due</span>
-                <b>{upcoming[0] ? cash(nextAmt) : '—'}</b>
-                <span className="xs muted">{upcoming[0] ? fmtShort(upcoming[0].date) : 'none planned'}</span>
-              </div>
-              <div className="stat">
-                <span className="small muted">Each pay</span>
-                <b>{perPay !== undefined ? cash(perPay) : '—'}</b>
-                <span className={`xs ${diff < 0 && !adv?.extra ? 'neg' : 'muted'}`}>{d.payroll ? 'from salary' : !adv ? '' : adv.extra ? `incl. ${cash(adv.extra)} extra` : diff === 0 ? 'suggested' : diff < 0 ? `${cash(-diff)} under` : `${cash(diff)} over`}</span>
-              </div>
+            <Tiles>
+              <Tile label="Next due" value={upcoming[0] ? cash(nextAmt) : '—'} note={upcoming[0] ? fmtShort(upcoming[0].date) : 'none planned'} />
+              <Tile label="Each pay" value={perPay !== undefined ? cash(perPay) : '—'} note={d.payroll ? 'from salary' : !adv ? '' : adv.extra ? `incl. ${cash(adv.extra)} extra` : diff === 0 ? 'suggested' : diff < 0 ? `${cash(-diff)} under` : `${cash(diff)} over`} noteClass={diff < 0 && !adv?.extra ? 'neg' : 'muted'} />
               {d.limit ? (
-                <div className="stat">
-                  <span className="small muted">Available</span>
-                  <b className={d.limit - o < 0 ? 'neg' : ''}>{cash(d.limit - o, { whole: true })}</b>
-                  <span className="xs muted">of {cash(d.limit, { whole: true })}</span>
-                </div>
+                <Tile label="Available" value={cash(d.limit - o, { whole: true })} note={<>of {cash(d.limit, { whole: true })}</>} valueClass={d.limit - o < 0 ? 'neg' : ''} />
               ) : (
-                <div className="stat">
-                  <span className="small muted">Paid off</span>
-                  <b>{o === 0 ? 'Done' : offBy ? monthYear(offBy) : '—'}</b>
-                  <span className="xs muted">{o === 0 ? 'nothing owed' : offBy ? 'at this rate' : 'no end date'}</span>
-                </div>
+                <Tile label="Paid off" value={o === 0 ? 'Done' : offBy ? monthYear(offBy) : '—'} note={o === 0 ? 'nothing owed' : offBy ? 'at this rate' : 'no end date'} />
               )}
-            </div>
+            </Tiles>
 
             <DetailsToggle open={isOpen} onChange={() => toggle(d.id)} />
             <Collapse open={isOpen} stacked><FlatDetails.Provider value>
