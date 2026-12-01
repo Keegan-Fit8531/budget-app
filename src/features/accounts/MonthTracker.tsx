@@ -19,6 +19,7 @@ import type { Account, Budget } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { PartsBar, type Part } from '../../ui/PartsBar';
 import { Collapse, Disclosure, FlatDetails, ShortList } from '../../ui/components';
+import { DateRow, DetailTabs } from '../../ui/DetailParts';
 
 /** Takes `amount` off the last parts (what's not covered when the account is short), so the bar ends at the balance. */
 function trimEnd(parts: Part[], amount: number) {
@@ -37,8 +38,10 @@ const when = (days: number) => (days === 0 ? 'today' : days === 1 ? 'tomorrow' :
  * `toggle` (the card's Details button, so it stays at the top of what it opens). With `open`: the
  * explanations and every payment behind the figures.
  */
-export function MonthTracker({ budget, account, today = todayISO(), open, toggle }: {
+export function MonthTracker({ budget, account, today = todayISO(), open, toggle, more }: {
   budget: Budget; account: Account; today?: string; open: boolean; toggle?: ReactNode;
+  /** The card's other lists, as tabs after This pay: the next 6 pays (under Next pay), history, transactions. */
+  more?: { next?: ReactNode; history?: ReactNode; bank?: ReactNode };
 }) {
   const t = billTracker(budget, account.id, today);
   const toCome = t.rows.filter((r) => r.status !== 'paid');
@@ -226,65 +229,50 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
 
           <EnvelopeDetails budget={budget} account={account} envelopes={envelopes} />
 
-          {/* Bills still to come this pay */}
-          {toCome.length > 0 && <div>
-            <h3 className="h3">To come before {fmtShort(t.period.nextPayday)}</h3>
-            {toCome.map((r, i) => (
-              <div className="list-row" key={`${r.name}-${r.date}-${i}`}>
-                <span style={{ flex: '0 0 72px' }}>
-                  <span className="small strong block">{fmtShort(r.date)}</span>
-                  <span className="xs muted">{when(r.days)}</span>
-                </span>
-                <span className="grow min0">
-                  <span className="block">{r.name}</span>
-                  {r.late && <span className="xs muted block">not out of any account yet</span>}
-                </span>
-                <b className="num">{cash(r.amount)}</b>
-                {t.balanceKnown ? (
-                  <span className={r.covered ? 'pos' : 'neg'} aria-label={r.covered ? 'covered' : 'not covered'} style={{ display: 'grid' }}>
-                    <Icon name={r.covered ? 'check' : 'alert'} size={16} />
-                  </span>
-                ) : <span className="small muted">check</span>}
-              </div>
-            ))}
-          </div>}
-
-          {paid.length > 0 && (
-            <Disclosure title="Paid this pay" meta={cash(t.paid)}>
-              <ShortList>
-                {paid.map((r, i) => (
-                  <div className="list-row small muted" key={`${r.name}-${r.date}-${i}`}>
-                    <span style={{ flex: '0 0 72px' }}>{fmtShort(r.date)}</span>
-                    <span className="grow min0">
-                      <span className="block">{r.name}</span>
-                      {paidHow(budget, r) && <span className="xs block">{paidHow(budget, r)}</span>}
-                    </span>
-                    <span className="num">{cash(r.amount)}</span>
-                    <Icon name="check" size={14} />
+          {/* The lists, one at a time (ui/DetailParts.tsx): this pay, the next, and the card's `more`. */}
+          <DetailTabs name={account.name} tabs={[
+            { id: 'pay', label: 'This pay', content: (toCome.length > 0 || paid.length > 0 || t.moves.length > 0 || (aside && !paysBills)) && <>
+              {toCome.length > 0 && (
+                <Disclosure title={`To come before ${fmtShort(t.period.nextPayday)}`} meta={cash(t.toCome)}>
+                  <div>
+                    {toCome.map((r, i) => (
+                      <DateRow key={`${r.name}-${r.date}-${i}`} date={fmtShort(r.date)} dateNote={when(r.days)} title={r.name}
+                        note={r.late ? 'not out of any account yet' : undefined} amount={cash(r.amount)}
+                        mark={t.balanceKnown
+                          ? <span className={r.covered ? 'pos' : 'neg'} aria-label={r.covered ? 'covered' : 'not covered'} style={{ display: 'grid' }}><Icon name={r.covered ? 'check' : 'alert'} size={16} /></span>
+                          : <span className="xs muted">check</span>} />
+                    ))}
                   </div>
-                ))}
-              </ShortList>
-            </Disclosure>
-          )}
-
-          {aside && !paysBills && <AsideSpendsDetail budget={budget} account={account} today={today} />}
-          {/* Money out you said the put-aside money paid for is listed above it, not here. */}
-          <OtherMoves t={{ ...t, moves: t.moves.filter((m) => !budget.asideSpends?.[transferKey(account.id, m.txn)]) }} account={account} />
-
-          {t.next.rows.length > 0 && (
-            <Disclosure title={`Next pay, ${fmtShort(t.next.period.start)}`}
-              meta={`+${cash(t.next.deposit)} in · ${cash(t.next.rows.reduce((s, r) => s + r.amount, 0))} out`}>
-              <ShortList>
-                {t.next.rows.map((r, i) => (
-                  <div className="list-row small" key={`${r.name}-${r.date}-${i}`}>
-                    <span style={{ flex: '0 0 72px' }} className="muted">{fmtShort(r.date)}</span>
-                    <span className="grow">{r.name}</span>
-                    <span className="num">{cash(r.amount)}</span>
-                  </div>
-                ))}
-              </ShortList>
-            </Disclosure>
-          )}
+                </Disclosure>
+              )}
+              {paid.length > 0 && (
+                <Disclosure title="Paid this pay" meta={cash(t.paid)}>
+                  <ShortList>
+                    {paid.map((r, i) => (
+                      <DateRow key={`${r.name}-${r.date}-${i}`} muted date={fmtShort(r.date)} title={r.name} note={paidHow(budget, r) || undefined}
+                        amount={cash(r.amount)} mark={<Icon name="check" size={14} />} />
+                    ))}
+                  </ShortList>
+                </Disclosure>
+              )}
+              {aside && !paysBills && <AsideSpendsDetail budget={budget} account={account} today={today} />}
+              {/* Money out you said the put-aside money paid for is listed above it, not here. */}
+              <OtherMoves t={{ ...t, moves: t.moves.filter((m) => !budget.asideSpends?.[transferKey(account.id, m.txn)]) }} account={account} />
+            </> },
+            { id: 'next', label: 'Next pay', content: (t.next.rows.length > 0 || more?.next) && <>
+              {t.next.rows.length > 0 && (
+                <Disclosure title={`Next pay, ${fmtShort(t.next.period.start)}`}
+                  meta={`+${cash(t.next.deposit)} in · ${cash(t.next.rows.reduce((s, r) => s + r.amount, 0))} out`}>
+                  <ShortList>
+                    {t.next.rows.map((r, i) => <DateRow key={`${r.name}-${r.date}-${i}`} date={fmtShort(r.date)} title={r.name} amount={cash(r.amount)} />)}
+                  </ShortList>
+                </Disclosure>
+              )}
+              {more?.next}
+            </> },
+            { id: 'history', label: 'History', content: more?.history },
+            { id: 'bank', label: 'Transactions', content: more?.bank },
+          ]} />
           {t.balanceSource === 'estimated' && t.balanceKnown && (
             <p className="small muted">Estimated: this pay's {cash(t.deposit)} less what's come out.</p>
           )}

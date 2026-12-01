@@ -3,8 +3,9 @@ import { cash } from '../../core/money';
 import type { Debt } from '../../core/types';
 import { cleanDescription } from '../insights/logic/spending';
 import { useBudget } from '../../state/store';
-import { Disclosure } from '../../ui/components';
+import { Disclosure, ShortList } from '../../ui/components';
 import { paydayHistory, paymentRows, type PaymentRow } from './logic/activity';
+import { DateRow } from '../../ui/DetailParts';
 
 /** What a payment row's status line says. */
 function stateOf(r: PaymentRow): string {
@@ -23,17 +24,12 @@ export function DebtPayments({ debt: d, linked }: { debt: Debt; linked: boolean 
   const pending = rows.filter((r) => r.state === 'pending').length;
   return (
     <Disclosure title="Payments" meta={`${pending ? `${pending} pending · ` : ''}latest ${fmtShort(rows[0].date)}`}>
-      <div>
-        {rows.slice(0, 12).map((r, i) => (
-          <div key={`${r.date}-${i}`} className={`list-row small${r.state === 'pending' ? ' pending' : ''}`}>
-            <span style={{ flex: '0 0 56px' }} className="muted">{fmtShort(r.date)}</span>
-            <span className="grow min0">{r.from ? `From ${name(r.from)}` : cleanDescription(r.description ?? 'Payment')}
-              {stateOf(r) && <span className="xs muted block">{stateOf(r)}</span>}
-            </span>
-            <b className="num">{cash(r.amount)}</b>
-          </div>
+      <ShortList>
+        {rows.map((r, i) => (
+          <DateRow key={`${r.date}-${i}`} pending={r.state === 'pending'} date={fmtShort(r.date)}
+            title={r.from ? `From ${name(r.from)}` : cleanDescription(r.description ?? 'Payment')} note={stateOf(r) || undefined} amount={cash(r.amount)} />
         ))}
-      </div>
+      </ShortList>
     </Disclosure>
   );
 }
@@ -46,15 +42,9 @@ export function DebtPaydayHistory({ debt: d }: { debt: Debt }) {
   const hold = budget.accounts.find((a) => a.id === d.holdAccountId)?.name;
   return (
     <Disclosure title="Payday history" meta={`last ${rows.length} pay${rows.length === 1 ? '' : 's'}`}>
-      <div>
-        {rows.map((r) => (
-          <div key={r.start} className="list-row small">
-            <span style={{ flex: '0 0 56px' }} className="muted">{fmtShort(r.start)}</span>
-            <span className="grow min0">{hold ? `Into ${hold}` : 'Sent'}</span>
-            <b className="num">{cash(r.amount)}</b>
-          </div>
-        ))}
-      </div>
+      <ShortList>
+        {rows.map((r) => <DateRow key={r.start} date={fmtShort(r.start)} title={hold ? `Into ${hold}` : 'Sent'} amount={cash(r.amount)} />)}
+      </ShortList>
     </Disclosure>
   );
 }

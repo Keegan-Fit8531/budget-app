@@ -11,6 +11,7 @@ import { newId, useBudget } from '../../state/store';
 import type { Account, AccountEvent } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { Disclosure, Modal, ModalFoot } from '../../ui/components';
+import { DateRow } from '../../ui/DetailParts';
 
 /** Record money spent from an account outside its plan (a tyre puncture): it comes off what's in the account. */
 export function OneOffCostModal({ account: a, onClose }: { account: Account; onClose: () => void }) {
@@ -111,17 +112,11 @@ export function AccountHistoryList({ account: a }: { account: Account }) {
     <Disclosure title="History" meta={list.length}>
       <div>
       {shown.map((e) => (
-        <div key={e.id} className="list-row small">
-          <span style={{ flex: '0 0 56px' }} className="muted">{fmtShort(e.date)}</span>
-          <span className="grow min0">
-            {e.kind === 'cost' ? e.note || 'One-off cost' : 'Balance updated'}
-            <span className="xs muted block">{e.kind === 'cost' ? 'One-off cost' : 'From your banking app'}</span>
-          </span>
-          <b className="num">{e.kind === 'cost' ? `−${cash(e.amount)}` : cash(e.amount)}</b>
-          {e.kind === 'cost'
+        <DateRow key={e.id} date={fmtShort(e.date)} title={e.kind === 'cost' ? e.note || 'One-off cost' : 'Balance updated'}
+          note={e.kind === 'cost' ? 'One-off cost' : 'From your banking app'} amount={e.kind === 'cost' ? `−${cash(e.amount)}` : cash(e.amount)}
+          mark={e.kind === 'cost'
             ? <button className="icon-btn mini plain" aria-label={`Remove ${e.note || 'one-off cost'} (${cash(e.amount)})`} onClick={() => setRemoving(e)}><Icon name="x" size={14} /></button>
-            : <span style={{ width: 32, flex: '0 0 32px' }} />}
-        </div>
+            : <span style={{ width: 32 }} />} />
       ))}
       </div>
       {list.length > shown.length && <button className="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setAll(true)}>Show {list.length - shown.length} more</button>}

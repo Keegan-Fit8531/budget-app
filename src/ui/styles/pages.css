@@ -36,7 +36,8 @@
    Sections are spaced apart and ruled off, rows inside are tight, so it reads as a list of lists. */
 .acct-body { gap: 0; }
 .detail-sec { padding: var(--s-4) 0 var(--s-2); border-top: 1px solid var(--line); }
-.acct-body > .detail-sec:first-child, .collapse-pad > .stack > .detail-sec:first-child { border-top: 0; padding-top: var(--s-1); }
+.acct-body > .detail-sec:first-child, .collapse-pad > .stack > .detail-sec:first-child,
+.detail-tabs > .stack > .detail-sec:first-child { border-top: 0; padding-top: var(--s-1); }
 .detail-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin: 0 0 var(--s-1);
   font-size: var(--fs-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .detail-meta { font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); font-variant-numeric: tabular-nums; }

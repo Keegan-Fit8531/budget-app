@@ -7,6 +7,8 @@ import { guessTransfer, isTransferOut, spanWord, transferKey, unsortedTransfers,
 import { ownTransfer } from '../../engine/transfers';
 import { useBudget } from '../../state/store';
 import { Disclosure, ShortList } from '../../ui/components';
+import { DateRow } from '../../ui/DetailParts';
+import { cleanDescription } from '../insights/logic/spending';
 
 /**
  * An account's envelopes at a glance (Gas this pay, Food this week): one line each with what's left
@@ -69,26 +71,22 @@ function EnvelopeDetail({ budget, account, e, envelopes }: {
   const kind = shopsFor(e.item.name);
   // Shared shops (Car gas / Scooter gas): say which fills come here.
   const limited = envelopes.find((x) => x.item.id !== e.item.id && x.item.envelopeUnder && kind && shopsFor(x.item.name) === kind);
-  const split = e.item.envelopeUnder ? `under ${cash(e.item.envelopeUnder)}`
-    : limited ? `${cash(limited.item.envelopeUnder!)} and over; smaller ones go to ${limited.item.name}` : '';
-  const shops = kind || split ? ` (${[kind, split].filter(Boolean).join(', ')})` : '';
+  const split = e.item.envelopeUnder ? `under ${cash(e.item.envelopeUnder)}` : limited ? `${cash(limited.item.envelopeUnder!)} and over` : '';
+  // One short line, not a paragraph under every envelope: when it resets and what it counts.
+  const counts = `${kind ?? 'purchases'}${split ? ` (${split})` : ''}`;
   return (
     <Disclosure title={`${e.item.name} · ${e.label}`} meta={`${cash(e.spent)} of ${cash(e.budget)} spent`}>
       <p className="small muted">
         {e.over
           ? <>Over by {cash(-e.left)} this {spanWord(e.span)}. Next {spanWord(e.span)}’s {cash(e.budget)} starts fresh.</>
-          : <>Reserved until {fmtShort(e.to)}; what’s left then is yours (it doesn’t roll over).</>}
-        {' '}Counts purchases{shops} and money moved out to pay for them.
-        {e.laterCount > 0 && <> Also keeps {cash(e.later)} for the {e.laterCount} more {e.span}{e.laterCount === 1 ? '' : 's'} before payday.</>}
+          : <>Resets {fmtShort(e.to)} (what’s left isn’t carried over).</>}
+        {' '}Counts {counts} and money moved out for them.
+        {e.laterCount > 0 && <> Keeps {cash(e.later)} for the {e.laterCount} more {e.span}{e.laterCount === 1 ? '' : 's'} before payday.</>}
       </p>
       {bought.length > 0 && (
         <ShortList>
           {bought.map((t, i) => (
-            <div className="list-row small" key={`${t.date}-${t.amount}-${i}`}>
-              <span style={{ flex: '0 0 72px' }} className="muted">{fmtShort(t.date)}</span>
-              <span className="grow clip">{t.merchant || t.description}</span>
-              <span className="num">{cash(-t.amount)}</span>
-            </div>
+            <DateRow key={`${t.date}-${t.amount}-${i}`} date={fmtShort(t.date)} title={t.merchant || t.description} amount={cash(-t.amount)} />
           ))}
         </ShortList>
       )}
@@ -105,24 +103,23 @@ function describe(budget: Budget, account: Account, t: Txn) {
   const where = p && p.accountId !== to?.id ? ` in ${budget.accounts.find((a) => a.id === p.accountId)?.name ?? 'another account'}` : '';
   return {
     guess,
+    to: to?.name ?? 'another account',
     text: `${cash(-t.amount)} moved to ${to?.name ?? 'another account'} on ${fmtShort(t.date)}`,
-    reason: p ? `${p.txn.merchant || p.txn.description} ${cash(-p.txn.amount)} on ${fmtShort(p.txn.date)}${where}` : '',
+    // The shop as the spending list names it, not the bank line with its card number.
+    reason: p ? `${p.txn.merchant || cleanDescription(p.txn.description)} ${cash(-p.txn.amount)} on ${fmtShort(p.txn.date)}${where}` : '',
   };
 }
 
 /** A transfer already counted against an envelope (by you, or matched to a purchase), with a way to change it. */
 function CountedTransfer({ budget, account, t, envelopes }: { budget: Budget; account: Account; t: Txn; envelopes: EnvelopeStatus[] }) {
   const [changing, setChanging] = useState(false);
-  const { text, reason } = describe(budget, account, t);
+  const { to, reason } = describe(budget, account, t);
   const mine = budget.envelopeTransfers?.[transferKey(account.id, t)] !== undefined;
   if (changing) return <TransferQuestion budget={budget} account={account} t={t} envelopes={envelopes} onDone={() => setChanging(false)} />;
+  // A row like every list in Details: the move, what it paid for underneath, then Change.
   return (
-    <div className="row" style={{ alignItems: 'flex-start' }}>
-      <p className="small muted grow">
-        {text}{mine ? ' (you said so)' : reason ? `, matched to ${reason}` : ''}.
-      </p>
-      <button className="btn small ghost" onClick={() => setChanging(true)}>Change</button>
-    </div>
+    <DateRow date={fmtShort(t.date)} title={`To ${to}`} note={mine ? 'You said so' : reason ? `For ${reason}` : undefined}
+      amount={`−${cash(-t.amount)}`} mark={<button className="btn small ghost" onClick={() => setChanging(true)}>Change</button>} />
   );
 }
 
