@@ -191,7 +191,7 @@ export function WeeksView({ budget, period, plan }: { budget: Budget; period: Pe
         </div>
       )}
       {cover.length === 0 && (
-        <p className="small muted">Open a weekly cost in Deposits and turn on "Show in Weeks this pay" to see it here.</p>
+        <p className="small muted">Open a weekly cost in Payday split and turn on "Show in Weeks this pay" to see it here.</p>
       )}
       {weekly.length > 0 && (
         <div className="stack gap-6">
@@ -205,7 +205,7 @@ export function WeeksView({ budget, period, plan }: { budget: Budget; period: Pe
           <Disclosure title="How these are worked out">
             {weekly.map(({ acc, how }) => <p key={acc.id} className="small muted"><b>{acc.name}:</b> {how}</p>)}
             {steadyShown && (
-              <p className="small muted">Level amount sends the same every pay. Pays with 4 {accountsShown[0]?.day ?? 'Wednesday'}s add a little to the account, and that covers the 5th one when it comes. Change it under Account settings → Payday send.</p>
+              <p className="small muted">Level amount sends the same every pay. Pays with 4 {accountsShown[0]?.day ?? 'Wednesday'}s add a little to the account, and that covers the 5th one when it comes. Change it under Account settings → Payday split.</p>
             )}
           </Disclosure>
         </div>

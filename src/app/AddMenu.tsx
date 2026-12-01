@@ -32,11 +32,11 @@ export function AddMenu({ render }: { render: (open: () => void) => React.ReactN
   const { budget } = useBudget();
   const owing = (budget.debts ?? []).some((d) => !d.payroll && owed(d) > 0);
   const choices: { id: string; icon: string; title: string; hint: string; go: () => void }[] = [
-    { id: 'doc', icon: 'upload', title: 'Upload a payslip or statement', hint: 'PDF, photo or screenshot (read by Google’s Gemini), or a bank or card export as CSV (read on this device). Choose several at once if you like: each is shown to you to check.', go: () => fileRef.current?.click() },
-    { id: 'cost', icon: 'transfer', title: 'Cost', hint: 'A bill, rent or regular transfer, or money put aside each pay for a WOF or tyres.', go: () => setAdding('cost') },
-    { id: 'goal', icon: 'piggy', title: 'Savings goal', hint: 'Something to save towards, with a target and a date.', go: () => setAdding('goal') },
-    { id: 'debt', icon: 'card', title: 'Debt', hint: 'A card, Afterpay, a loan or someone you owe.', go: () => setAdding('debt') },
-    ...(owing ? [{ id: 'pay', icon: 'check', title: 'Payment you made', hint: 'Money you paid into a card or other debt, outside the payday split.', go: () => setAdding('pay') }] : []),
+    { id: 'doc', icon: 'upload', title: 'Upload a document', hint: 'Photos and PDFs (read by Gemini), or bank exports.', go: () => fileRef.current?.click() },
+    { id: 'cost', icon: 'transfer', title: 'Cost', hint: 'A bill, rent, or money put aside for a WOF.', go: () => setAdding('cost') },
+    { id: 'goal', icon: 'piggy', title: 'Savings goal', hint: 'Something to save towards.', go: () => setAdding('goal') },
+    { id: 'debt', icon: 'card', title: 'Debt', hint: 'A card, Afterpay, a loan or a person.', go: () => setAdding('debt') },
+    ...(owing ? [{ id: 'pay', icon: 'check', title: 'Payment you made', hint: 'Paid into a debt outside payday.', go: () => setAdding('pay') }] : []),
   ];
   return (
     <>

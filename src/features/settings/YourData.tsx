@@ -3,6 +3,7 @@ import { Section } from '../../ui/components';
 import { todayISO } from '../../core/dates';
 import { looksLikeBudget } from '../../core/valid';
 import { UNREADABLE_PREFIX, useBudget } from '../../state/store';
+import { askConfirm } from '../../ui/confirm';
 
 /** Save text as a file. Not revoked straight away: Safari (iPhone) hasn't started the download yet, and it would fail. */
 function download(text: string, name: string) {
@@ -50,7 +51,7 @@ export function YourData() {
           if (file) void importData(file);
           e.target.value = ''; // so choosing the same file again restores it again
         }} />
-        <button className="btn danger" onClick={() => { if (confirm(`Start over with a blank budget? Your current budget is kept in Saved copies${sync.state === 'off' ? '' : ' and in the repo’s history, but the blank one syncs to every browser'}.`)) { reset(); setMsg('Started over with a blank budget. To undo it, use Saved copies → Restore last saved.'); } }}>
+        <button className="btn danger" onClick={async () => { if (await askConfirm({ title: 'Start over with a blank budget?', text: `Your current budget is kept in Saved copies${sync.state === 'off' ? '' : ' and in the repo’s history, but the blank one syncs to every browser'}.`, yes: 'Start over', danger: true })) { reset(); setMsg('Started over with a blank budget. To undo it, use Saved copies → Restore last saved.'); } }}>
           Start over
         </button>
       </div>

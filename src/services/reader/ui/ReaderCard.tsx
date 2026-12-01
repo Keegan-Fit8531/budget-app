@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DEFAULT_MODEL, modelOf, readReaderConfig, writeReaderConfig } from '../config';
 import { errorMessage, ReaderError } from '../errors';
 import { testKey } from '../job';
-import { Section } from '../../../ui/components';
+import { Section, Disclosure } from '../../../ui/components';
 
 /** Settings → Reading documents: the Google key (kept in this browser only) and the model. */
 export function ReaderCard() {
@@ -55,8 +55,7 @@ export function ReaderCard() {
       {msg && <p className={`small ${msg.ok ? '' : 'error'}`} role="status">{msg.text}</p>}
       <p className="xs muted">Test key sends a tiny request with no document. It uses a fraction of a cent of credit.</p>
 
-      <details className="small">
-        <summary>Set up Google credit</summary>
+      <Disclosure title="Set up Google credit">
         <ol className="small" style={{ paddingLeft: 18 }}>
           <li>Open <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noreferrer">AI Studio → API keys</a> and make a key in a project of its own (e.g. “Paydays”).</li>
           <li>On that project’s row, choose <b>Set up billing</b>. Choose <b>Prepay</b> and buy the minimum (US$5). It lasts about a year.</li>
@@ -65,16 +64,15 @@ export function ReaderCard() {
           <li>Your limits are on <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noreferrer">Rate limits</a>.</li>
           <li>Paste the key above. To use it on your phone, show the QR code under <b>Sync across browsers</b>: it carries the key too.</li>
         </ol>
-      </details>
+      </Disclosure>
 
-      <details className="small">
-        <summary>Advanced: model</summary>
+      <Disclosure title="Advanced: model">
         <p className="small muted">Google retires models from time to time. If uploads say Google didn’t recognise the model, put a current one from Google’s models page here. Leave it empty for {DEFAULT_MODEL}.</p>
         <div className="row wrap">
           <input value={model} placeholder={DEFAULT_MODEL} aria-label="Model" onChange={(e) => setModel(e.target.value)} />
           <button className="btn" disabled={!conf} onClick={() => { if (conf) { save({ ...conf, model: model.trim() || undefined }); void test(conf.key, model.trim() || DEFAULT_MODEL); } }}>Save model</button>
         </div>
-      </details>
+      </Disclosure>
     </Section>
   );
 }

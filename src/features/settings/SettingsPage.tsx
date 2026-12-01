@@ -85,18 +85,19 @@ export function SettingsPage() {
               </div>
             </div>
           )}
-          <label className="field">If it falls on a Saturday
-            <select value={s.saturday} onChange={(e) => setS('saturday', e.target.value as 'friday' | 'monday')}>
-              <option value="friday">Friday before</option>
-              <option value="monday">Monday after</option>
-            </select>
-          </label>
-          <label className="field">If it falls on a Sunday
-            <select value={s.sunday} onChange={(e) => setS('sunday', e.target.value as 'friday' | 'monday')}>
-              <option value="friday">Friday before</option>
-              <option value="monday">Monday after</option>
-            </select>
-          </label>
+          {/* Two short choices: a segmented control, as the rule and appearance below (dropdowns are for longer lists). */}
+          <div className="field">If it falls on a Saturday
+            <div className="seg fill" role="group" aria-label="If it falls on a Saturday">
+              <button aria-pressed={s.saturday === 'friday'} onClick={() => setS('saturday', 'friday')}>Friday before</button>
+              <button aria-pressed={s.saturday === 'monday'} onClick={() => setS('saturday', 'monday')}>Monday after</button>
+            </div>
+          </div>
+          <div className="field">If it falls on a Sunday
+            <div className="seg fill" role="group" aria-label="If it falls on a Sunday">
+              <button aria-pressed={s.sunday === 'friday'} onClick={() => setS('sunday', 'friday')}>Friday before</button>
+              <button aria-pressed={s.sunday === 'monday'} onClick={() => setS('sunday', 'monday')}>Monday after</button>
+            </div>
+          </div>
           <label className="field">Expected pay (NZD)
             <input inputMode="decimal" value={payText} onChange={(e) => setPayText(e.target.value)}
               onBlur={() => { const c = parseMoney(payText); if (c !== null && c > 0) { if (c !== s.expectedPay) setS('expectedPay', c); } else setPayText(centsToInput(s.expectedPay)); }} />

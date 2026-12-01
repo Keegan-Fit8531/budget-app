@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Dot, Modal } from '../../ui/components';
+import { Dot, Modal, ModalFoot } from '../../ui/components';
 import { allocationTargets, allowancePerWeek, applyAllocation, existingExtras, undoAllocation, type AllocationUndo, type AllocMode } from './logic/allocate';
 import { fmtShort, monthName, todayISO } from '../../core/dates';
 import { planFor } from '../../engine/plan';
@@ -162,10 +162,10 @@ export function OptimiseModal({ period, leftover: leftNow, previous: record, onC
       {mode === 'every' && <p className="small muted">Every pay raises the normal amounts from now on (allowance: each weekly transfer goes up). Check the next pays still balance on the Planner.</p>}
       {left > 0 && <p className="small muted">Anything not allocated stays as spending money.</p>}
 
-      <div className="row end">
+      <ModalFoot>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={apply} disabled={left < 0} title={left < 0 ? 'Allocate no more than is left over' : undefined}>{previous ? 'Save changes' : 'Apply'}</button>
-      </div>
+      </ModalFoot>
     </Modal>
   );
 }

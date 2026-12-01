@@ -6,14 +6,15 @@ import type { Period } from '../../engine/periods';
 import { cash } from '../../core/money';
 import { modelOf, readReaderConfig } from '../../services/reader/config';
 import { errorMessage, ReaderError } from '../../services/reader/errors';
-import { cycleSoFar, cycleTransactions, makeReview, parseReview, REVIEW_INSTRUCTIONS, REVIEW_SCHEMA, reviewDue, reviewFrom, reviewInput, saveReview, type MonthlyReview } from './logic/review';
+import { cycleSoFar, cycleTransactions, makeReview, parseReview, REVIEW_INSTRUCTIONS, REVIEW_SCHEMA, reviewDue, reviewForPay, reviewFrom, reviewInput, saveReview, type MonthlyReview } from './logic/review';
+import { useViewPeriod } from '../../state/period';
 import { useBudget } from '../../state/store';
 import { otherShops } from './logic/spending';
 import { allTxns, sortShops } from '../../services/reader/sortShops';
 import { SYNCED } from '../../services/bank/BankCard';
 import type { Budget } from '../../core/types';
 import { Icon } from '../../ui/Icon';
-import { Chevron, Collapse, DetailsToggle } from '../../ui/components';
+import { Chevron, Collapse, Disclosure } from '../../ui/components';
 import { showToast } from '../../ui/toast';
 
 /** Send a cycle to Gemini and make its review (throws a ReaderError when it can't). */
@@ -119,19 +120,17 @@ function Points({ title, items, icon, tone }: { title: string; items: string[]; 
   );
 }
 
-/** Insights → Cycle review: the latest review, past ones, and a button for the cycle so far. */
+/** Insights → Pay review: the review of the pay picked with the page's arrows, and a button for the pay so far. */
 export function MonthlyInsights() {
   const { budget, update } = useBudget();
-  const reviews = Object.values(budget.reviews ?? {}).sort((a, b) => (a.from < b.from ? 1 : -1));
-  const [pick, setPick] = useState<string | null>(null);
+  const { period } = useViewPeriod();
+  const reviews = Object.values(budget.reviews ?? {});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  // The write-up and category totals behind Details.
-  const [more, setMore] = useState(false);
   // Once there's one to read it opens and closes from its heading, and stays as you left it.
   const [open, setOpenState] = useState(() => { try { return localStorage.getItem('paydays.insights.open') !== 'closed'; } catch { return true; } });
   const setOpen = (v: boolean) => { setOpenState(v); try { localStorage.setItem('paydays.insights.open', v ? 'open' : 'closed'); } catch { /* ignore */ } };
-  const r = reviews.find((x) => x.from === pick) ?? reviews[0];
+  const r = reviewForPay(reviews, period);
   const hasKey = !!readReaderConfig();
   const today = todayISO();
   const due = reviewDue(budget, today);
@@ -141,7 +140,6 @@ export function MonthlyInsights() {
     try {
       const got = await generateReview(budget, c);
       update((b) => { saveReview(b, got); return b; });
-      setPick(got.from);
       setOpen(true);
     } catch (e) {
       const m = e instanceof ReaderError ? errorMessage(e) : { title: 'Something went wrong.', body: 'Try again.' };
@@ -158,22 +156,22 @@ export function MonthlyInsights() {
     <section className="card stack gap-12">
       <button type="button" className="disc-head wide" style={{ minHeight: 0 }} aria-expanded={!r || open} disabled={!r} onClick={() => setOpen(!open)}>
         <span className="disc-title min0">
-          <span className="h2 block">Cycle review</span>
+          <span className="h2 block">Pay review</span>
           <span className="small muted block" style={{ fontWeight: 500 }}>
             {r ? <>{fmtSpan(r.from, r.to)}{r.partial && <> · <span className="pill rv-pill">In progress</span></>}</>
-              : 'A summary of each pay cycle’s spending, written on payday'}
+              : reviews.length ? `No review for the ${fmtSpan(period.start, period.end)} pay` : 'A summary of each pay’s spending, written on payday'}
           </span>
         </span>
         {r && <Chevron />}
       </button>
       <Collapse open={!r || open} stacked><div className="stack gap-20" style={{ paddingTop: 4 }}>
-      {!r && (
+      {!r && !reviews.length && (
         <div className="rv-empty">
           <span className="rv-badge lg" aria-hidden="true"><Icon name="bulb" size={18} /></span>
           <div className="stack gap-4">
             <b>No reviews yet</b>
             <p className="small muted">
-              On payday, the cycle that just ended is summarised for you: where your money went, what went well, what to watch and what to try next.
+              On payday, the pay that just ended is summarised for you: where your money went, what went well, what to watch and what to try next.
               It runs in the background while the app is open, using your transactions and payslip.
             </p>
             {!hasKey && <p className="small muted">To turn it on, add your Google API key in <a href="#/settings">Settings → Reading documents</a>.</p>}
@@ -183,14 +181,6 @@ export function MonthlyInsights() {
 
       {r && (
         <>
-          {reviews.length > 1 && (
-            <label className="field small rv-pick">Pay cycle
-              <select aria-label="Pay cycle" value={r.from} onChange={(e) => setPick(e.target.value)}>
-                {reviews.map((x) => <option key={x.from} value={x.from}>{fmtSpan(x.from, x.to)}{x.partial ? ' (in progress)' : ''}</option>)}
-              </select>
-            </label>
-          )}
-
           <div className="rv-stats">
             {r.pay !== undefined && <div className="stat tight"><span className="xs muted">Net pay</span><b className="num">{cash(r.pay, { whole: true })}</b></div>}
             <div className="stat tight"><span className="xs muted">Spent</span><b className="num">{cash(r.spent, { whole: true })}</b></div>
@@ -204,12 +194,11 @@ export function MonthlyInsights() {
           <div className="rv-grid">
             <Points title="What went well" items={r.good} icon="check" tone="good" />
             <Points title="What to watch" items={r.bad} icon="alert" tone="bad" />
-            <Points title="Try next cycle" items={r.tips} icon="bulb" tone="tips" />
+            <Points title="Try next pay" items={r.tips} icon="bulb" tone="tips" />
           </div>
 
           {/* The longer write-up and the category totals (also shown lower on the page) are a tap away. */}
-          <DetailsToggle open={more} onChange={setMore} />
-          <Collapse open={more} stacked><div className="stack gap-16">
+          <Disclosure title="Details"><div className="stack gap-16">
           {r.summary && <p className="small muted">{r.summary}</p>}
           {r.categories.length > 0 && (
             <section className="stack gap-8">
@@ -227,7 +216,7 @@ export function MonthlyInsights() {
             </section>
           )}
           <p className="xs muted">Updated {made(r.made)} · Totals from {r.sources.join(', ') || 'your transactions'} · Commentary by Gemini</p>
-          </div></Collapse>
+          </div></Disclosure>
         </>
       )}
 
@@ -236,8 +225,8 @@ export function MonthlyInsights() {
           <button className="btn primary wrap-text" disabled={busy || !hasKey || !soFarCount} onClick={() => void make(soFar)}>
             {busy ? 'Analysing…'
               // One for this cycle already: it's brought up to date with what's come in since.
-              : hasSoFar ? <><Icon name="sync" size={16} /> Refresh this cycle</>
-              : 'Review this cycle so far'}
+              : hasSoFar ? <><Icon name="sync" size={16} /> Refresh this pay</>
+              : 'Review this pay so far'}
           </button>
           {due && <button className="btn wrap-text" disabled={busy || !hasKey} onClick={() => void make(due)}>Review {fmtSpan(due.start, due.end)}</button>}
         </div>

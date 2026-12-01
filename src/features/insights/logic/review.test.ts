@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../../core/dates';
 import { periodContaining } from '../../../engine/periods';
-import { cycleSoFar, lastCycle, makeReview, parseReview, reviewDue, reviewInput, saveReview, KEEP_REVIEWS } from './review';
+import { cycleSoFar, lastCycle, makeReview, parseReview, reviewDue, reviewForPay, reviewInput, saveReview, KEEP_REVIEWS, type MonthlyReview } from './review';
 import { seedBudget } from '../../../core/seed';
 import type { Budget } from '../../../core/types';
 
@@ -102,5 +102,19 @@ describe('sorting shops out of Other', () => {
     expect(otherShops(txns, b)).toEqual([]); // nothing asked twice
     b.shopCategories = { 'kiri talk': 'takeaways' };
     expect(categorizeTxn(txns[0], shopMap(b)).category).toBe('takeaways');
+  });
+});
+
+describe('the review for the pay being looked at', () => {
+  const rv = (from: string, to: string) => ({ from, to } as MonthlyReview);
+  const reviews = [rv('2026-10-19', '2026-11-18'), rv('2026-11-19', '2026-11-26')];
+  it('is the one overlapping the pay', () => {
+    expect(reviewForPay(reviews, { start: '2026-10-19', end: '2026-11-18' })?.from).toBe('2026-10-19');
+    expect(reviewForPay(reviews, { start: '2026-11-19', end: '2026-12-17' })?.from).toBe('2026-11-19');
+  });
+  it('is the latest for a pay after them all, and none for an earlier pay without one', () => {
+    expect(reviewForPay(reviews, { start: '2026-12-18', end: '2027-01-18' })?.from).toBe('2026-11-19');
+    expect(reviewForPay(reviews, { start: '2026-09-19', end: '2026-10-18' })).toBeUndefined();
+    expect(reviewForPay([], { start: '2026-12-18', end: '2027-01-18' })).toBeUndefined();
   });
 });

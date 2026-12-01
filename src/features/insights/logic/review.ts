@@ -64,6 +64,15 @@ export function cycleSoFar(b: Pick<Budget, 'settings'>, today: ISODate): Period 
   return { ...p, end: today, days: diffDays(p.start, today) + 1, partial: true };
 }
 
+/**
+ * The review for the pay being looked at (Insights' pay arrows): the one overlapping it; for a pay after
+ * every review (the next pay), the latest; none for an earlier pay that wasn't reviewed.
+ */
+export function reviewForPay(reviews: MonthlyReview[], pay: { start: ISODate; end: ISODate }): MonthlyReview | undefined {
+  const newest = [...reviews].sort((a, b) => (a.from < b.from ? 1 : -1));
+  return newest.find((r) => r.from <= pay.end && r.to >= pay.start) ?? (newest[0] && newest[0].to < pay.start ? newest[0] : undefined);
+}
+
 /** Due when the last cycle has transactions and no review yet. */
 export function reviewDue(b: Budget, today: ISODate): Period | null {
   const c = lastCycle(b, today);

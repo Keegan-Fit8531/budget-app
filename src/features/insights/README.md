@@ -4,9 +4,10 @@ Insights (`#/insights`): where pay goes by account, where money was spent by cat
 transactions), and the monthly cycle review written by Gemini.
 
 ## Files
-- `InsightsPage.tsx`: the page: where pay goes (a held debt counted once, as on the Planner: `engine/plan.ts` → `splitShown`) by group, compared with the budgeting rule (50/30/20), by account, and suggestions; with the spending card and the cycle review.
+- `InsightsPage.tsx`: the page: the pay review, then where pay goes (`logic/split.ts`) against the rule and by account, then the spending card.
+- `RuleCard.tsx`: Needs, wants and savings: each rule bucket as a bar of its groups against the target (tap a group for its accounts), and a line for each bucket well off target. The only place groups are shown: the Planner's bar links here.
 - `SpendingCard.tsx`: "Where your money went": spending by category; tap a category to see its shops and change a shop's category (saved in `budget.shopCategories`).
-- `MonthlyInsights.tsx`: the cycle review card (the latest review, past ones, and the cycle so far: figures, headline and the went well / watch / try lists; the write-up, category totals and sources behind Details), and two jobs mounted by `app/App.tsx` that run while the app is open: `ReviewAutoRun` (makes the review after payday) and `ShopSortAutoRun` (asks Gemini to place shops the rules left in Other).
+- `MonthlyInsights.tsx`: the Pay review card: the review of the pay picked with the page's arrows (`logic/review.ts` → `reviewForPay`; the latest one for the next pay), with figures, headline and the went well / watch / try lists; the write-up, category totals and sources behind Details, and two jobs mounted by `app/App.tsx` that run while the app is open: `ReviewAutoRun` (makes the review after payday) and `ShopSortAutoRun` (asks Gemini to place shops the rules left in Other).
 - `logic/`: spending categories and the review's numbers (its own README).
 
 ## Watch out for

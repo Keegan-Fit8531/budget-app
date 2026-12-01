@@ -8,7 +8,7 @@ import { NEW_PERSON } from './logic/gifts';
 import { PersonPicker } from './GoalGifts';
 import { addPerson, paidShares, peopleOf } from './logic/contributions';
 import { Icon } from '../../ui/Icon';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 
 export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: GoalCost; onClose: () => void }) {
   const { budget, update } = useBudget();
@@ -180,13 +180,10 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
         </div>
       )}
       {err && <p className="error small" role="status">{errAt === 'name' ? '\u2191 ' : ''}{err}</p>}
-      <div className="between">
-        {cost ? <button className="btn ghost danger" onClick={remove}>Delete</button> : <span />}
-        <div className="row">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={save}>{cost ? 'Save' : 'Add'}</button>
-        </div>
-      </div>
+      <ModalFoot remove={cost && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save}>{cost ? 'Save' : 'Add'}</button>
+      </ModalFoot>
     </Modal>
   );
 }

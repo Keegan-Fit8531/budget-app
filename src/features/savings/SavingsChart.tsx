@@ -126,10 +126,11 @@ export function SavingsChart({ budget, goals }: { budget: Budget; goals: Savings
         <span className="small muted">{summary}</span>
       </div>
       <div className="row wrap gap-8">
-        <div className="seg" role="group" aria-label="Which goal">
-          <button aria-pressed={sel === 'all'} onClick={() => setSel('all')}>All goals</button>
-          {goals.map((g) => <button key={g.id} aria-pressed={sel === g.id} onClick={() => setSel(g.id)}>{g.name}</button>)}
-        </div>
+        {/* Names of any length and number: a dropdown, so the time range stays in view beside it. */}
+        <select aria-label="Which goal" value={sel} onChange={(e) => setSel(e.target.value)} style={{ width: 'auto' }}>
+          <option value="all">All goals</option>
+          {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
         <div className="seg" role="group" aria-label="How far ahead">
           {RANGES.map((r) => <button key={r.n} aria-pressed={pays === r.n} onClick={() => setPays(r.n)}>{r.label}</button>)}
         </div>

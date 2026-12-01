@@ -5,7 +5,8 @@ import { addDays, todayISO, weekday, WEEKDAY_NAMES } from '../core/dates';
 import { amountError, cash, centsToInput, parseMoney } from '../core/money';
 import { newId, useBudget } from '../state/store';
 import type { EnvelopeSpan, Frequency, Item } from '../core/types';
-import { Modal } from '../ui/components';
+import { Modal, ModalFoot } from '../ui/components';
+import { askConfirm } from '../ui/confirm';
 
 const FREQS: { v: Frequency; label: string }[] = [
   { v: 'once', label: 'One-off' },
@@ -88,10 +89,10 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
     onClose();
   }
 
-  function remove() {
+  async function remove() {
     if (!item) return;
     // Asked first, like removing a debt or goal: a tap on Delete beside Save can't lose a cost.
-    if (!confirm(`Delete ${item.name}? It stops being planned from now on. To get it back, add it again or use Settings → Saved copies.`)) return;
+    if (!await askConfirm({ title: `Delete ${item.name}?`, text: 'It stops being planned from now on. To get it back, add it again or use Settings → Saved copies.', yes: 'Delete', danger: true })) return;
     update((b) => ({ ...b, items: b.items.filter((x) => x.id !== item.id) }));
     onClose();
   }
@@ -217,13 +218,10 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
 
       {err && <p className="error" role="alert">{err}</p>}
 
-      <div className="between">
-        {item ? <button className="btn ghost danger" onClick={remove}>Delete</button> : <span />}
-        <div className="row">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={save}>{item ? 'Save' : 'Add'}</button>
-        </div>
-      </div>
+      <ModalFoot remove={item && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save}>{item ? 'Save' : 'Add'}</button>
+      </ModalFoot>
     </Modal>
   );
 }

@@ -46,7 +46,7 @@ export function SpendingCard() {
     return (
       <section className="card stack gap-8">
         <h2 className="h2">Where your money went</h2>
-        <p className="note">Upload a CSV export of your card or everyday account (Add → Upload a payslip or statement) to see what your spending goes on.</p>
+        <p className="note">Upload a CSV export of your card or everyday account (Add → Upload a document) to see what your spending goes on.</p>
       </section>
     );
   }
@@ -66,16 +66,17 @@ export function SpendingCard() {
   return (
     <section className="card stack gap-16">
       <h2 className="h2">Where your money went</h2>
+      {/* One time control (how far back); which upload is a smaller filter beside it. */}
       <div className="row wrap gap-8">
-        {sources.length > 1 && (
-          <select aria-label="Which card or account" value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value="all">All uploaded</option>
-            {sources.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        )}
         <div className="seg" role="group" aria-label="How far back">
           {RANGES.map((r) => <button key={r.days} aria-pressed={days === r.days} onClick={() => setDays(r.days)}>{r.label}</button>)}
         </div>
+        {sources.length > 1 && (
+          <select className="select-sm" aria-label="Which card or account" value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="all">All uploads</option>
+            {sources.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        )}
       </div>
       {s.count === 0 ? <p className="note">No purchases in the last {RANGES.find((r) => r.days === days)!.label} in what you’ve uploaded.</p> : (
         <>

@@ -13,6 +13,7 @@ import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { BankAutoSync } from '../services/bank/BankCard';
 import { ReviewAutoRun, ShopSortAutoRun } from '../features/insights/MonthlyInsights';
 import { Notices } from './Notices';
+import { ConfirmHost } from '../ui/confirm';
 
 function useHash(): string[] {
   const read = () => window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -108,7 +109,7 @@ export default function App() {
           </a>
         ))}
       </nav>
-
+      <ConfirmHost />
     </div>
   );
 }

@@ -5,9 +5,11 @@ import { centsToInput, parseMoney } from '../../core/money';
 import { isKiwiSaver, recordReading } from './logic/kiwisaver';
 import { newId, useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
+import { askConfirm } from '../../ui/confirm';
 
-export function GoalModal({ goal, onClose }: { goal?: SavingsGoal; onClose: () => void }) {
+/** Add a goal, or (`embedded`) its Goal tab in GoalEditModal. */
+export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onClose: () => void; embedded?: boolean }) {
   const { budget, update } = useBudget();
   const today = todayISO();
   const usedByGoals = new Set((budget.savings ?? []).filter((g) => g.id !== goal?.id).map((g) => g.accountId));
@@ -63,14 +65,14 @@ export function GoalModal({ goal, onClose }: { goal?: SavingsGoal; onClose: () =
     });
     onClose();
   }
-  function remove() {
-    if (!goal || !confirm(`Remove the ${goal.name} goal? The account stays in your payday split.`)) return;
+  async function remove() {
+    if (!goal || !await askConfirm({ title: `Remove the ${goal.name} goal?`, text: 'The account stays in your payday split.', yes: 'Remove goal', danger: true })) return;
     update((b) => ({ ...b, savings: (b.savings ?? []).filter((x) => x.id !== goal.id) }));
     onClose();
   }
 
   return (
-    <Modal title={goal ? `Edit ${goal.name}` : 'Add a savings goal'} onClose={onClose}>
+    <Modal title={goal ? goal.name : 'Add a savings goal'} onClose={onClose} inline={embedded}>
       <label className="field">Name
         <input autoFocus={!goal} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Emergency fund" />
       </label>
@@ -110,13 +112,10 @@ export function GoalModal({ goal, onClose }: { goal?: SavingsGoal; onClose: () =
         ? 'Payday sends it nothing. Each balance you enter (or the bank connection brings in) is kept, to chart its gains and losses.'
         : 'Update "saved so far" whenever you check your balance. Investment fund returns aren\'t predicted.'}</p>
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="between">
-        {goal ? <button className="btn ghost danger" onClick={remove}>Remove goal</button> : <span />}
-        <div className="row">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={save}>{goal ? 'Save' : 'Add'}</button>
-        </div>
-      </div>
+      <ModalFoot remove={goal && <button className="btn ghost danger" onClick={remove}>Remove goal</button>}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save}>{goal ? 'Save' : 'Add'}</button>
+      </ModalFoot>
     </Modal>
   );
 }

@@ -3,10 +3,11 @@
 The whole stylesheet, imported once by `src/main.tsx` through `index.css`. Plain CSS, no framework.
 
 ## Files
-- `index.css`: imports the four files below, in order. Order matters: later files build on earlier ones.
+- `index.css`: imports the five files below, in order. Order matters: later files build on earlier ones.
 - `tokens.css`: the design tokens: colours (light, dark from the device, and dark chosen in Settings), the palette (`--pal-*`), type sizes, spacing, corner radii, shadows. The design system's rules are written at its top.
 - `base.css`: element defaults, text styles, layout helpers (`.row`, `.stack`, `.between`, gaps), and the app shell (sidebar, phone top and bottom bars).
-- `components.css`: shared classes: page header and pay nav, cards and card grids, buttons, the segmented control, figures and stats, dots and pills, messages, lists, bars, forms, pop-ups, tooltips, charts, things that open, toasts.
+- `components.css`: shared classes: page header and pay nav, cards and card grids, buttons, the segmented control, figures and stats, dots and pills (the sync pill: quiet while current), messages, lists, bars, forms.
+- `popups.css`: the rest of the shared classes, straight after `components.css`: pop-ups (`.modal-foot`), tooltips, charts, things that open, toasts, touch targets (small buttons get a 44px tap area on a touch screen), Reorder under a page's cards.
 - `pages.css`: classes used by one page: account cards (Accounts and the Planner's split), the bill check pop-up, the Planner, Savings, Insights, the Add menu.
 
 ## Watch out for

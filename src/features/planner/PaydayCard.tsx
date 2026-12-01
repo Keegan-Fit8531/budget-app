@@ -244,7 +244,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
           {isGoal && <a className="btn small" href="#/savings"><Icon name="piggy" size={16} /> Savings goal</a>}
           {(!isDebt && !isGoal || budget.items.some((i) => i.accountId === a.account.id)) && (
             <button type="button" className="btn small" onClick={() => onEdit('payday')}>
-              <Icon name="edit" size={16} /> {isPay ? 'Account settings' : 'Account settings · Payday send'}
+              <Icon name="edit" size={16} /> {isPay ? 'Account settings' : 'Account settings · Payday split'}
             </button>
           )}
           {!isDebt && !isGoal && !isPay && a.account.kind === 'bank' && (

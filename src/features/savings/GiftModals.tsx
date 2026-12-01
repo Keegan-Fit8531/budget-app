@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dot, Modal } from '../../ui/components';
+import { Dot, Modal, ModalFoot } from '../../ui/components';
 import { addPerson, contributions, ME, peopleOf, removePerson, renamePerson, setPersonTotal, UNASSIGNED, type Contribution } from './logic/contributions';
 import { fmtShort, todayISO } from '../../core/dates';
 import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
@@ -76,13 +76,10 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
         </label>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="between">
-        {gift ? <button className="btn ghost danger" onClick={remove}>Delete</button> : <span />}
-        <div className="row">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={save}>{gift ? 'Save' : out ? 'Take out' : 'Add deposit'}</button>
-        </div>
-      </div>
+      <ModalFoot remove={gift && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save}>{gift ? 'Save' : out ? 'Take out' : 'Add deposit'}</button>
+      </ModalFoot>
     </Modal>
   );
 }
@@ -152,13 +149,10 @@ export function PersonModal({ goal, person, onClose }: { goal: SavingsGoal; pers
         Money added or taken out later keeps adding to this total. This doesn't change the fund's balance.
       </p>}
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="between">
-        {person && !isYou ? <button className="btn ghost danger" onClick={remove}>Remove</button> : <span />}
-        <div className="row">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={save}>{person ? 'Save' : 'Add'}</button>
-        </div>
-      </div>
+      <ModalFoot remove={person && !isYou && <button className="btn ghost danger" onClick={remove}>Remove</button>}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save}>{person ? 'Save' : 'Add'}</button>
+      </ModalFoot>
     </Modal>
   );
 }
@@ -211,10 +205,10 @@ export function SplitModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
       </div>
       <p className="small muted">Anything left over stays as "Not assigned" (e.g. fund returns). Someone missing? Add them with <b>+ Person</b> first. Your payday transfers keep adding to your total.</p>
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row end">
+      <ModalFoot>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Save</button>
-      </div>
+      </ModalFoot>
     </Modal>
   );
 }

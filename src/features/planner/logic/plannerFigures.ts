@@ -113,7 +113,7 @@ export interface PlannerFigures extends ViewScale {
   known: boolean;
   /** Payday has passed (payday itself still counts as to come: pay can land late). */
   paydayEnded: boolean;
-  /** Why the pay is an estimate (shown on hover over "Pay (estimate)"). */
+  /** Why the pay is an estimate (shown on hover over "Expected pay"). */
   estimateWhy: string;
   notes: PayNote[];
   /** What the accounts usually get, added up (to compare with this pay). */

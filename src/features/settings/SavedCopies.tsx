@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Section } from '../../ui/components';
 import { useBudget } from '../../state/store';
 import { COPIES_CHANGED, KEEP_DAYS, listCopies, readCopy, type CopyInfo } from '../../state/versions';
+import { askConfirm } from '../../ui/confirm';
 
 /** Put back a saved copy of everything: one is kept each day, for 3 months (see versions.ts). */
 export function SavedCopies() {
@@ -18,7 +19,7 @@ export function SavedCopies() {
   }, []);
   const when = (at: string) => new Date(at).toLocaleString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   async function restore(c: CopyInfo) {
-    if (!confirm(`Put everything back as it was on ${when(c.at)}? What you have now is saved first, so you can switch back.`)) return;
+    if (!await askConfirm({ title: `Put back ${when(c.at)}?`, text: 'Everything goes back as it was then. What you have now is saved first, so you can switch back.', yes: 'Put back' })) return;
     const v = await readCopy(c.at);
     if (!v) { setMsg({ ok: false, text: 'That copy couldn’t be opened.' }); return; }
     restoreVersion(v);

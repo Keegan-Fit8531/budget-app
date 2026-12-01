@@ -24,7 +24,6 @@ const CSS_CHARS_PER_LINE = 63;
  */
 const OVER_AIM: Record<string, number> = {
   '/src/services/reader/check/check.test.ts': 447,
-  '/src/ui/styles/components.css': 417,
   '/src/services/reader/apply.ts': 413,
 };
 
@@ -134,6 +133,46 @@ describe('folder rules (AGENTS.md)', () => {
     const bad = Object.entries(code)
       .filter(([f, text]) => f !== '/src/ui/components.tsx' && !f.endsWith('.test.ts') && /modal-back/.test(text))
       .map(([f]) => `${f} draws its own pop-up: use <Modal> (inline for a form shown inside another pop-up)`);
+    expect(bad).toEqual([]);
+  });
+
+  it("asks with ui/confirm → askConfirm, never the browser's confirm(): an installed phone app titles that with the web address", () => {
+    const bad = Object.entries(code)
+      .filter(([f, text]) => !f.endsWith('.test.ts') && /(?<![\w.])confirm\(/.test(text))
+      .map(([f]) => `${f} calls confirm(): use askConfirm({ title, text, yes }) from ui/confirm`);
+    expect(bad).toEqual([]);
+  });
+
+  it('a class is styled in one stylesheet: a page reusing a shared name (.check-row) restyles it on every page', () => {
+    const seen = new Map<string, string>();
+    const bad: string[] = [];
+    for (const [f, text] of Object.entries(styles)) {
+      for (const c of new Set([...text.matchAll(/^\.([a-z][a-z0-9-]*)\s*\{/gm)].map((m) => m[1]))) {
+        if (seen.has(c)) bad.push(`.${c} is styled in both ${seen.get(c)} and ${f}: give the page's one its own name`);
+        else seen.set(c, f);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('things that open are ui/components → Disclosure, Section or DetailsToggle, never a native <details>', () => {
+    const bad = Object.entries(code)
+      .filter(([f, text]) => f.endsWith('.tsx') && /<details[\s>]/.test(text))
+      .map(([f]) => `${f} uses <details>: use <Disclosure title=…> (it looks and opens like every other one)`);
+    expect(bad).toEqual([]);
+  });
+
+  it("a pop-up's buttons go in ModalFoot, Cancel before the main button", () => {
+    const bad: string[] = [];
+    for (const [f, text] of Object.entries(code)) {
+      if (!f.endsWith('.tsx') || f === '/src/ui/components.tsx') continue;
+      const lines = text.split('\n');
+      lines.forEach((l, i) => {
+        // The main button straight before Cancel, or a pop-up's Cancel + main button left in a hand-made row.
+        if (/className="btn[^"]*primary/.test(l) && /'?>Cancel</.test(lines[i + 1] ?? '')) bad.push(`${f}:${i + 1}: Cancel goes before the main button`);
+        if (/className="row end"/.test(l) && />Cancel</.test(lines[i + 1] ?? '') && /className="btn primary/.test(lines[i + 2] ?? '')) bad.push(`${f}:${i + 1}: put a pop-up's buttons in <ModalFoot>`);
+      });
+    }
     expect(bad).toEqual([]);
   });
 

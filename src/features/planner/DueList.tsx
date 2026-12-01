@@ -30,10 +30,10 @@ export function DueList({ accounts, upcoming, showAll, onToggle, isCurrent, toda
   return (
     <section className="card">
       <div className="card-head" style={{ marginBottom: 8 }}>
-        <h2 className="h2">{isCurrent ? 'Coming up before next pay' : 'Due this period'}</h2>
+        <h2 className="h2">{isCurrent ? 'Coming up before next pay' : 'Due this pay'}</h2>
         <span className="small muted">{upcoming.length} payment{upcoming.length === 1 ? '' : 's'}</span>
       </div>
-      {dues.length === 0 && <p className="muted small">Nothing else due this period.</p>}
+      {dues.length === 0 && <p className="muted small">Nothing else due this pay.</p>}
       {/* One heading per day (Today, Tomorrow, Wed 18 Nov) with that day's total, then what's due. */}
       {dayGroups(dues).map(([date, list]) => (
         <div key={date} className="due-day">

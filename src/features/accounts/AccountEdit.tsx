@@ -7,7 +7,7 @@ import { newId, useBudget } from '../../state/store';
 import type { Account } from '../../core/types';
 import { AccountPayday } from './Deposits';
 import { OneOffCostForm } from './AccountHistory';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 
 export type AccountTab = 'balance' | 'cost' | 'payday';
 
@@ -18,12 +18,12 @@ export type AccountTab = 'balance' | 'cost' | 'payday';
 export function AccountEditModal({ account: a, tab: first = 'balance', onClose }: { account: Account; tab?: AccountTab; onClose: () => void }) {
   const { budget } = useBudget();
   const entry = budget.balances?.[a.id];
-  // Caller picks the tab (e.g. Payday send from the Planner); Accounts defaults to Balance.
+  // Caller picks the tab (e.g. Payday split from the Planner); Accounts defaults to Balance.
   const [tab, setTab] = useState<AccountTab>(first);
   const tabs: { id: AccountTab; label: string }[] = [
     { id: 'balance', label: 'Balance' },
     ...(entry ? [{ id: 'cost' as const, label: 'One-off cost' }] : []),
-    { id: 'payday', label: 'Payday send' },
+    { id: 'payday', label: 'Payday split' },
   ];
   return (
     // One size for every tab, and pinned to the top, so switching tabs doesn't move or resize the pop-up.
@@ -69,10 +69,10 @@ function BalanceForm({ account: a, onDone }: { account: Account; onDone: () => v
         {entry ? `Last entered: ${cash(entry.amount)} on ${fmtShort(entry.asOf)}.` : 'Enter what your banking app shows.'} Payments and paydays since are counted from here.
       </p>
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row end">
+      <ModalFoot>
         <button className="btn" onClick={onDone}>Cancel</button>
         <button className="btn primary" onClick={save}>Save balance</button>
-      </div>
+      </ModalFoot>
     </>
   );
 }

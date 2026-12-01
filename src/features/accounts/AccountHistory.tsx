@@ -10,7 +10,7 @@ import { asideNames } from '../../engine/rebalance';
 import { newId, useBudget } from '../../state/store';
 import type { Account, AccountEvent } from '../../core/types';
 import { Icon } from '../../ui/Icon';
-import { Disclosure, Modal } from '../../ui/components';
+import { Disclosure, Modal, ModalFoot } from '../../ui/components';
 
 /** Record money spent from an account outside its plan (a tyre puncture): it comes off what's in the account. */
 export function OneOffCostModal({ account: a, onClose }: { account: Account; onClose: () => void }) {
@@ -82,10 +82,10 @@ export function OneOffCostForm({ account: a, onDone }: { account: Account; onDon
         </div>
 
         {err && <p className="error" role="alert">{err}</p>}
-        <div className="row end">
+        <ModalFoot>
           <button className="btn" onClick={close}>Cancel</button>
           <button className="btn primary" onClick={() => save(close)}>Record cost</button>
-        </div>
+        </ModalFoot>
       </>
   );
 }

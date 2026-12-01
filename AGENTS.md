@@ -49,7 +49,7 @@ Each row names the folder or file to start in; its README has the detail.
 | A pay's plan: totals, leftover, what each account needs | `engine/plan.ts` → `planFor()` |
 | Automatic balancing, "Balance this pay", rounding, an odd one-pay amount | `engine/rebalance.ts` (`budget.autoBalanced[pay]` says what set it and why) |
 | Planner page, Optimise the leftover | `features/planner/` |
-| Accounts page, Deposits pop-up, balances, account history | `features/accounts/` |
+| Accounts page, Payday split pop-up (`Deposits.tsx`), balances, account history | `features/accounts/` |
 | Debts: schedules, payments, advice | `features/debts/logic/` (UI: `features/debts/`) |
 | Gem Visa's rules, its plans, Plan check; a debt held in Misc bills | `features/debts/logic/gem/`, `features/debts/logic/held/`; a bank-linked card: `services/bank/` |
 | Savings goals, goal costs, gifts, KiwiSaver | `features/savings/` |
@@ -99,7 +99,7 @@ Tests use made-up amounts, names and shops (`testing/fixtures.ts`: `foodGasBudge
 - **Agents copy the code around them.** Leave a file in the shape you'd want copied: if a page does maths inline, move it to `logic/` as you go.
   A rule with two halves in two files (where an amount is stored, where it's read) keeps both comments true: `grep` the other half when you change one.
 
-`src/testing/structure.test.ts` checks the folder rules (file size, no React in `core/`/`engine/`/`logic/`, a generic `ui/`, `core/` only borrowing types, `Modal`).
+`src/testing/structure.test.ts` checks the folder rules (file size, no React in `core/`/`engine/`/`logic/`, a generic `ui/`, `core/` only borrowing types, `Modal`, `ModalFoot`, `askConfirm`).
 A rule that matters gets a test; a rule only written here drifts. When you find one broken, add a check rather than another sentence.
 
 ## Where new code goes
