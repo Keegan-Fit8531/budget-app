@@ -35,6 +35,11 @@ export interface DebtPlan {
   ends?: ISODate;
   /** 'balance' and 'equal' plans: no payments before this day (paused); the first is on the first payday on or after it. */
   startsOn?: ISODate;
+  /**
+   * What the card's own statement or app ("My plans") last showed left on it, and its total then. A plan
+   * worked out here (Gem's `card-` and `ask-` plans) starts each sync from this, not its full amount.
+   */
+  seen?: { remaining: Cents; original: Cents; asOf: ISODate };
 }
 
 export interface Debt {

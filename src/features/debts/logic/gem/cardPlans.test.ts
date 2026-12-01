@@ -80,6 +80,29 @@ describe('Gem plans from the card’s own transactions', () => {
     expect(JSON.stringify(g.plans)).toBe(once);
   });
 
+  it('a sync keeps what a "My plans" screenshot showed on each plan, and takes later payments off from there', () => {
+    const b = linked();
+    const g = debt(b, 'gem');
+    // This month's $700 plan and next month's $300 one; $400 paid off them, owing $2,700 with g1 and g2.
+    const txns = [...moved('1', '2026-11-10', '2026-11-13', 700), ...moved('2', '2026-11-21', '2026-11-22', 300)];
+    const sync = (owing: number) => applyBank(b, { accounts: [{ ...card, balance: -owing }], transactions: txns }, b.bankLinks!, '2026-11-25');
+    const left = () => g.plans.filter((p) => p.id.startsWith('card-')).map((p) => p.remaining);
+    sync(2700);
+    expect(left()).toEqual([30000, 30000]); // a guess: all of it off the plan that ends first
+    // Gem split it differently: its "My plans" says $500 and $100.
+    upload(b, gemStatement('2026-11-25', [
+      { planId: 'g1', remaining: '1200.00', ends: '2027-01-20' }, { planId: 'g2', remaining: '900.00', ends: '2027-03-20' },
+      { planId: 'card-2027-04-20', remaining: '500.00', ends: '2027-04-20' }, { planId: 'card-2027-05-20', remaining: '100.00', ends: '2027-05-20' },
+    ], '2700.00'), '2026-11-25');
+    expect(left()).toEqual([50000, 10000]);
+    sync(2700);
+    sync(2700);
+    expect(left()).toEqual([50000, 10000]);
+    // $50 paid since: it comes off in Gem's order from there.
+    sync(2650);
+    expect(left()).toEqual([45000, 10000]);
+  });
+
   it('a card app screenshot of today’s balance counts purchases still pending too, and leaves their plans whole', () => {
     const b = linked();
     const g = debt(b, 'gem');
