@@ -99,7 +99,7 @@ export function PlannerPage() {
     <>
       <PayNav><ViewModes /></PayNav>
 
-      {/* One card: the payday band (what's left, its share of the pay, Use it, the pay and what's budgeted),
+      {/* One card: the payday band (what's left, its share of the pay, Put it to work; the pay, its edit button and what's budgeted),
           then where the pay goes, anything to do and What's different (PayBand.tsx, pages.css → Planner). */}
       <section className="card stack gap-16 planner-hero">
         <PayBand
@@ -120,7 +120,7 @@ export function PlannerPage() {
               {' · '}<button className="btn link" onClick={undoOptimise}>Undo</button>
             </p>
           )}
-          action={!avg && known && (canOptimise || undoHere || extrasHere) ? { label: undoHere || extrasHere ? 'Change' : 'Use it', onClick: () => setOptimiseOpen(true) } : undefined}
+          action={!avg && known && (canOptimise || undoHere || extrasHere) ? { label: undoHere || extrasHere ? 'Change where it goes' : 'Put it to work', onClick: () => setOptimiseOpen(true) } : undefined}
           share={!avg && known ? leftShare(leftover, v(plan.pay)) : 0}
           budgeted={cash(totalBudgeted)}
           payLabel={plan.payIsActual ? 'Pay received' : estimated ? 'Expected pay' : 'Pay'} pay={known ? cash(v(plan.pay)) : 'Not in yet'}
