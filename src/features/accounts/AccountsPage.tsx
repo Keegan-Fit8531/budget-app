@@ -22,6 +22,7 @@ import { newId, useBudget } from '../../state/store';
 import type { Account } from '../../core/types';
 import { DepositsModal } from './Deposits';
 import { accountHistory } from './logic/history';
+import { DetailTabs } from '../../ui/DetailParts';
 import { GoalEditModal } from '../savings/GoalEditModal';
 import { BillCheckButton, BillCheckModal, useBillCheck } from './BillCheck';
 
@@ -156,15 +157,14 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
   const tracked = budget.items.some((i) => i.accountId === a.id);
   const hasHistory = (budget.accountHistory?.[a.id] ?? []).length > 0;
   const txns = budget.accountTransactions?.[a.id] ?? [];
-  // The longer lists under Details are tabs, so one shows at a time (only those with something in them).
-  const tabs = [
-    forecast.length > 0 && { id: 'pays', label: 'Next 6 pays' },
-    accountHistory(budget, a.id).length > 0 && { id: 'history', label: 'History' },
-    (txns.length > 0 || (budget.pendingTransactions?.[a.id]?.length ?? 0) > 0) && { id: 'txns', label: 'Transactions' },
-  ].filter((t): t is { id: string; label: string } => !!t);
-  const [tabPick, setTab] = useState<string | null>(null);
-  const tab = tabs.find((t) => t.id === tabPick)?.id ?? tabs[0]?.id;
   const hasDetails = tracked || forecast.length > 0 || hasHistory || txns.length > 0;
+
+  // The card's lists under Details (as tabs; one with nothing in it is left out).
+  const more = {
+    next: forecast.length > 0 && <SixPays forecast={forecast} lowest={lowest} view={view} onPick={onPick} />,
+    history: accountHistory(budget, a.id).length > 0 && <AccountHistoryList account={a} />,
+    bank: (txns.length > 0 || (budget.pendingTransactions?.[a.id]?.length ?? 0) > 0) && <TransactionList items={txns} pending={budget.pendingTransactions?.[a.id]} />,
+  };
 
   // What payday sends here: next pay's, or the pay being looked at.
   const pay = view ?? shiftPeriod(periodContaining(today, budget.settings), 1, budget.settings);
@@ -211,41 +211,19 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
       {/* Details sits above what it opens, so Hide details is where you left it. */}
       {tracked && (view
         ? <PayProjectionView budget={budget} account={a} period={view} day={day} today={today} open={open} toggle={toggle} />
-        : <MonthTracker budget={budget} account={a} today={today} open={open} toggle={toggle} />)}
+        : <MonthTracker budget={budget} account={a} today={today} open={open} toggle={toggle} more={more} />)}
       {!tracked && toggle}
 
-      <Collapse open={open} stacked><FlatDetails.Provider value>
+      {/* The tracker shows the lists itself, as tabs after This pay. */}
+      {(!tracked || view) && <Collapse open={open} stacked><FlatDetails.Provider value>
         <div className="acct-body">
-          {tabs.length > 1 && (
-            <div className="seg fill" role="tablist" aria-label={`${a.name}: more`}>
-              {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
-            </div>
-          )}
-          {tab === 'pays' && (
-            <Disclosure title="Next 6 pays" meta={lowest !== undefined ? `lowest ${cash(lowest, { whole: true })}` : undefined}>
-              <div className="table-scroll">
-                <table className="table">
-                  <thead><tr><th>Pay</th><th>In</th><th>Out</th><th>Ends with</th></tr></thead>
-                  <tbody>
-                    {forecast.map((r, i) => (
-                      <tr key={r.period.start} role="button" tabIndex={0} title="See this pay day by day" style={{ cursor: 'pointer' }}
-                        className={view?.start === r.period.start ? 'picked' : undefined}
-                        onClick={() => onPick(i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(i)}>
-                        <td>{monthName(r.period.start).slice(0, 3)} {r.period.start.slice(2, 4)}</td>
-                        <td>{r.deposit ? cash(r.deposit, { whole: true }) : '—'}</td>
-                        <td>{cash(r.out, { whole: true })}</td>
-                        <td><b className={r.end !== undefined && r.end < 0 ? 'neg' : ''}>{r.end !== undefined ? cash(r.end, { whole: true }) : '—'}</b></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Disclosure>
-          )}
-          {tab === 'history' && <AccountHistoryList account={a} />}
-          {tab === 'txns' && <TransactionList items={txns} pending={budget.pendingTransactions?.[a.id]} />}
+          <DetailTabs name={a.name} tabs={[
+            { id: 'next', label: 'Next 6 pays', content: more.next },
+            { id: 'history', label: 'History', content: more.history },
+            { id: 'bank', label: 'Transactions', content: more.bank },
+          ]} />
         </div>
-      </FlatDetails.Provider></Collapse>
+      </FlatDetails.Provider></Collapse>}
 
       {editing && <AccountEditModal account={a} onClose={() => setEditing(false)} />}
     </section>
@@ -309,5 +287,32 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
         </div>
       </FlatDetails.Provider></Collapse>
     </section>
+  );
+}
+
+/** The next 6 pays for an account: in, out and what it ends with. Tap one to look at it day by day. */
+function SixPays({ forecast, lowest, view, onPick }: {
+  forecast: ReturnType<typeof forecastBalances>; lowest?: number; view?: Period; onPick: (i: number) => void;
+}) {
+  return (
+    <Disclosure title="Next 6 pays" meta={lowest !== undefined ? `lowest ${cash(lowest, { whole: true })}` : undefined}>
+      <div className="table-scroll">
+        <table className="table">
+          <thead><tr><th>Pay</th><th>In</th><th>Out</th><th>Ends with</th></tr></thead>
+          <tbody>
+            {forecast.map((r, i) => (
+              <tr key={r.period.start} role="button" tabIndex={0} title="See this pay day by day" style={{ cursor: 'pointer' }}
+                className={view?.start === r.period.start ? 'picked' : undefined}
+                onClick={() => onPick(i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(i)}>
+                <td>{monthName(r.period.start).slice(0, 3)} {r.period.start.slice(2, 4)}</td>
+                <td>{r.deposit ? cash(r.deposit, { whole: true }) : '—'}</td>
+                <td>{cash(r.out, { whole: true })}</td>
+                <td><b className={r.end !== undefined && r.end < 0 ? 'neg' : ''}>{r.end !== undefined ? cash(r.end, { whole: true }) : '—'}</b></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Disclosure>
   );
 }

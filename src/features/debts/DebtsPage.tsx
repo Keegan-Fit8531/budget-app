@@ -24,6 +24,8 @@ import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Cents, Debt, DebtPlan } from '../../core/types';
 import { BalanceEditor, type DebtTab, DebtEditModal } from './DebtEditModal';
+import { DetailTabs } from '../../ui/DetailParts';
+import { paymentRows } from './logic/activity';
 import { PaymentModal } from './PaymentModal';
 import { PlanModal } from './PlanModal';
 import { DebtModal } from './DebtModal';
@@ -234,13 +236,16 @@ export function DebtsPage() {
               <p className="small error">At {cash(gem.perPay)} a pay, some interest-free plans won’t clear in time.</p>
             )}
 
-            <DebtPlans debt={d} schedules={schedules} period={period} onEdit={(p) => setPlanModal({ debt: d, plan: p })} />
-
-            <DebtPayments debt={d} linked={bankSync(budget, `debt:${d.id}`).linked} />
-            <TransactionList items={d.transactions ?? []} pending={d.pending} card />
-            {!d.payroll && d.kind !== 'person' && <DebtPaydayHistory debt={d} />}
-
-            {!d.payroll && <DebtPayday debt={d} funded={funded} period={period} />}
+            {/* The lists, one at a time, as on Accounts (ui/DetailParts.tsx). A loan from salary has no plans to add. */}
+            <DetailTabs name={d.name} tabs={[
+              { id: 'plans', label: 'Plans', content: !(d.payroll && !d.plans.length) && <DebtPlans debt={d} schedules={schedules} period={period} onEdit={(p) => setPlanModal({ debt: d, plan: p })} /> },
+              { id: 'payments', label: 'Payments', content: paymentRows(d, bankSync(budget, `debt:${d.id}`).linked, today).length > 0 && <DebtPayments debt={d} linked={bankSync(budget, `debt:${d.id}`).linked} /> },
+              { id: 'bank', label: 'Transactions', content: ((d.transactions?.length ?? 0) > 0 || (d.pending?.length ?? 0) > 0) && <TransactionList items={d.transactions ?? []} pending={d.pending} card /> },
+              { id: 'payday', label: 'Payday', content: !d.payroll && <>
+                {d.kind !== 'person' && <DebtPaydayHistory debt={d} />}
+                <DebtPayday debt={d} funded={funded} period={period} />
+              </> },
+            ]} />
             </div>
             </FlatDetails.Provider></Collapse>
           </section>

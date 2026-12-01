@@ -3,6 +3,7 @@ import { cash } from '../../core/money';
 import type { BillRow, BillTracker } from '../../engine/balances/billTracker';
 import type { Account, Budget } from '../../core/types';
 import { Disclosure, ShortList } from '../../ui/components';
+import { DateRow } from '../../ui/DetailParts';
 
 // What the bank shows for an account's bills this pay (bank-connected accounts): how each bill was paid,
 // money to move back for a bill paid on another card, and money you moved in or out yourself.
@@ -68,11 +69,9 @@ export function OtherMoves({ t, account }: { t: BillTracker; account: Account })
     <Disclosure title="Other money in and out" meta={net === 0 ? 'evens out' : `${net > 0 ? '+' : '−'}${cash(Math.abs(net))}`}>
       <ShortList>
         {t.moves.map(({ txn, other }, i) => (
-          <div className="list-row small" key={`${txn.date}-${txn.amount}-${i}`}>
-            <span style={{ flex: '0 0 72px' }} className="muted">{fmtShort(txn.date)}</span>
-            <span className="grow clip">{other ? `${txn.amount > 0 ? 'From' : 'To'} ${other.name}` : txn.merchant || txn.description}</span>
-            <span className="num">{txn.amount > 0 ? '+' : '−'}{cash(Math.abs(txn.amount))}</span>
-          </div>
+          <DateRow key={`${txn.date}-${txn.amount}-${i}`} date={fmtShort(txn.date)}
+            title={other ? `${txn.amount > 0 ? 'From' : 'To'} ${other.name}` : txn.merchant || txn.description}
+            amount={`${txn.amount > 0 ? '+' : '−'}${cash(Math.abs(txn.amount))}`} />
         ))}
       </ShortList>
       <p className="xs muted">Money you moved in or out of {account.name} yourself (not payday’s deposit or a bill).</p>

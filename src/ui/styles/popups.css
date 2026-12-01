@@ -123,8 +123,10 @@
 @media (min-width: 900px) { .acc-head { padding: var(--s-4) var(--s-6); } .acc-body { padding: 0 var(--s-6) var(--s-6); } }
 
 /* A payment plan inside a debt: tap to edit */
-.plan-row { text-align: left; border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-3); background: none; cursor: pointer; display: flex; flex-direction: column; gap: 6px; width: 100%; }
-.plan-row:hover { border-color: var(--muted); }
+/* A debt's plans read as rows of the list they're in (a line between), not cards inside the card. */
+.plan-row { text-align: left; border: 0; border-bottom: 1px solid var(--line); padding: var(--s-3) 0; background: none; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.plan-row:last-child { border-bottom: 0; }
+.plan-row:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); }
 
 
 /* ---------- Touch targets ---------- */

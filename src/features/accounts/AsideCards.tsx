@@ -8,6 +8,7 @@ import { useBudget } from '../../state/store';
 import { Disclosure, ShortList } from '../../ui/components';
 import { PartsBar } from '../../ui/PartsBar';
 import { asideSpends, asideSpentSince, unsortedAsideSpends, type AsideSpend } from './logic/asideSpends';
+import { DateRow } from '../../ui/DetailParts';
 
 // An account that only holds money put aside (Car maintenance: WOF / rego, maintenance): what's built up
 // for each cost, and what the money has been spent on (asked about as it leaves).
@@ -120,14 +121,7 @@ function SpentRow({ s, name }: { s: AsideSpend; name: string }) {
   const [changing, setChanging] = useState(false);
   if (changing) return <SpendQuestion s={s} onDone={() => setChanging(false)} />;
   return (
-    <div className="list-row small">
-      <span style={{ flex: '0 0 72px' }} className="muted">{fmtShort(s.txn.date)}</span>
-      <span className="grow min0">
-        <span className="block clip">{shopOf(s)}</span>
-        <span className="xs muted block">{name}</span>
-      </span>
-      <span className="num">{cash(-s.txn.amount)}</span>
-      <button className="btn small ghost" onClick={() => setChanging(true)}>Change</button>
-    </div>
+    <DateRow date={fmtShort(s.txn.date)} title={shopOf(s)} note={name} amount={cash(-s.txn.amount)}
+      mark={<button className="btn small ghost" onClick={() => setChanging(true)}>Change</button>} />
   );
 }

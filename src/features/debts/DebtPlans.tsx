@@ -19,7 +19,7 @@ export function DebtPlans({ debt: d, schedules, period, onEdit }: { debt: Debt; 
   const paid = shown.reduce((t, x) => t + Math.max(0, x.plan.original - x.plan.remaining), 0);
   return (
     <Disclosure title="Payment plans" meta={`${cash(paid, { whole: true })} of ${cash(total, { whole: true })} paid`}>
-      <div className="stack gap-8">
+      <div className="stack">
         {shown.map((sch) => {
           const p = sch.plan;
           const next = sch.payments.find((x) => x.date >= period.start);
