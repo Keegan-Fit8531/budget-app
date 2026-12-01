@@ -74,17 +74,28 @@
 .ask-row .row { margin-top: var(--s-1); }
 
 /* ---------- Planner ---------- */
-/* The top card: one column on a phone; on a laptop what's left (left) beside the pay figures (right), then
-   the group bar, anything to do and What's different across the width, so no part of the card stands empty. */
-@media (min-width: 900px) {
-  .planner-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s-6); }
-  .planner-hero > * { grid-column: 1 / -1; }
-  .planner-hero > .hero-left { grid-column: 1; }
-  .planner-hero > .pay-stats { grid-column: 2; }
-  /* The tiles' figures sit level with the headline's. */
-  .planner-hero { align-items: end; }
-}
-.hero-act { margin-top: var(--s-3); }
+/* The payday band: the top of the Planner's card, on petrol (payday's colour), bleeding to the card's edges. */
+.pay-band { background: var(--band); color: var(--on-brand); margin: calc(-1 * var(--s-6)) calc(-1 * var(--s-6)) 0; padding: var(--s-6);
+  border-radius: var(--r-xl) var(--r-xl) 0 0; display: flex; flex-direction: column; gap: var(--s-5); }
+@media (max-width: 899px) { .pay-band { margin: calc(-1 * var(--s-4)) calc(-1 * var(--s-4)) 0; padding: var(--s-5) var(--s-4); gap: var(--s-4); } }
+.pay-band-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.pay-band-label { font-size: var(--fs-sm); font-weight: 600; color: var(--on-brand-muted); }
+.pay-band .big { color: var(--on-brand); }
+.pay-band .btn.link { color: var(--on-brand); }
+.pay-band .btn.primary { background: var(--on-brand); border-color: var(--on-brand); color: var(--band); }
+.pay-band-figs { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-8); padding-top: var(--s-4); border-top: 1px solid var(--on-brand-line); }
+.pay-band-fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pay-band-fig b { font-size: var(--fs-xl); }
+.pay-band .icon-btn.mini { width: 28px; height: 28px; background: transparent; border-color: var(--on-brand-line); color: var(--on-brand); }
+.pay-band .icon-btn.mini:hover { background: var(--on-brand-fill); }
+.pay-band .ring b { font-size: var(--fs-xl); }
+.pay-band .ring span { font-size: var(--fs-xs); color: var(--on-brand-muted); }
+/* "Use it": the one action on the band, a light pill (not a second petrol button on petrol). */
+.chip-on-brand { display: inline-flex; align-items: center; gap: var(--s-2); align-self: flex-start; margin-top: var(--s-2); min-height: 36px;
+  padding: 0 var(--s-3) 0 var(--s-4); border: 0; border-radius: var(--r-pill); background: var(--on-brand-fill); color: var(--on-brand);
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.chip-on-brand:hover { background: var(--on-brand-line); }
+@media (pointer: coarse) { .chip-on-brand { min-height: var(--tap); } }
 .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s-3); }
 @media (max-width: 899px) { .acc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); } }
 .acc-card { border-radius: var(--r-lg); padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-1); text-decoration: none; color: var(--ink); border: 0; text-align: left; background: var(--card); min-width: 0; }

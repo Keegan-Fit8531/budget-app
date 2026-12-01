@@ -33,7 +33,7 @@ The edit button opens one pop-up with a tab per thing to change (`.modal-tabs` >
 - Figures first; a sentence that explains goes behind Details. Short, plain and specific: "next 23 Nov".
 
 ## Colour ✓
-- Petrol (`--brand`) only for primary buttons, the sidebar and payday; ochre (`--accent`) for payday.
+- Petrol (`--brand`, `--band`) only for primary buttons, the sidebar and payday (the Planner's payday band); ochre (`--accent`) marks payday.
 - `--good` / `--bad` (`.pos` / `.neg`) only mean "fine" and "short".
 - An account's palette colour (`--pal-*`) is only a small mark beside its name, never a surface.
 - Every colour has a dark value; check both themes (`npm run screenshot -- … --dark`).

@@ -15,6 +15,7 @@ words, colour and size. The pieces below are what it's built from.
 - `useModalFocus.ts`: what `Modal` does with focus and Back: `useModalFocus` (focus moves in, Tab stays inside, focus goes back on close; a phone's Back closes the top pop-up, through a history entry of its own).
 - `DraftInput.tsx`: `DraftInput`, a text box that hands over what's typed once (on leaving it, Enter, or when it goes), for a value that's slow to save; Escape puts back what was there.
 - `Icon.tsx`: `Icon`, the app's line icons by name.
+- `Ring.tsx`: `Ring`, one share of a whole as a ring with a label inside (the Planner's % of pay left); colours passed in as tokens.
 - `Donut.tsx`: charts: `Donut`, `Legend` (largest first), `BarList`.
 - `PartsBar.tsx`: `PartsBar`, one bar split into parts (`thin` for envelopes); point, tap or slide along it for a floating tip with the part's name and amount (picked by how far along, 12px above and below count too, so thin parts are easy to hit). Use it for any bar of amounts. `keyed` adds a one-line key underneath, adding up parts that share a `key` and leaving out `noKey` ones; it shows only with two or more entries.
 - `LogoMark.tsx`: the Paydays logo.
