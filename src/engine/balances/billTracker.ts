@@ -1,4 +1,4 @@
-import { todayISO, type ISODate } from '../../core/dates';
+import { addDays, diffDays, todayISO, type ISODate } from '../../core/dates';
 import { periodContaining, shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
 import { type Outflow, outflows } from './outflows';
@@ -6,6 +6,10 @@ import { depositFor, depositSansBalance } from './deposits';
 import { balanceToday, billKey, outByBalance } from './estimate';
 import { bankFed, checkKey, matchBills, otherMoves, outflowId, sameAmount, type BillMatch } from '../billMatch';
 import type { Account, Txn } from '../../core/types';
+import { asideBought, autoTracked } from '../asideBought';
+import { transferKey, txnsIn } from '../envelopeMatch';
+import { asideLabel } from '../setAside';
+import { ownTransfer } from '../transfers';
 
 // ---------------------------------------------------------------------------------------------
 // Live bill tracking for an account across the current pay period.
@@ -55,6 +59,38 @@ function splitPartPaid(rows: BillRow[]): BillRow[] {
 
 /** A bill paid on another account's card, with no transfer from this account to make up for it yet. */
 export interface ToMove { row: BillRow; to: string; amount: Cents }
+
+/** How many days either side of a purchase a transfer can have made up for it (moved first, or after). */
+const COVER_DAYS = 7;
+
+/**
+ * Capped put-aside purchases on another account's card this pay (Haircut on the Weekly allowance card),
+ * with no transfer from here to make up for it: the money is still here to move across. A transfer to that
+ * account of about the same amount within a week, or one you said was for it (`budget.asideSpends`), makes
+ * up for it. "Keep it here" on the bill check (`move|item|date`) stops asking.
+ */
+function asideToMove(b: Budget, accountId: string, period: Period, today: ISODate): ToMove[] {
+  const items = b.items.filter((i) => i.accountId === accountId && autoTracked(i));
+  if (!items.length) return [];
+  const outs = txnsIn(b, accountId, addDays(period.start, -COVER_DAYS), addDays(today, COVER_DAYS))
+    .filter((t) => t.amount < 0 && ownTransfer(b, t)?.dir === 'to').reverse();
+  const used = new Set<Txn>();
+  const out: ToMove[] = [];
+  for (const item of items) {
+    for (const x of asideBought(b, item)) {
+      const date = x.txn.date;
+      if (x.accountId === accountId || date < period.start || date > today || b.billChecks?.[checkKey('move', item.id, date)]) continue;
+      const cover = outs.find((t) => !used.has(t) && Math.abs(diffDays(date, t.date)) <= COVER_DAYS
+        && (b.asideSpends?.[transferKey(accountId, t)] === item.id
+          || (ownTransfer(b, t)?.account.id === x.accountId && sameAmount(-t.amount, -x.txn.amount))));
+      if (cover) { used.add(cover); continue; }
+      const amount = Math.min(-x.txn.amount, item.maxSaved ?? -x.txn.amount);
+      const outflow = { date, amount, name: asideLabel(item.name), itemId: item.id };
+      out.push({ row: { ...outflow, status: 'paid', days: diffDays(today, date), match: { outflow, how: 'card', txn: x.txn, from: x.accountId } }, to: x.accountId, amount });
+    }
+  }
+  return out;
+}
 
 export interface BillTracker {
   period: Period;
@@ -159,7 +195,8 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
     .filter((r) => r.match?.how === 'card' && !r.match.cover && r.match.from
       && (r.match.outflow.itemId || (r.debtId && b.billChecks?.[checkKey('held', r.debtId, r.date)]))
       && !b.billChecks?.[checkKey('move', outflowId(r), r.date)])
-    .map((r) => ({ row: r, to: r.match!.from!, amount: Math.min(r.amount, -r.match!.txn!.amount) }));
+    .map((r) => ({ row: r, to: r.match!.from!, amount: Math.min(r.amount, -r.match!.txn!.amount) }))
+    .concat(entry ? asideToMove(b, accountId, period, today) : []);
   const owed = toMove.reduce((t, m) => t + m.amount, 0);
   let left = balance - owed;
   for (const r of rows) if (r.status !== 'paid') { r.covered = left >= r.amount; left -= r.amount; }
