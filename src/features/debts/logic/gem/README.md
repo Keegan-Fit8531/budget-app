@@ -12,7 +12,7 @@ Plan check, or a card linked to the bank (then `services/bank/README.md`).
 
 ## Watch out for
 - What the bank doesn't show about Gem (checked against the owner's "My plans" screen):
-  - Every $250+ purchase moved onto a plan in a statement month (21st–20th, by the transfer's date: bought on the 19th and moved on the 22nd is next month's) is one 6-month plan, all ending the same day.
+  - Every $250+ purchase moved onto a plan in a statement month (21st–20th, by the transfer's date: bought on the 19th and moved on the 22nd is next month's) is one 6-month plan, all ending the same day. One transfer can move several purchases (their total), so Plan check matches a transfer to a set of purchases, not only one.
   - A special deal (12, 36 or 60 months) posts as a plain purchase with no plan transfer, and some 6-month plans have none either, so a plan's length comes from the owner: Plan check asks. Don't guess plans from pending purchases: a pending purchase can sit for days and post under another date.
   - How much is left on each plan isn't sent at all. The plans add up to the card's balance, so a missing plan shows up as too much left on another one.
 - Don't ask the owner for a figure the app can work out: the plans add up to the balance and payments go in Gem's order, so a plan's length is enough and what's left follows (it can be a few dollars out between plans).
