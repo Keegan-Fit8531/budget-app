@@ -198,7 +198,7 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
       {!keep && !envOn && freq === 'monthly' ? <p className="small muted">Repeats on the same day each month (or the last day in shorter months).</p> : null}
 
       {freq !== 'once' && !keep && !envOn && (
-        <BreaksField breaks={breaks} onChange={setBreaks} draft={breakDraft} onDraft={(d) => { setBreakDraft(d); setErr(''); }} />
+        <BreaksField breaks={breaks} onChange={setBreaks} draft={breakDraft} onDraft={(d) => { setBreakDraft(d); setErr(''); }} end={end} onEnd={setEnd} />
       )}
 
       <label className="field">{keep || envOn ? 'Kept in' : 'Comes out of'}
