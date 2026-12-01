@@ -20,7 +20,6 @@ const signed = (c: number, o?: { whole?: boolean }) => `${c < 0 ? '−' : '+'}${
 
 export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEdit: () => void; extra?: React.ReactNode }) {
   const { budget } = useBudget();
-  const [updating, setUpdating] = useState(false);
   const points = useMemo(() => kiwiHistory(budget, goal), [budget, goal]);
   const months = useMemo(() => kiwiMonths(budget, goal), [budget, goal]);
   const last = points[points.length - 1];
@@ -41,8 +40,7 @@ export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEd
         </div>
         <div className="acct-side">
           {extra}
-          <button className="icon-btn mini has-tip" data-tip="Add a balance" aria-label={`Add a ${goal.name} balance`} onClick={() => setUpdating(true)}><Icon name="plus" size={14} /></button>
-          <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${goal.name}`} onClick={onEdit}><Icon name="settings" size={14} /></button>
+          <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${goal.name}: add a balance, details`} onClick={onEdit}><Icon name="edit" size={14} /></button>
         </div>
       </div>
 
@@ -91,13 +89,12 @@ export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEd
 
       <KiwiChart goal={goal} months={months} color={tone(acc?.color)} />
 
-      {updating && <KiwiBalanceModal goal={goal} onClose={() => setUpdating(false)} />}
     </section>
   );
 }
 
 /** Type in a balance (today's, or one from an old statement), with each fund's value if you have them. */
-function KiwiBalanceModal({ goal, onClose }: { goal: SavingsGoal; onClose: () => void }) {
+export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoal; onClose: () => void; embedded?: boolean }) {
   const { update } = useBudget();
   const latest = [...(goal.readings ?? [])].reverse().find((r) => r.funds);
   const [date, setDate] = useState(todayISO());
@@ -131,7 +128,7 @@ function KiwiBalanceModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =>
   }
 
   return (
-    <Modal title={<>Add a {goal.name} balance</>} onClose={onClose}>
+    <Modal title={<>Add a {goal.name} balance</>} onClose={onClose} inline={embedded}>
       <label className="field">As at
         <input type="date" value={date} max={todayISO()} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
       </label>
@@ -187,7 +184,7 @@ const axisMoney = (c: number) => {
   return c < 0 ? `−${s}` : s;
 };
 
-const RANGES = [{ months: 12, label: '1Y' }, { months: 36, label: '3Y' }, { months: 0, label: 'All' }];
+const RANGES = [{ months: 12, label: '1 year' }, { months: 36, label: '3 years' }, { months: 0, label: 'All' }];
 const monthYear = (d: ISODate) => `${fmtShort(d).replace(/^\d+\s/, '')} ${d.slice(0, 4)}`;
 
 /**
@@ -204,7 +201,7 @@ function KiwiChart({ goal, months: all, color }: { goal: SavingsGoal; months: Ki
   if (all.length < 2) {
     return (
       <p className="small muted">
-        The chart shows once there are two balances. Upload a statement from your provider (Add → Upload a document), or add a balance with +.
+        The chart shows once there are two balances. Upload a statement from your provider (Add → Upload a document), or add a balance with the edit button.
       </p>
     );
   }

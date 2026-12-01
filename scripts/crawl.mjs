@@ -7,7 +7,7 @@
 //   npm run crawl -- planner,accounts --today 2026-11-22 --dark
 //   npm run crawl -- debts --file other.json --width 1100 --verbose   (--verbose lists every click)
 //   --max <n> stops after n clicks a page (default 400). --file blank starts from a blank budget.
-// Confirm prompts ("Remove …?") are answered No, so nothing is deleted. Each page starts from the budget file again,
+// "Are you sure?" pop-ups ("Remove …?", ui/confirm.tsx) are answered Cancel, so nothing is deleted. Each page starts from the budget file again,
 // and no sync is set up, so nothing is written back to the repo. Its findings can quote the owner's money: read
 // them, don't paste them into commits, PRs or code. Don't edit code while it runs (hot reload breaks the open page).
 import { readFileSync } from 'node:fs';
@@ -118,6 +118,13 @@ async function clickAll(page, route, scope, where, depth, budgetLeft) {
     clicks++;
     if (verbose) console.log(`${'  '.repeat(depth + 1)}click ${name}`);
     await page.waitForTimeout(300);
+    // An "Are you sure?" (ui/confirm.tsx): answered No, as the browser's own were, so nothing is deleted.
+    if (await page.locator('.modal.confirm').count()) {
+      await scan(page, route, `${where} → "${name}" → are you sure`, '.modal.confirm');
+      await page.locator('.modal.confirm button', { hasText: 'Cancel' }).click({ timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(300);
+      continue;
+    }
     if ((await modals(page)) > before) {
       const title = await page.locator('.modal .h2').last().innerText().catch(() => '?');
       const w = `${where} → "${name}" → pop-up "${title}"`;

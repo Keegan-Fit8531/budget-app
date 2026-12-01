@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Collapse } from '../ui/components';
-import { addDays, fmtDay, fmtShort, monthName, todayISO } from '../core/dates';
+import { addDays, fmtDay, fmtShort, todayISO } from '../core/dates';
 import { periodContaining, shiftPeriod, type Period } from '../engine/periods';
 import { useBudget } from '../state/store';
-import { payWhen } from '../state/period';
+import { payName } from '../state/period';
 import { Icon } from '../ui/Icon';
 
 export interface DayView {
@@ -68,7 +68,7 @@ export function DayPicker({ dv, title, children }: { dv: DayView; title: string;
           <h1 className="h1 clip">{title}</h1>
           {/* One short line: the pay, and the day looked at (or how far into the pay today is). Cards say "Projected" or "Estimated" themselves. */}
           <p className="small muted clip">
-            {monthName(view.start)} pay · {payWhen(view, today, shiftPeriod(periodContaining(today, settings), 1, settings)) || fmtShort(view.start)} · {day === today ? `day ${dayIdx + 1} of ${view.days}` : fmtShort(day)}
+            {payName(view, today, shiftPeriod(periodContaining(today, settings), 1, settings))} · {day === today ? `day ${dayIdx + 1} of ${view.days}` : fmtShort(day)}
           </p>
         </div>
         {children}

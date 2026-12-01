@@ -50,7 +50,7 @@ export function PlannerPage() {
     clearOptimiseUndo(); setOptUndo(null);
   }
   const [balanced, setBalanced] = useState<LastBalance | null>(null);
-  // Account settings opened from a payday-split card (Payday send tab).
+  // Account settings opened from a payday-split card (Payday split tab).
   const [editAccount, setEditAccount] = useState<{ id: string; tab: AccountTab } | null>(null);
   const slipRef = useRef<HTMLInputElement>(null);
 
@@ -267,7 +267,7 @@ export function PlannerPage() {
       <section className="stack gap-12">
         <div className="card-head">
           <h2 className="h2">Payday split</h2>
-          <a href="#/accounts/deposits" className="btn small ghost">Edit accounts</a>
+          <a href="#/accounts/deposits" className="btn small ghost">Edit</a>
         </div>
 
         {cards.length === 0 && <p className="note">Nothing is sent on from your pay yet. Use Add for a cost, a savings goal or a debt, and it shows here.</p>}

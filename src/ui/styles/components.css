@@ -122,9 +122,10 @@ button.pill { cursor: pointer; font-family: inherit; }
 .sync-pill { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: var(--r-pill);
   border: 1px solid transparent; background: var(--soft); color: var(--muted); font: inherit; font-size: var(--fs-xs); font-weight: 600;
   white-space: nowrap; flex: 0 0 auto; transition: background-color .2s, color .2s, border-color .2s; }
-.sync-pill.fresh { background: var(--good-bg); color: var(--good); }
-.sync-pill.aging { background: color-mix(in srgb, var(--accent) 18%, var(--card)); color: var(--ink); }
-.sync-pill.stale { background: var(--soft); color: var(--muted); }
+/* Quiet while current, louder as it gets old: the eye goes to a balance that needs updating, not to every card. */
+.sync-pill.fresh { background: transparent; color: var(--muted); }
+.sync-pill.aging { background: var(--soft); color: var(--muted); }
+.sync-pill.stale { background: color-mix(in srgb, var(--accent) 18%, var(--card)); color: var(--ink); }
 .sync-pill.busy { background: color-mix(in srgb, var(--brand-2) 14%, var(--card)); color: var(--brand-2); }
 .sync-icon { display: grid; }
 button.sync-pill { cursor: pointer; }

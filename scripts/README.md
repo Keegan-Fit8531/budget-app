@@ -14,14 +14,14 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 - `stop-checks.sh`: the Stop hook (`.claude/settings.json`): when an agent finishes, runs tests, type-check and lint (about 10s) and hands failures back. Skips when nothing changed since its last pass (`.git/claude-checks-passed`); after 3 blocks in a row it lets the agent stop.
 - `privacy-scan.ts`, `privacy-hook.sh`: the privacy checks (`src/testing/README.md`) before a commit or push (git: `.githooks/`, on after `npm install`) and before Claude Code sends text out (gh, curl, a GitHub tool). `-- --why <file:line>`: what a flagged line matched.
 - `copy-ocr.mjs`: copies Tesseract.js and its English data into `public/ocr/` (git-ignored) for the on-device reader. Runs before `npm run dev` and `npm run build`.
-- `crawl.mjs`: `npm run crawl -- savings[,planner]` (options in its header, as `screenshot.mjs`) clicks everything on a page of the dev server and in each pop-up it opens, then lists errors, odd text (NaN, undefined) and sideways overflow. Confirm prompts are answered No. A page takes about 2 minutes: run it in the background.
+- `crawl.mjs`: `npm run crawl -- savings[,planner]` (options in its header, as `screenshot.mjs`) clicks everything on a page of the dev server and in each pop-up it opens, then lists errors, odd text (NaN, undefined) and sideways overflow. "Are you sure?" pop-ups (`ui/confirm.tsx`) are answered Cancel. A page takes about 2 minutes: run it in the background.
 
 ## Screenshot options
 - The Planner opens on the next pay: `--click '[aria-label="Previous pay period"]'` for the pay you're in.
 - `--click <selector>` taps things first. On Accounts (Bill check) and Debts (Plan check) a pop-up covers the page: add `--click 'text="Later"'` (quoted, exact: `text=Later` hits "for later costs" under it).
   It can open after a bank sync, later than the clicks: if it's still there, or "Nothing to click" is printed, run it again.
 - Open a card with `--click '.acct:has-text("Rent") >> text=Details'`, and picture only it with `--only '.acct:has-text("Rent")'` (Debts cards are `.acct` too).
-  A pop-up itself: `--only '.modal'` (payday settings: `--click '.acct:has-text("Rent") >> [aria-label*=dit]' --click 'text="Payday send"'`); tap an answer with `--click '.ask-row:has-text("…") >> text=12 months'`.
+  A pop-up itself: `--only '.modal'` (payday settings: `--click '.acct:has-text("Rent") >> [aria-label*=dit]' --click 'text="Payday split"'`); tap an answer with `--click '.ask-row:has-text("…") >> text=12 months'`.
 - No bank connection, nothing written back; for what it can't do (drag, type), a throwaway Playwright script: see the header of `screenshot.mjs`.
 
 ## Checking a deploy with live

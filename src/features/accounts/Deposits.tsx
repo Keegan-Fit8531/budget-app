@@ -50,7 +50,7 @@ export function DepositsModal({ openId, onClose }: { openId?: string; onClose: (
     .reduce((t, a) => t + (plan.accounts.find((p) => p.account.id === a.id)?.funded ?? 0), 0);
 
   return (
-    <Modal title="Deposits" sub={`${cash(total)} on ${fmtShort(period.start)}`} onClose={onClose} className="wide" history={false}
+    <Modal title="Payday split" sub={`${cash(total)} on ${fmtShort(period.start)}`} onClose={onClose} className="wide" history={false}
       actions={<button className="btn small" onClick={addAccount}><Icon name="plus" size={16} /> Account</button>}>
       <PayNav compact />
       <div className="stack gap-8">

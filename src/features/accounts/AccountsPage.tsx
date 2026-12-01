@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { SyncPill } from '../../shared/SyncPill';
 import { useEffect, useRef, useState } from 'react';
 import { AccountHistoryList } from './AccountHistory';
@@ -20,6 +21,8 @@ import { lastMonthFlow } from './logic/moneyFlow';
 import { newId, useBudget } from '../../state/store';
 import type { Account } from '../../core/types';
 import { DepositsModal } from './Deposits';
+import { accountHistory } from './logic/history';
+import { GoalEditModal } from '../savings/GoalEditModal';
 import { BillCheckButton, BillCheckModal, useBillCheck } from './BillCheck';
 
 /** Balances: what's in each account, what it's for before next payday, and where it's heading. */
@@ -73,9 +76,8 @@ export function AccountsPage({ deposits }: { deposits?: string }) {
     <>
       <DayPicker dv={dv} title="Accounts">
         <div className="page-actions">
-          <ReorderToggle on={reorder} onChange={setReorder} />
           <BillCheckButton count={check.checks.length} onClick={() => check.setOpen(true)} />
-          <button className="btn primary" onClick={openDeposits}><Icon name="transfer" size={16} /> Deposits</button>
+          <button className="btn primary" onClick={openDeposits}><Icon name="transfer" size={16} /> Payday split</button>
         </div>
       </DayPicker>
 
@@ -102,6 +104,7 @@ export function AccountsPage({ deposits }: { deposits?: string }) {
             : <BankOnlyCard key={a.id} account={a} mover={mover} />;
         })}
       </CardColumns>
+      {shown.length > 1 && <ReorderToggle on={reorder} onChange={setReorder} />}
 
       {check.open && <BillCheckModal checks={check.checks} onClose={() => check.setOpen(false)} />}
       {depOpen !== undefined && <DepositsModal openId={depOpen || undefined} onClose={closeDeposits} />}
@@ -153,6 +156,14 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
   const tracked = budget.items.some((i) => i.accountId === a.id);
   const hasHistory = (budget.accountHistory?.[a.id] ?? []).length > 0;
   const txns = budget.accountTransactions?.[a.id] ?? [];
+  // The longer lists under Details are tabs, so one shows at a time (only those with something in them).
+  const tabs = [
+    forecast.length > 0 && { id: 'pays', label: 'Next 6 pays' },
+    accountHistory(budget, a.id).length > 0 && { id: 'history', label: 'History' },
+    (txns.length > 0 || (budget.pendingTransactions?.[a.id]?.length ?? 0) > 0) && { id: 'txns', label: 'Transactions' },
+  ].filter((t): t is { id: string; label: string } => !!t);
+  const [tabPick, setTab] = useState<string | null>(null);
+  const tab = tabs.find((t) => t.id === tabPick)?.id ?? tabs[0]?.id;
   const hasDetails = tracked || forecast.length > 0 || hasHistory || txns.length > 0;
 
   // What payday sends here: next pay's, or the pay being looked at.
@@ -205,7 +216,12 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
 
       <Collapse open={open} stacked><FlatDetails.Provider value>
         <div className="acct-body">
-          {forecast.length > 0 && (
+          {tabs.length > 1 && (
+            <div className="seg fill" role="tablist" aria-label={`${a.name}: more`}>
+              {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
+            </div>
+          )}
+          {tab === 'pays' && (
             <Disclosure title="Next 6 pays" meta={lowest !== undefined ? `lowest ${cash(lowest, { whole: true })}` : undefined}>
               <div className="table-scroll">
                 <table className="table">
@@ -226,8 +242,8 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
               </div>
             </Disclosure>
           )}
-          <AccountHistoryList account={a} />
-          <TransactionList items={txns} pending={budget.pendingTransactions?.[a.id]} />
+          {tab === 'history' && <AccountHistoryList account={a} />}
+          {tab === 'txns' && <TransactionList items={txns} pending={budget.pendingTransactions?.[a.id]} />}
         </div>
       </FlatDetails.Provider></Collapse>
 
@@ -244,6 +260,7 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
   const { budget } = useBudget();
   const today = todayISO();
   const [open, setOpen] = useState(false); // every card starts closed
+  const [editing, setEditing] = useState(false);
   const txns = budget.accountTransactions?.[a.id] ?? [];
   const isPay = a.id === budget.settings.payAccountId;
   const goal = (budget.savings ?? []).find((g) => g.accountId === a.id);
@@ -256,6 +273,7 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
 
   return (
     <section className="card acct" data-flip={a.id}>
+      {editing && goal && createPortal(<GoalEditModal goal={goal} onClose={() => setEditing(false)} />, document.body)}
       <div className="acct-head">
         <AccIcon color={a.color} name={isPay ? 'wallet' : goal ? 'piggy' : 'bank'} />
         <div className="grow min0">
@@ -266,9 +284,8 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
         </div>
         <div className="acct-side">
           <SyncPill source={sync.linked || goalSync.linked ? 'bank' : bal ? 'entered' : 'none'} at={sync.at ?? goalSync.at ?? bal?.asOf} />
-          {mover ?? (goal
-            ? <a className="icon-btn mini has-tip tip-left" data-tip="Open in Savings" aria-label={`Open ${goal.name} in Savings`} href="#/savings"><Icon name="right" size={14} /></a>
-            : <a className="icon-btn mini has-tip tip-left" data-tip="Spending in Insights" aria-label="Spending in Insights" href="#/insights"><Icon name="pie" size={14} /></a>)}
+          {/* The same edit button as everywhere: a goal's account opens the goal's tabs (as on Savings). */}
+          {mover ?? (goal && <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${goal.name}: goal, payday split, money in and out`} onClick={() => setEditing(true)}><Icon name="edit" size={14} /></button>)}
         </div>
       </div>
 

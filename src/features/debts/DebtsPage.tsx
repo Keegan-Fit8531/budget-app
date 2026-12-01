@@ -109,8 +109,6 @@ export function DebtsPage() {
       <DayPicker dv={dv} title="Debts">
         <div className="page-actions">
           <PlanCheckButton count={check.questions.length} onClick={() => check.setOpen(true)} />
-          {debts.length > 1 && <ReorderToggle on={reorder} onChange={setReorder} />}
-          <button className="btn primary" onClick={() => setDebtModal({})}><Icon name="plus" /> Add debt</button>
         </div>
       </DayPicker>
 
@@ -142,7 +140,12 @@ export function DebtsPage() {
         </div>
       )}
 
-      {debts.length === 0 && <p className="note">No debts yet. Add a card, Afterpay, a loan or someone you owe to plan its payments.</p>}
+      {debts.length === 0 && (
+        <div className="note stack gap-8">
+          <span>No debts yet. Add a card, Afterpay, a loan or someone you owe to plan its payments.</span>
+          <button className="btn small primary" style={{ alignSelf: 'flex-start' }} onClick={() => setDebtModal({})}><Icon name="plus" size={16} /> Add debt</button>
+        </div>
+      )}
 
       <CardColumns innerRef={flip.ref} className={reorder ? 'reordering' : undefined}>
       {debts.map((d, i) => {
@@ -244,6 +247,7 @@ export function DebtsPage() {
         );
       })}
       </CardColumns>
+      {debts.length > 1 && <ReorderToggle on={reorder} onChange={setReorder} />}
 
       {debts.length > 0 && <DebtChart budget={budget} />}
 

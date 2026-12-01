@@ -2,15 +2,14 @@ import { SyncPill } from '../../shared/SyncPill';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Donut } from '../../ui/Donut';
 import { Icon } from '../../ui/Icon';
-import { AccIcon, Disclosure, Modal, MoveButtons, ReorderToggle, useFlip } from '../../ui/components';
+import { AccIcon, Disclosure, MoveButtons, ReorderToggle, useFlip } from '../../ui/components';
 import { moveAmong } from '../../core/order';
 import { bankSync } from '../../services/bank/bank';
 import { GoalCosts } from './GoalCosts';
-import { AddMoneyButton, GoalGifts, PeopleChips } from './GoalGifts';
+import { AddMoneyButton, PeopleChips } from './GoalGifts';
 import { savedSlices, tracksPeople } from './logic/gifts';
 import { summariseCosts } from './logic/goalcosts';
 import { paidDirect } from './logic/contributions';
-import { PaydayControl } from '../../shared/PaydayControl';
 import { SavingsChart } from './SavingsChart';
 import { fmtShort, monthName, todayISO } from '../../core/dates';
 import { averageSplit, planFor } from '../../engine/plan';
@@ -22,6 +21,7 @@ import { KiwiSaverCard } from './KiwiSaver';
 import { useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
 import { GoalModal } from './GoalModal';
+import { GoalEditModal } from './GoalEditModal';
 
 export function SavingsPage() {
   const { budget, update } = useBudget();
@@ -57,12 +57,7 @@ export function SavingsPage() {
 
   return (
     <>
-      <PayNav title="Savings">
-        <div className="page-actions">
-          {(goals.length > 1 || kiwis.length > 1) && <ReorderToggle on={reorder} onChange={setReorder} />}
-          <button className="btn primary" onClick={() => setModal({})}><Icon name="plus" /> Add goal</button>
-        </div>
-      </PayNav>
+      <PayNav title="Savings" />
 
       <section className="stats">
         <div className="stat"><span className="small muted">Saved so far</span><b>{cash(saved)}</b></div>
@@ -78,16 +73,22 @@ export function SavingsPage() {
         )}
       </section>
 
-      {all.length === 0 && <p className="muted">Add a goal to start tracking your savings.</p>}
+      {all.length === 0 && (
+        <div className="note stack gap-8">
+          <span>Add a goal to start tracking your savings.</span>
+          <button className="btn small primary" style={{ alignSelf: 'flex-start' }} onClick={() => setModal({})}><Icon name="plus" size={16} /> Add goal</button>
+        </div>
+      )}
 
       <div ref={flip.ref} className={`stack gap-20${reorder ? ' reordering' : ''}`}>
         {forecasts.map((f) => <GoalCard key={f.goal.id} f={f} plan={plan} extra={<>{pill(f.goal)}{mover(f.goal, goals)}</>} onEdit={() => setModal({ goal: f.goal })} />)}
         {kiwis.map((g) => <KiwiSaverCard key={g.id} goal={g} extra={<>{pill(g)}{mover(g, kiwis)}</>} onEdit={() => setModal({ goal: g })} />)}
       </div>
+      {(goals.length > 1 || kiwis.length > 1) && <ReorderToggle on={reorder} onChange={setReorder} />}
 
       {goals.length > 0 && <SavingsChart budget={budget} goals={goals} />}
 
-      {modal && <GoalModal goal={modal.goal} onClose={() => setModal(null)} />}
+      {modal && (modal.goal ? <GoalEditModal goal={modal.goal} onClose={() => setModal(null)} /> : <GoalModal onClose={() => setModal(null)} />)}
     </>
   );
 }
@@ -137,7 +138,6 @@ function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; 
     : [{ label: 'Saved', value: 1, color }];
   const usual = averageSplit(budget, g.accountId);
   const thisPay = funded?.funded ?? 0;
-  const [settings, setSettings] = useState(false);
   const when = g.targetDate ? `${fmtShort(g.targetDate)} ${g.targetDate.slice(0, 4)}` : '';
 
   // One status line: the thing to know about this goal right now.
@@ -165,8 +165,7 @@ function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; 
         </div>
         <div className="acct-side">
           {extra}
-          <button className="icon-btn mini has-tip tip-left" data-tip="Money and payday" aria-label={`${g.name}: money in and out, and payday`} onClick={() => setSettings(true)}><Icon name="settings" size={14} /></button>
-          <button className="icon-btn mini has-tip tip-left" data-tip="Edit goal" aria-label={`Edit ${g.name}`} onClick={onEdit}><Icon name="edit" size={14} /></button>
+          <button className="icon-btn mini has-tip tip-left" data-tip="Edit" aria-label={`Edit ${g.name}: goal, payday split, money in and out`} onClick={onEdit}><Icon name="edit" size={14} /></button>
         </div>
       </div>
 
@@ -201,7 +200,7 @@ function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; 
         </div>
       </div>
 
-      {/* One-off deposits (payday sends are separate, under Money and payday). */}
+      {/* One-off deposits (payday sends are separate, under Edit → Payday split). */}
       <div className="row wrap gap-8">
         <AddMoneyButton goal={g} />
       </div>
@@ -212,20 +211,6 @@ function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; 
 
       {(g.bankMoves?.length ?? 0) > 0 && <BankMoves goal={g} />}
 
-      {settings && (
-        <Modal title={g.name} sub="Money in and out, and what payday sends" width={640} onClose={() => setSettings(false)}>
-          <section className="stack gap-12">
-            <h3 className="h3">Payday</h3>
-            <PaydayControl accountId={g.accountId} sends={funded?.funded ?? 0} needs={funded?.need ?? 0}
-              autoLabel="Send what's needed to hit the target date"
-              autoHint={g.target && g.targetDate ? 'Works out the per-pay amount from your target and date.' : 'Needs a target and a target date.'} />
-          </section>
-          <section className="stack gap-12" style={{ borderTop: '1px solid var(--line)', paddingTop: 'var(--s-4)' }}>
-            <h3 className="h3">Money in and out</h3>
-            <GoalGifts goal={g} />
-          </section>
-        </Modal>
-      )}
     </section>
   );
 }

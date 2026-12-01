@@ -35,7 +35,7 @@ export function ConfirmHost() {
   if (!ask) return null;
   // A promise settles once, so the "no" sent when it finishes closing is ignored after a yes.
   return (
-    <Modal title={ask.title} width={420} onClose={() => { ask.done(false); setAsk(null); }}>
+    <Modal title={ask.title} width={420} className="confirm" onClose={() => { ask.done(false); setAsk(null); }}>
       {(close) => (
         <div className="stack">
           {ask.text && <p className="small muted">{ask.text}</p>}

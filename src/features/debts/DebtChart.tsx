@@ -138,10 +138,11 @@ export function DebtChart({ budget }: { budget: Budget }) {
         <span className="small muted">{summary}</span>
       </div>
       <div className="row wrap gap-8">
-        <div className="seg" role="group" aria-label="Which debt">
-          <button aria-pressed={sel === 'all'} onClick={() => setSel('all')}>All debts</button>
-          {debts.map((d) => <button key={d.id} aria-pressed={sel === d.id} onClick={() => setSel(d.id)}>{d.name}</button>)}
-        </div>
+        {/* Names of any length and number: a dropdown, so the time range stays in view beside it. */}
+        <select aria-label="Which debt" value={sel} onChange={(e) => setSel(e.target.value)} style={{ width: 'auto' }}>
+          <option value="all">All debts</option>
+          {debts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
         <div className="seg" role="group" aria-label="How far ahead">
           {RANGES.map((r) => <button key={r.n} aria-pressed={ahead === r.n} onClick={() => setAhead(r.n)}>{r.label}</button>)}
         </div>

@@ -74,11 +74,11 @@ export function ViewModes() {
 }
 
 /**
- * Where a pay sits from today, said after its name in every page header ("December pay · next"), because
- * the Planner, Savings and Insights open on the next pay and Accounts and Debts on the pay you're in.
+ * A pay's name in every page header: "This pay" or "Next pay" (else "January pay"), because the Planner,
+ * Savings and Insights open on the next pay and Accounts and Debts on the pay you're in.
  */
-export function payWhen(p: Period, today: string, next: Period): string {
-  return p.start <= today && today <= p.end ? 'now' : p.start === next.start ? 'next' : '';
+export function payName(p: Period, today: string, next: Period): string {
+  return p.start <= today && today <= p.end ? 'This pay' : p.start === next.start ? 'Next pay' : `${monthName(p.start)} pay`;
 }
 
 /**
@@ -90,7 +90,7 @@ export function payWhen(p: Period, today: string, next: Period): string {
  */
 export function PayNav({ title, compact, children }: { title?: string; compact?: boolean; children?: ReactNode }) {
   const { offset, setOffset, period, earliest, firstPeriod } = useViewPeriod();
-  const when = payWhen(period, todayISO(), firstPeriod);
+  const name = payName(period, todayISO(), firstPeriod);
   // "Next pay" is always there (dimmed while you're on it), like a calendar's Today, so nothing moves.
   const back = <button className="btn small ghost" disabled={offset === 0} onClick={() => setOffset(0)}>Next pay</button>;
   const arrows = (
@@ -103,7 +103,7 @@ export function PayNav({ title, compact, children }: { title?: string; compact?:
     return (
       <div className="pay-nav compact">
         <div className="grow" style={{ minWidth: '10.5rem' }}>
-          <b className="block">{monthName(period.start)} pay{when && <span className="muted" style={{ fontWeight: 500 }}> · {when}</span>}</b>
+          <b className="block">{name}</b>
           <span className="xs muted block">{fmtShort(period.start)} – {fmtShort(period.end)} · {period.days} days</span>
         </div>
         <div className="pay-nav-steps">{back}{arrows}</div>
@@ -115,7 +115,8 @@ export function PayNav({ title, compact, children }: { title?: string; compact?:
       <div className="page-title">
         <h1 className="h1 clip">{title ?? `${monthName(period.start)} pay`}</h1>
         <p className="small muted clip">
-          {title ? `${monthName(period.start)} pay · ${when ? `${when} · ` : ''}` : when ? `${when[0].toUpperCase()}${when.slice(1)} pay · ` : ''}{fmtShort(period.start)} – {fmtShort(period.end)}{title ? '' : ` · ${period.days} days`}
+          {/* Short enough for a phone beside the arrows: which pay, then its dates. */}
+          {name} · {fmtShort(period.start)} – {fmtShort(period.end)}
         </p>
       </div>
       {children}

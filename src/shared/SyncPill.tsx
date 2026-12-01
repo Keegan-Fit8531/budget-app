@@ -6,7 +6,7 @@ import { ago } from '../ui/components';
 
 /**
  * Where a balance came from and how fresh it is: "Synced 2h ago" from the bank connection (tap it to
- * ask the bank again now), or "Updated today" when it was typed in. The dot is lit while it's current.
+ * ask the bank again now), or "Updated today" when it was typed in. Quiet while current; it stands out once old.
  * `canSync`: an entered balance that a bank sync can still change (a card whose payments are seen in
  * the bank, or that links itself once added in Akahu), so it's a sync button too.
  */

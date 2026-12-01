@@ -138,3 +138,9 @@
   .seg button { min-height: calc(var(--tap) - 6px); }
   select.select-sm { min-height: calc(var(--tap) - 6px); }
 }
+
+/* ---------- Reorder ---------- */
+.reorder-foot { display: flex; justify-content: center; }
+.reorder-foot.on { position: sticky; bottom: var(--s-4); z-index: 5; }
+.reorder-foot.on .btn { box-shadow: var(--shadow-pop); }
+@media (max-width: 899px) { .reorder-foot.on { bottom: calc(84px + env(safe-area-inset-bottom)); } }

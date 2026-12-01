@@ -185,7 +185,7 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                     <div className="tip">
                       <Icon name="bulb" />
                       <span>
-                        This period ({periodDays} days) needs <b>{cash(periodNeed)}</b>. On average it needs <b>{cash(avgNeed)}</b> a month.
+                        This pay ({periodDays} days) needs <b>{cash(periodNeed)}</b>. On average it needs <b>{cash(avgNeed)}</b> a month.
                         {!hasBalance && periodNeed > split && ` Sending ${cash(split)} leaves it ${cash(periodNeed - split)} short.`}
                       </span>
                     </div>
@@ -248,7 +248,7 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                       const sends = depositFor(budget, a.id, next, today);
                       const due = exactNeed(budget, a.id, next);
                       return <>Sends what each pay's bills need, <b>less whatever is already left in the account</b>. Next pay ({fmtShort(next.start)}): bills {cash(due)}{due > sends ? `, ${cash(due - sends)} already there` : ''}, so it sends <b>{cash(sends)}</b>.</>;
-                    })() : <>Sends exactly what each period needs. This period ({periodDays} days) that's <b>{cash(periodNeed)}</b>, averaging <b>{cash(avgNeed)}</b> a month.</>}
+                    })() : <>Sends exactly what each pay needs. This pay ({periodDays} days) that's <b>{cash(periodNeed)}</b>, averaging <b>{cash(avgNeed)}</b> a month.</>}
                   </span>
                 </div>
               )}

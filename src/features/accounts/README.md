@@ -1,11 +1,12 @@
 # features/accounts/
 
 Accounts (`#/accounts`): what's in each bank account, what it's for before next payday and where it's
-heading; and the Deposits pop-up (`#/accounts/deposits/<id>`) that sets what payday sends each account.
+heading; and the Payday split pop-up (`#/accounts/deposits/<id>`; in code `Deposits`) that sets what payday sends each account.
 
 ## Files
-- `AccountsPage.tsx`: the page: the total across accounts vs what this pay allocated them, and an account card per account (icon, name, next payday's amount, where the balance came from via `shared/SyncPill.tsx`, the balance beside what this pay allocated it (`depositFor`), the month tracker), typing in a balance, Reorder, and the + for a one-off cost.
-- `Deposits.tsx`: the Deposits pop-up: each account's payday amount (`shared/PaydayControl.tsx`) and its costs (`shared/ItemModal.tsx`), by group (`DepositsModal`, `AccountSection`); `AccountPayday` is one account's version, used as a tab in the account's pop-up. An account's name saves on leaving the box (`ui/DraftInput.tsx`); archiving one with costs or a payday send asks first (`confirmArchive`: its costs leave the plan).
+- `AccountsPage.tsx`: the page: the total across accounts vs what this pay allocated them, and an account card per account (icon, name, next payday's amount, where the balance came from via `shared/SyncPill.tsx`, the balance beside what this pay allocated it (`depositFor`), the month tracker; Details' longer lists, Next 6 pays / History / Transactions, as tabs), typing in a balance, Reorder (under the cards), and the + for a one-off cost. A savings goal's account opens the goal's tabs (`savings/GoalEditModal.tsx`).
+- `Deposits.tsx`: the Payday split pop-up (`DepositsModal`): every account by group, each an `AccountSection`; `AccountPayday` is one account's version, the Payday split tab of the account's pop-up.
+- `AccountSection.tsx`: one account in it: name (saves on leaving the box, `ui/DraftInput.tsx`), colour, payday amount (`shared/PaydayControl.tsx`), its costs (`shared/ItemModal.tsx`); archiving one with costs or a payday send asks first (`confirmArchive`: its costs leave the plan).
 - `AccountEdit.tsx`: an account's pop-up with tabs (`AccountTab`: `balance`, `cost` (a one-off cost), `payday`): `AccountEditModal`. Also opened from the Planner's cards.
 - `AccountHistory.tsx`: one-off costs (`OneOffCostModal`, `OneOffCostForm`: money spent outside the plan, like a tyre puncture) and the account's history list.
 - `EnvelopeCards.tsx`: an account's envelopes. `EnvelopeSummary` (on the card): one line each, "Food shop · this week  $150 of $200 left" with a thin `PartsBar` (spent / left / over, tappable), and the question for a transfer out it couldn't place ("Was it for Food shop / Car gas … or just moving money?", saved in `budget.envelopeTransfers`). `EnvelopeDetails` (behind Details): how each works, the purchases counted, later weeks kept, each transfer counted (with Change). Used by `MonthTracker.tsx`.
@@ -24,6 +25,6 @@ heading; and the Deposits pop-up (`#/accounts/deposits/<id>`) that sets what pay
 - Keep the card short on a phone: figures and one line per item, plus what needs doing (a transfer to place, money to move, short). Notes that explain go inside the Details `Collapse`, not above it. Check with `npm run screenshot -- '#/accounts' --width 400 --dark --click 'text="Later"' --only '.acct:has-text("Food and gas")'`.
 - Balances you enter are kept with their date (`budget.balances`) and in the history; every projection carries on from the latest one.
 - What payday sends comes from `engine/balances/deposits.ts` → `depositFor`. The labels for each payday mode are in `logic/paydayModes.ts`.
-- Deposits is open while the address says `#/accounts/deposits…` (`AccountsPage` → `depOpen`): its button goes there, so a phone's Back closes it, and closing goes back (or takes a link's address off). So its `Modal` has `history={false}`: two history entries for one pop-up made Back reopen it.
+- Payday split is open while the address says `#/accounts/deposits…` (`AccountsPage` → `depOpen`): its button goes there, so a phone's Back closes it, and closing goes back (or takes a link's address off). So its `Modal` has `history={false}`: two history entries for one pop-up made Back reopen it.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).

@@ -8,7 +8,8 @@ import type { SavingsGoal } from '../../core/types';
 import { Modal, ModalFoot } from '../../ui/components';
 import { askConfirm } from '../../ui/confirm';
 
-export function GoalModal({ goal, onClose }: { goal?: SavingsGoal; onClose: () => void }) {
+/** Add a goal, or (`embedded`) its Goal tab in GoalEditModal. */
+export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onClose: () => void; embedded?: boolean }) {
   const { budget, update } = useBudget();
   const today = todayISO();
   const usedByGoals = new Set((budget.savings ?? []).filter((g) => g.id !== goal?.id).map((g) => g.accountId));
@@ -71,7 +72,7 @@ export function GoalModal({ goal, onClose }: { goal?: SavingsGoal; onClose: () =
   }
 
   return (
-    <Modal title={goal ? `Edit ${goal.name}` : 'Add a savings goal'} onClose={onClose}>
+    <Modal title={goal ? goal.name : 'Add a savings goal'} onClose={onClose} inline={embedded}>
       <label className="field">Name
         <input autoFocus={!goal} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Emergency fund" />
       </label>
