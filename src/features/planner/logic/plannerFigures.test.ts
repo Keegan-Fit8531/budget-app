@@ -4,7 +4,7 @@ import { periodContaining } from '../../../engine/periods';
 import { planFor, type AccountPlan, type PeriodPlan } from '../../../engine/plan';
 import type { BalanceResult } from '../../../engine/rebalance';
 import { budget, heldGemBudget } from '../../../testing/fixtures';
-import { chartSlices, payParts, paydayCards, payNotes, plannerFigures, shortAccounts, viewScale } from './plannerFigures';
+import { chartSlices, leftShare, payParts, paydayCards, payNotes, plannerFigures, shortAccounts, viewScale } from './plannerFigures';
 
 // Before the pay of 19 Nov starts, so nothing about it is frozen yet.
 const today = '2026-11-10';
@@ -80,6 +80,15 @@ describe('payParts', () => {
   it('adds nothing when the pay is exactly spent or short', () => {
     expect(payParts(slices, 0)).toEqual(slices);
     expect(payParts(slices, -1200)).toEqual(slices);
+  });
+});
+
+describe('leftShare', () => {
+  it('is the whole-number share of the pay left, and 0 when spent, short or unknown', () => {
+    expect(leftShare(4500, 60000)).toBe(8);
+    expect(leftShare(0, 60000)).toBe(0);
+    expect(leftShare(-200, 60000)).toBe(0);
+    expect(leftShare(500, 0)).toBe(0);
   });
 });
 

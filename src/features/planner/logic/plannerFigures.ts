@@ -111,6 +111,11 @@ export function payParts(slices: Slice[], left: Cents): Slice[] {
   return left > 0 ? [...slices, { label: 'Left', color: 'var(--good)', value: left }] : slices;
 }
 
+/** The whole-number % of the pay that's left after the plan (the Planner's ring); 0 when it's spent, short or unknown. */
+export function leftShare(left: Cents, pay: Cents): number {
+  return pay > 0 && left > 0 ? Math.min(100, Math.round((left / pay) * 100)) : 0;
+}
+
 export interface PlannerFigures extends ViewScale {
   plan: PeriodPlan;
   /** The pay you're in now (the Planner opens on the next one to come). */

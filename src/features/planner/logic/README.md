@@ -3,7 +3,7 @@
 Plain functions behind the Planner (no React).
 
 ## Files
-- `plannerFigures.ts`: everything the Planner shows for one pay and view: `plannerFigures` (totals, leftover, what needs balancing and why it isn't balanced by itself (`notBalancedWhy`), whether Optimise is offered; an estimated pay is the last one's, else Settings' expected pay), `viewScale` (amounts per week, fortnight, month or year), `payNotes` ("What's different this pay"), `paydayCards`, `shortAccounts` (short this pay, less a debt the bank shows paid), `chartSlices` (by group; a held debt counted once, via `engine/plan.ts` → `splitShown`), `payParts` (those, then Left: the whole pay).
+- `plannerFigures.ts`: everything the Planner shows for one pay and view: `plannerFigures` (totals, leftover, what needs balancing and why it isn't balanced by itself (`notBalancedWhy`), whether Optimise is offered; an estimated pay is the last one's, else Settings' expected pay), `viewScale` (amounts per week, fortnight, month or year), `payNotes` ("What's different this pay"), `paydayCards`, `shortAccounts` (short this pay, less a debt the bank shows paid), `chartSlices` (by group; a held debt counted once, via `engine/plan.ts` → `splitShown`), `payParts` (+ Left), `leftShare`.
 - `plannerFigures.test.ts`: the view scale, notes and their reasons, which cards show, the chart, Month avg with a held debt, and when to balance or optimise.
 - `allocate.ts`: Optimise. `allocationTargets` (where leftover money can go: goals, the weekly allowance, debts, spending), `applyAllocation`, `undoAllocation` (puts back only what Optimise changed), `existingExtras` (extra already added for this pay only), `allowancePerWeek`.
 - `allocate.test.ts`: optimising the leftover, then changing it.
