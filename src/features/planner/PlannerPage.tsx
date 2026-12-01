@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { startRead, type ReadJob } from '../../services/reader/job';
 import { applyBalance } from '../../engine/rebalance';
 import { freezePaySplit, unfreezePaySplit } from '../../engine/balances/freeze';
-import { Donut, Legend } from '../../ui/Donut';
+import { PartsBar } from '../../ui/PartsBar';
 import { Icon } from '../../ui/Icon';
 import { ErrorBoundary } from '../../ui/ErrorBoundary';
 import { AccountEditModal, type AccountTab } from '../accounts/AccountEdit';
@@ -155,11 +155,8 @@ export function PlannerPage() {
               </div>
               {/* Put what's left over to work (once the pay is balanced), or change where it went. */}
               {!avg && known && (canOptimise || undoHere || extrasHere) && (
-                <button className="icon-btn brand has-tip tip-left"
-                  data-tip={undoHere || extrasHere ? 'Optimise: change where the leftover went' : 'Optimise: choose where the leftover goes'}
-                  aria-label={undoHere || extrasHere ? 'Optimise: change where the leftover went' : 'Optimise: choose where the leftover goes'}
-                  onClick={() => setOptimiseOpen(true)}>
-                  <Icon name="wand" />
+                <button className="btn small primary" onClick={() => setOptimiseOpen(true)}>
+                  <Icon name="wand" size={16} />{undoHere || extrasHere ? 'Change' : 'Put to work'}
                 </button>
               )}
             </div>
@@ -183,7 +180,7 @@ export function PlannerPage() {
               <div className="between gap-6" style={{ minHeight: 32, rowGap: 4 }}>
                 {/* "(estimate)" until a real payslip is added. */}
                 <span className="small muted nowrap" title={estimated ? estimateWhy : undefined}>
-                  {plan.payIsActual ? 'Pay received' : estimated ? 'Pay (estimate)' : 'Pay'}
+                  {plan.payIsActual ? 'Pay received' : estimated ? 'Expected pay' : 'Pay'}
                 </span>
                 {payEdit === null && (
                   <span className="row nowrap gap-4" style={{ marginLeft: 'auto' }}>
@@ -208,8 +205,8 @@ export function PlannerPage() {
                     onKeyDown={(e) => { if (e.key === 'Enter') savePay(); if (e.key === 'Escape') setPayEdit(null); }}
                     style={{ marginTop: 4, minHeight: 36 }} />
                   <span className="row gap-6" style={{ marginTop: 6 }}>
-                    <button className="btn small primary" onClick={savePay}>Save</button>
                     <button className="btn small" onClick={() => setPayEdit(null)}>Cancel</button>
+                    <button className="btn small primary" onClick={savePay}>Save</button>
                   </span>
                 </>
               )}
@@ -258,17 +255,10 @@ export function PlannerPage() {
         <div className="card stack gap-16">
           <div className="card-head">
             <h2 className="h2">{split ? `Where this pay goes, per ${mode}` : mode === 'month' ? 'Where pay goes, per month' : mode === 'year' ? 'Where pay goes over a year' : 'Where this pay goes'}</h2>
-            <a href="#/insights" className="btn small ghost">By account</a>
+            <a href="#/insights" className="btn small ghost">Insights</a>
           </div>
-          {/* The chart sits in the middle of whatever height the card has, so both cards end level
-              (unless "What's different" is open: then this card keeps its own height, see .planner-hero). */}
-          <div className="chart-row">
-            <Donut slices={slices} size={150}>
-              <span className="xs muted">Budgeted</span>
-              <b className="fig-sm">{cash(totalBudgeted, { whole: true })}</b>
-            </Donut>
-            <Legend slices={slices} amounts />
-          </div>
+          {/* One bar of the groups; Insights has them against the budgeting rule, and by account. */}
+          <PartsBar parts={slices} label="Where this pay goes, by group" keyed />
         </div>
       </section>
 

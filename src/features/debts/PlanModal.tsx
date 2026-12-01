@@ -8,7 +8,7 @@ import { periodContaining } from '../../engine/periods';
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { Debt, DebtPlan, PlanType } from '../../core/types';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 
 export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: Debt; plan?: DebtPlan; prefill?: number; onClose: () => void; embedded?: boolean }) {
   const { budget, update } = useBudget();
@@ -157,13 +157,10 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
         </div>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="between">
-        {plan ? <button className="btn ghost danger" onClick={remove}>Delete</button> : <span />}
-        <div className="row">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={save}>{plan ? 'Save' : 'Add'}</button>
-        </div>
-      </div>
+      <ModalFoot remove={plan && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save}>{plan ? 'Save' : 'Add'}</button>
+      </ModalFoot>
     </Modal>
   );
 }

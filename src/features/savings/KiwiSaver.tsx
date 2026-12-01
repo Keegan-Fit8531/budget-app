@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { AccIcon, Modal } from '../../ui/components';
+import { AccIcon, Modal, ModalFoot } from '../../ui/components';
 import { Donut } from '../../ui/Donut';
 import { Icon } from '../../ui/Icon';
 import { tone } from '../../core/colors';
@@ -154,10 +154,10 @@ function KiwiBalanceModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =>
       )}
       <p className="small muted">A statement or breakdown from your provider fills in what went in and what it earned too: upload it with Add → Upload a document.</p>
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row end">
+      <ModalFoot>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Add</button>
-      </div>
+      </ModalFoot>
     </Modal>
   );
 }

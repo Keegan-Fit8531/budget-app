@@ -4,7 +4,7 @@ import { cash } from '../../core/money';
 import { SYNCED } from '../../services/bank/BankCard';
 import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 import { GEM_PLAN_MONTHS } from './logic/gem/gem';
 import { answerPlan, planAnswers, planQuestions, undoPlanAnswer, type PlanQuestion } from './logic/gem/planCheck';
 
@@ -55,7 +55,7 @@ export function PlanCheckModal({ questions, onClose }: { questions: PlanQuestion
   const answer = (q: PlanQuestion, months: number) => update((b) => { answerPlan(b, q, months, today); return b; });
   const answers = useMemo(() => planAnswers(budget), [budget]);
   return (
-    <Modal title="Plan check" sub="Big purchases not put on a 6-month plan: how long is each one’s plan? What’s left is worked out from your balance." onClose={onClose}>
+    <Modal title="Plan check" sub="Big purchases not on a 6-month plan: pick each one’s plan. What’s left is worked out from your balance." onClose={onClose}>
       {(close) => (
         <div className="stack gap-16">
           {!questions.length && !answers.length && (
@@ -64,15 +64,17 @@ export function PlanCheckModal({ questions, onClose }: { questions: PlanQuestion
           {questions.length > 0 && (
             <div className="check-list">
               {questions.map((q) => (
-                <div className="check-row" key={`${q.debtId}-${q.key}`}>
+                <div className="ask-row" key={`${q.debtId}-${q.key}`}>
                   <span className="check-icon"><Icon name="card" size={16} /></span>
                   <div className="stack gap-6 min0">
                     <b>{q.name} · {cash(q.amount)}</b>
                     <span className="small muted">{q.debtName} · {fmtShort(q.date)} {q.date.slice(0, 4)}{q.pending ? ' · pending' : ''}</span>
-                    <div className="row wrap gap-6">
-                      {GEM_PLAN_MONTHS.map((m) => <button key={m} className="btn small" onClick={() => answer(q, m)}>{m} months</button>)}
-                      <button className="btn small ghost" onClick={() => answer(q, 0)}>No plan</button>
-                    </div>
+                    {/* One dropdown, not a button per length: the list stays short enough to see Later. */}
+                    <select aria-label={`Plan for ${q.name}`} value="" style={{ maxWidth: 220 }} onChange={(e) => { if (e.target.value) answer(q, Number(e.target.value)); }}>
+                      <option value="">Choose its plan…</option>
+                      {GEM_PLAN_MONTHS.map((m) => <option key={m} value={m}>{m} months</option>)}
+                      <option value="0">No plan</option>
+                    </select>
                   </div>
                 </div>
               ))}
@@ -83,7 +85,7 @@ export function PlanCheckModal({ questions, onClose }: { questions: PlanQuestion
               <h3 className="h3">Your answers</h3>
               <div className="check-list">
                 {answers.map((a) => (
-                  <div className="check-row" key={`${a.debtId}-${a.key}`}>
+                  <div className="ask-row" key={`${a.debtId}-${a.key}`}>
                     <span className="check-icon"><Icon name="check" size={16} /></span>
                     <div className="row gap-6 min0" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                       <span className="small min0">{a.title}</span>
@@ -94,9 +96,9 @@ export function PlanCheckModal({ questions, onClose }: { questions: PlanQuestion
               </div>
             </section>
           )}
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn small ghost" onClick={close}>{questions.length ? 'Later' : 'Close'}</button>
-          </div>
+          <ModalFoot>
+            <button className="btn" onClick={close}>{questions.length ? 'Later' : 'Close'}</button>
+          </ModalFoot>
         </div>
       )}
     </Modal>

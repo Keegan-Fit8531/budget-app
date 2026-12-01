@@ -8,6 +8,7 @@ import { isKiwiSaver } from '../../../features/savings/logic/kiwisaver';
 import { useBudget } from '../../../state/store';
 import { Icon } from '../../../ui/Icon';
 import { Money } from './Rundown';
+import { Disclosure } from '../../../ui/components';
 
 /** A KiwiSaver statement or screen: which goal, the balance and its date, each fund, and what went in and was earned. */
 /** A bank's list of accounts: each line's balance, and which of your accounts it goes to (matched by number or name, to check). */
@@ -91,8 +92,7 @@ export function KiwiSaverCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: D
         ))}
         <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => edit((d) => { d.kiwisaver.funds.push({ name: '', value: '' }); })}><Icon name="plus" size={16} /> Add a fund</button>
       </div>
-      <details className="small" open={!!(k.since || k.opening.value || k.earnings.value || k.returns.value)}>
-        <summary>Contributions and returns</summary>
+      <Disclosure title="Contributions and returns" defaultOpen={!!(k.since || k.opening.value || k.earnings.value || k.returns.value)}>
         <div className="form-grid" style={{ marginTop: 'var(--s-2)' }}>
           <label className="field">From
             <input type="date" value={k.since} onChange={(e) => edit((d) => { d.kiwisaver.since = e.target.value; })} />
@@ -108,7 +108,7 @@ export function KiwiSaverCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: D
           <Money label="PIE tax" fig={k.tax} onChange={set('tax')} />
           <Money label="Returns (if that’s all it shows)" fig={k.returns} onChange={set('returns')} />
         </div>
-      </details>
+      </Disclosure>
     </>
   );
 }

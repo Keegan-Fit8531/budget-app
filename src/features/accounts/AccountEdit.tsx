@@ -7,7 +7,7 @@ import { newId, useBudget } from '../../state/store';
 import type { Account } from '../../core/types';
 import { AccountPayday } from './Deposits';
 import { OneOffCostForm } from './AccountHistory';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 
 export type AccountTab = 'balance' | 'cost' | 'payday';
 
@@ -69,10 +69,10 @@ function BalanceForm({ account: a, onDone }: { account: Account; onDone: () => v
         {entry ? `Last entered: ${cash(entry.amount)} on ${fmtShort(entry.asOf)}.` : 'Enter what your banking app shows.'} Payments and paydays since are counted from here.
       </p>
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row end">
+      <ModalFoot>
         <button className="btn" onClick={onDone}>Cancel</button>
         <button className="btn primary" onClick={save}>Save balance</button>
-      </div>
+      </ModalFoot>
     </>
   );
 }

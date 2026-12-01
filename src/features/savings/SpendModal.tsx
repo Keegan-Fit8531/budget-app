@@ -4,7 +4,7 @@ import { costCategories, leftOn, spendFromGoal } from './logic/goalcosts';
 import { cash, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 
 /** Spend money from the goal: pick a cost (or add a new one); comes off the saved balance and that cost. */
 export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () => void }) {
@@ -84,10 +84,10 @@ export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
         </p>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row end">
+      <ModalFoot>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Spend</button>
-      </div>
+      </ModalFoot>
     </Modal>
   );
 }

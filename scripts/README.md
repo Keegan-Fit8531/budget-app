@@ -21,7 +21,7 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 - `--click <selector>` taps things first. On Accounts (Bill check) and Debts (Plan check) a pop-up covers the page: add `--click 'text="Later"'` (quoted, exact: `text=Later` hits "for later costs" under it).
   It can open after a bank sync, later than the clicks: if it's still there, or "Nothing to click" is printed, run it again.
 - Open a card with `--click '.acct:has-text("Rent") >> text=Details'`, and picture only it with `--only '.acct:has-text("Rent")'` (Debts cards are `.acct` too).
-  A pop-up itself: `--only '.modal'` (payday settings: `--click '.acct:has-text("Rent") >> [aria-label*=dit]' --click 'text="Payday send"'`); tap an answer with `--click '.check-row:has-text("…") >> text=12 months'`.
+  A pop-up itself: `--only '.modal'` (payday settings: `--click '.acct:has-text("Rent") >> [aria-label*=dit]' --click 'text="Payday send"'`); tap an answer with `--click '.ask-row:has-text("…") >> text=12 months'`.
 - No bank connection, nothing written back; for what it can't do (drag, type), a throwaway Playwright script: see the header of `screenshot.mjs`.
 
 ## Checking a deploy with live

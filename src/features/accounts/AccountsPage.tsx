@@ -123,8 +123,8 @@ function BalanceInput({ initial, onSave, onCancel }: { initial: string; onSave: 
       <div className="row nowrap gap-8">
         <input className="input" style={{ maxWidth: 200 }} inputMode="decimal" value={text} autoFocus={!!onCancel} placeholder="0.00" aria-label="Balance right now"
           onChange={(e) => { setText(e.target.value); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') onCancel?.(); }} />
-        <button className="btn primary small" onClick={save}>Save</button>
         {onCancel && <button className="btn small ghost" onClick={onCancel}>Cancel</button>}
+        <button className="btn primary small" onClick={save}>Save</button>
       </div>
       {err && <p className="error" role="alert">{err}</p>}
     </div>

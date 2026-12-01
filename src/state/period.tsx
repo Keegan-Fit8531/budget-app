@@ -9,7 +9,7 @@ import { useBudget } from './store';
 /** How amounts are shown: this pay, or as a week, fortnight, month (average) or year. */
 export type ViewMode = 'period' | View;
 const MODES: { v: ViewMode; label: string }[] = [
-  { v: 'period', label: 'This period' },
+  { v: 'period', label: 'This pay' },
   { v: 'week', label: 'Week' },
   { v: 'fortnight', label: 'Fortnight' },
   { v: 'month', label: 'Month avg' },
@@ -61,7 +61,7 @@ export function useViewPeriod(): PeriodState {
   return s;
 }
 
-/** This period · Week · Fortnight · Month avg · Year */
+/** This pay · Week · Fortnight · Month avg · Year */
 export function ViewModes() {
   const { mode, setMode } = useViewPeriod();
   return (
@@ -74,6 +74,14 @@ export function ViewModes() {
 }
 
 /**
+ * Where a pay sits from today, said after its name in every page header ("December pay · next"), because
+ * the Planner, Savings and Insights open on the next pay and Accounts and Debts on the pay you're in.
+ */
+export function payWhen(p: Period, today: string, next: Period): string {
+  return p.start <= today && today <= p.end ? 'now' : p.start === next.start ? 'next' : '';
+}
+
+/**
  * ‹ November pay › — moves every page that follows the selected pay.
  * Not `compact`: the page's whole header (title, then `children` such as the page's buttons or view
  * switch, then the arrows). The arrows are always last, at the header's right edge, on every page that
@@ -81,7 +89,8 @@ export function ViewModes() {
  * `compact`: a small control inside a pop-up (Deposits).
  */
 export function PayNav({ title, compact, children }: { title?: string; compact?: boolean; children?: ReactNode }) {
-  const { offset, setOffset, period, earliest } = useViewPeriod();
+  const { offset, setOffset, period, earliest, firstPeriod } = useViewPeriod();
+  const when = payWhen(period, todayISO(), firstPeriod);
   // "Next pay" is always there (dimmed while you're on it), like a calendar's Today, so nothing moves.
   const back = <button className="btn small ghost" disabled={offset === 0} onClick={() => setOffset(0)}>Next pay</button>;
   const arrows = (
@@ -94,7 +103,7 @@ export function PayNav({ title, compact, children }: { title?: string; compact?:
     return (
       <div className="pay-nav compact">
         <div className="grow" style={{ minWidth: '10.5rem' }}>
-          <b className="block">{monthName(period.start)} pay</b>
+          <b className="block">{monthName(period.start)} pay{when && <span className="muted" style={{ fontWeight: 500 }}> · {when}</span>}</b>
           <span className="xs muted block">{fmtShort(period.start)} – {fmtShort(period.end)} · {period.days} days</span>
         </div>
         <div className="pay-nav-steps">{back}{arrows}</div>
@@ -106,7 +115,7 @@ export function PayNav({ title, compact, children }: { title?: string; compact?:
       <div className="page-title">
         <h1 className="h1 clip">{title ?? `${monthName(period.start)} pay`}</h1>
         <p className="small muted clip">
-          {title ? `${monthName(period.start)} pay · ` : ''}{fmtShort(period.start)} – {fmtShort(period.end)}{title ? '' : ` · ${period.days} days`}
+          {title ? `${monthName(period.start)} pay · ${when ? `${when} · ` : ''}` : when ? `${when[0].toUpperCase()}${when.slice(1)} pay · ` : ''}{fmtShort(period.start)} – {fmtShort(period.end)}{title ? '' : ` · ${period.days} days`}
         </p>
       </div>
       {children}

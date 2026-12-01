@@ -3,6 +3,7 @@ import { costCategories, removeCostCategory, renameCostCategory } from './logic/
 import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/components';
+import { askConfirm } from '../../ui/confirm';
 
 /** Rename, add and remove the categories used for savings-goal costs (e.g. wedding). */
 export function CostCategoriesEditor() {
@@ -27,10 +28,10 @@ export function CostCategoriesEditor() {
     update((b) => { b.costCategories = [...costCategories(b), name]; return b; });
     setAdding('');
   }
-  function remove(name: string) {
+  async function remove(name: string) {
     const n = used(name);
     const moveTo = cats.find((c) => c !== name && c === 'Other') ?? cats.find((c) => c !== name) ?? 'Other';
-    if (n && !confirm(`${n} cost${n === 1 ? '' : 's'} use "${name}". Move ${n === 1 ? 'it' : 'them'} to "${moveTo}"?`)) return;
+    if (n && !await askConfirm({ title: `Remove "${name}"?`, text: `${n} cost${n === 1 ? '' : 's'} use it. ${n === 1 ? 'It moves' : 'They move'} to "${moveTo}".`, yes: 'Remove', danger: true })) return;
     update((b) => { removeCostCategory(b, name, moveTo); return b; });
   }
 

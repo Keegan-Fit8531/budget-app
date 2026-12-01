@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 import { fmtShort, todayISO } from '../../core/dates';
 import { debtPerPay, owed, plannedOwed, recordHistory, unplanned } from './logic/amounts';
 import { cash, centsToInput, parseMoney } from '../../core/money';
@@ -73,11 +73,10 @@ export function BalanceEditor({ debt: d, used, on, onAddPlan, editing: startEdit
         </div>
         {d.limit ? <p className="small muted">Enter either one; the other fills in from your {cash(d.limit, { whole: true })} limit.</p> : null}
         {err && <p className="error" role="alert">{err}</p>}
-        <div className="row wrap">
-          <button className="btn primary small" onClick={save}>Save balance</button>
-          <button className="btn small" onClick={() => setEditing(false)}>Cancel</button>
-          {d.balance && <button className="btn small ghost" onClick={clear}>Use plan totals instead</button>}
-        </div>
+        <ModalFoot remove={d.balance && <button className="btn ghost" onClick={clear}>Use plan totals</button>}>
+          <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
+          <button className="btn primary" onClick={save}>Save balance</button>
+        </ModalFoot>
       </div>
     );
   }

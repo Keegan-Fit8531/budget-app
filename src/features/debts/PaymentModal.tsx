@@ -8,7 +8,7 @@ import { debtSchedules } from './logic/schedule';
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Debt } from '../../core/types';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 
 /** Record money paid to a debt; it pays off whatever is due soonest first. */
 export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; onClose: () => void; /** A "which debt" chooser, when opened from the Add button. */ pick?: React.ReactNode; embedded?: boolean }) {
@@ -89,10 +89,10 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
         </div>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row end">
+      <ModalFoot>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Record payment</button>
-      </div>
+      </ModalFoot>
     </Modal>
   );
 }

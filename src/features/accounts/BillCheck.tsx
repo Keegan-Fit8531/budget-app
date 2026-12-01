@@ -4,7 +4,7 @@ import { cash, parseMoney } from '../../core/money';
 import { SYNCED } from '../../services/bank/BankCard';
 import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 import { answeredChecks, billChecks, type Ask, type BillCheck, type CheckKind } from './logic/billCheck';
 
 // The bill check pop-up: after a bank sync, what the bank shows about your bills (a different day or
@@ -74,8 +74,8 @@ function AskAmount({ ask, onSave, onCancel }: { ask: Ask; onSave: (amount: numbe
       <div className="row wrap gap-6">
         <input className="input" style={{ maxWidth: 140 }} inputMode="decimal" autoFocus value={text} aria-label={ask.prompt}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ok && onSave(amount!)} />
-        <button className="btn small primary" disabled={!ok} onClick={() => ok && onSave(amount!)}>Save</button>
         <button className="btn small ghost" onClick={onCancel}>Cancel</button>
+        <button className="btn small primary" disabled={!ok} onClick={() => ok && onSave(amount!)}>Save</button>
       </div>
     </div>
   );
@@ -106,7 +106,7 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
               <h3 className="h3">{a.name}</h3>
               <div className="check-list">
                 {checks.filter((c) => c.accountId === a.id).map((c) => (
-                  <div className="check-row" key={c.key}>
+                  <div className="ask-row" key={c.key}>
                     <span className="check-icon"><Icon name={ICON[c.kind]} size={16} /></span>
                     <div className="stack gap-6 min0">
                       <b>{c.title}</b>
@@ -136,7 +136,7 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
               <h3 className="h3">Your answers</h3>
               <div className="check-list">
                 {answers.map((a) => (
-                  <div className="check-row" key={a.key}>
+                  <div className="ask-row" key={a.key}>
                     <span className="check-icon"><Icon name="check" size={16} /></span>
                     <div className="row gap-6 min0" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                       <span className="small min0">{a.title}</span>
@@ -147,9 +147,9 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
               </div>
             </section>
           )}
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn small ghost" onClick={close}>{checks.length ? 'Later' : 'Close'}</button>
-          </div>
+          <ModalFoot>
+            <button className="btn" onClick={close}>{checks.length ? 'Later' : 'Close'}</button>
+          </ModalFoot>
         </div>
       )}
     </Modal>

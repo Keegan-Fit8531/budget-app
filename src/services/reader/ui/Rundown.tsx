@@ -10,6 +10,7 @@ import { toCents } from '../check/figures';
 import { useBudget } from '../../../state/store';
 import { Icon } from '../../../ui/Icon';
 import { BalancesCheck, KiwiSaverCheck, TransactionsCheck } from './RundownChecks';
+import { Disclosure } from '../../../ui/components';
 
 /** An amount box: what was read, with the document's own label for it. */
 export function Money({ label, fig, onChange, placeholder }: { label: string; fig: DraftFig; onChange: (v: string) => void; placeholder?: string }) {
@@ -192,10 +193,9 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
       )}
 
       {r.ignored.length > 0 && (
-        <details className="small">
-          <summary>Not changed ({r.ignored.length})</summary>
+        <Disclosure title="Not changed" meta={r.ignored.length}>
           <ul className="notes-list">{r.ignored.map((t) => <li key={t}>{t}</li>)}</ul>
-        </details>
+        </Disclosure>
       )}
 
       {stale && <p className="small" role="status">Your budget changed while this was open (it synced), so the rundown above has been worked out again. Check it, then confirm.</p>}

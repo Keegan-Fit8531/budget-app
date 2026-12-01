@@ -5,7 +5,8 @@ import { ordinal } from '../../core/dates';
 import { newId, useBudget } from '../../state/store';
 import type { Debt } from '../../core/types';
 import { KIND_LABEL } from './logic/labels';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
+import { askConfirm } from '../../ui/confirm';
 
 export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; onClose: () => void; onDelete: (d: Debt) => void; embedded?: boolean }) {
   const { budget, update } = useBudget();
@@ -113,13 +114,10 @@ export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; 
       )}
       {kind === 'card' && <p className="small muted">With a statement day, payments are planned for that day each month (Gem: the 21st). Store the payment in Misc bills (or similar) so payday still shows this card’s amount, but the money sits there until the {ordinal(Number(stmt.trim()) || 21)} — paying Gem earlier can go on the oldest plan instead of this month’s payment.</p>}
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="between">
-        {debt ? <button className="btn ghost danger" onClick={() => { if (confirm(`Remove ${debt.name} and its plans?`)) onDelete(debt); }}>Remove debt</button> : <span />}
-        <div className="row">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={save}>{debt ? 'Save' : 'Add'}</button>
-        </div>
-      </div>
+      <ModalFoot remove={debt && <button className="btn ghost danger" onClick={async () => { if (await askConfirm({ title: `Remove ${debt.name} and its plans?`, yes: 'Remove debt', danger: true })) onDelete(debt); }}>Remove debt</button>}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" onClick={save}>{debt ? 'Save' : 'Add'}</button>
+      </ModalFoot>
     </Modal>
   );
 }

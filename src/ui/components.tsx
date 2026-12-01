@@ -254,6 +254,19 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
   );
 }
 
+/**
+ * A pop-up's buttons, laid out one way everywhere: `remove` (Delete, Remove) on the left, then the
+ * children on the right, Cancel first and the main button last (`structure.test.ts` checks the order).
+ */
+export function ModalFoot({ remove, children }: { remove?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="modal-foot">
+      {remove}
+      <div className="row">{children}</div>
+    </div>
+  );
+}
+
 /** "3h ago", "yesterday", "14 Nov": how long ago something happened, in a word or two. */
 export function ago(iso: string, now = Date.now()): string {
   const t = Date.parse(iso);
@@ -341,7 +354,7 @@ export function CardColumns({ children, innerRef, className }: { children: React
 export function DetailsToggle({ open, onChange }: { open: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="acct-foot">
-      <button type="button" className="disc-head" aria-expanded={open} onClick={() => onChange(!open)}>{open ? 'Hide details' : 'Details'}<Chevron size={16} /></button>
+      <button type="button" className="disc-head" aria-expanded={open} onClick={() => onChange(!open)}>Details<Chevron size={16} /></button>
     </div>
   );
 }

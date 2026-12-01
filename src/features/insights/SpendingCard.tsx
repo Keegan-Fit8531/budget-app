@@ -46,7 +46,7 @@ export function SpendingCard() {
     return (
       <section className="card stack gap-8">
         <h2 className="h2">Where your money went</h2>
-        <p className="note">Upload a CSV export of your card or everyday account (Add → Upload a payslip or statement) to see what your spending goes on.</p>
+        <p className="note">Upload a CSV export of your card or everyday account (Add → Upload a document) to see what your spending goes on.</p>
       </section>
     );
   }
