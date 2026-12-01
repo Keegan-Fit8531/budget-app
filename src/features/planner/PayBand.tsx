@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
-import { Icon } from '../../ui/Icon';
 import { Ring } from '../../ui/Ring';
 import { EditButton } from '../../ui/Card';
 
 /**
  * The top of the Planner's card, on petrol (the colour kept for payday): what's left after the plan, a ring of
- * how much of the pay that is (in payday's ochre) and "Put it to work" (Optimise); then the pay, with the one edit
- * button (the Pay pop-up: the pay is what it edits, not what's left), and what's budgeted.
+ * how much of the pay that is (in payday's ochre); then the pay, with the one edit button (the Pay pop-up, which
+ * also holds Put it to work), and what's budgeted.
  * The figures are worked out by the page (`logic/plannerFigures.ts`); this only lays them out.
  */
-export function PayBand({ label, main, cents, note, used, action, share, payLabel, pay, budgeted, onEdit }: {
+export function PayBand({ label, main, cents, note, used, share, payLabel, pay, budgeted, onEdit }: {
   /** "Left after your plan", or the view's wording. */
   label: string;
   main: string;
@@ -18,8 +17,6 @@ export function PayBand({ label, main, cents, note, used, action, share, payLabe
   note?: ReactNode;
   /** "Leftover put to work … Edit · Undo", once it has been. */
   used?: ReactNode;
-  /** Opens Optimise: "Put it to work", or "Change where it goes" once used. */
-  action?: { label: string; onClick: () => void };
   /** % of the pay left (`leftShare`); no ring at 0. */
   share: number;
   /** "Expected pay" until a payslip is in, then "Pay received". */
@@ -44,16 +41,10 @@ export function PayBand({ label, main, cents, note, used, action, share, payLabe
           </Ring>
         )}
       </div>
-      {/* With what's left, as it's what it acts on: under it on a phone, beside its ring on a laptop (pages.css). */}
-      {action && (
-        <button type="button" className="chip-on-brand pay-band-act" onClick={action.onClick}>
-          {action.label}<Icon name="right" size={16} />
-        </button>
-      )}
       <div className="pay-band-figs">
         <div className="pay-band-fig">
           <span className="pay-band-label">
-            {payLabel}<EditButton label="Pay: this pay's amount, payday and expected pay" onClick={onEdit} />
+            {payLabel}<EditButton label="This pay: put what's left to work, the pay, payday and expected pay" onClick={onEdit} />
           </span>
           <b>{pay}</b>
         </div>
