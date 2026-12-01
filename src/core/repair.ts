@@ -39,6 +39,11 @@ export function repairBudget(b: Budget): string[] {
     if (typeof i.name !== 'string' || !i.name.trim()) { i.name = 'Unnamed cost'; notes.push('a cost with no name (now “Unnamed cost”).'); }
     if (i.end !== undefined && !isDay(i.end)) { delete i.end; notes.push(`a cost’s end date${named(i)}.`); }
     if (i.envelope !== undefined && !SPANS.includes(i.envelope)) { delete i.envelope; notes.push(`a cost’s envelope setting${named(i)}.`); }
+    if (i.breaks !== undefined) {
+      const ok = Array.isArray(i.breaks) ? i.breaks.filter((r) => isDay(r?.from) && isDay(r?.to) && r.from <= r.to) : [];
+      if (ok.length < (Array.isArray(i.breaks) ? i.breaks.length : 1)) notes.push(`a cost’s breaks${named(i)}: check them.`);
+      if (ok.length) i.breaks = ok; else delete i.breaks;
+    }
   }
 
   for (const [id, e] of Object.entries(b.balances ?? {})) {

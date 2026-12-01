@@ -24,6 +24,18 @@ describe('repairBudget: what no page can use is fixed or set aside, and said', (
     expect(b.items.find((i) => i.id === '4')).not.toHaveProperty('end');
     expect(notes.join(' ')).toMatch(/no start date \(Gym\).*no amount \(Power\).*no “how often” \(Water\)/);
   });
+  it('a break that isn’t two dates in order goes (said); good ones stay', () => {
+    const good = { from: '2026-12-19', to: '2027-01-19' };
+    const { b, notes } = damaged((x) => {
+      x.items.push(
+        { id: 'k', name: 'Kindy', amount: 2500, frequency: 'weekly', start: '2026-11-02', accountId: 'x', breaks: [good, { from: '2027-04-20', to: '2027-04-03' }, null as never] },
+        { id: 'm', name: 'Music', amount: 2000, frequency: 'weekly', start: '2026-11-02', accountId: 'x', breaks: 'holidays' as never },
+      );
+    });
+    expect(b.items.find((i) => i.id === 'k')!.breaks).toEqual([good]);
+    expect(b.items.find((i) => i.id === 'm')).not.toHaveProperty('breaks');
+    expect(notes.join(' ')).toMatch(/breaks \(Kindy\).*breaks \(Music\)/);
+  });
   it('a balance with a bad date goes; a bank row with no date goes, one with no description is named', () => {
     const { b, notes } = damaged((x) => {
       x.balances = { x: { amount: 100, asOf: 'yesterday' } };

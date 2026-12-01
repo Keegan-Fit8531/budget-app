@@ -4,9 +4,10 @@ import { envelopeBudget, setAsidePerPay, spanWord } from '../engine/setAside';
 import { addDays, todayISO, weekday, WEEKDAY_NAMES } from '../core/dates';
 import { amountError, cash, centsToInput, parseMoney } from '../core/money';
 import { newId, useBudget } from '../state/store';
-import type { EnvelopeSpan, Frequency, Item } from '../core/types';
+import type { DateRange, EnvelopeSpan, Frequency, Item } from '../core/types';
 import { Modal, ModalFoot } from '../ui/components';
 import { askConfirm } from '../ui/confirm';
+import { BreaksField, withDraft } from './BreaksField';
 
 const FREQS: { v: Frequency; label: string }[] = [
   { v: 'once', label: 'One-off' },
@@ -40,6 +41,8 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
   const [spanPick, setSpanPick] = useState<EnvelopeSpan | null>(item?.envelope ?? null);
   const [maxSaved, setMaxSaved] = useState(item?.maxSaved ? centsToInput(item.maxSaved) : '');
   const [under, setUnder] = useState(item?.envelopeUnder ? centsToInput(item.envelopeUnder) : '');
+  const [breaks, setBreaks] = useState<DateRange[]>(item?.breaks ?? []);
+  const [breakDraft, setBreakDraft] = useState<DateRange>({ from: '', to: '' });
   const [err, setErr] = useState('');
 
   const cents = parseMoney(amount);
@@ -66,6 +69,9 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
       if (parsed === null || parsed <= 0) return setErr('"Only purchases under" should be an amount above $0, or left blank.');
       limit = parsed;
     }
+    // Breaks (school holidays) only for an ordinary cost that repeats: money put aside isn't paid on dates.
+    const offs = freq !== 'once' && !keep && !envOn ? withDraft(breaks, breakDraft) : [];
+    if (typeof offs === 'string') return setErr(offs);
     const next: Item = {
       ...item, // keep anything this form doesn't edit
       id: item?.id ?? newId(), name: name.trim(), amount: cents, frequency: freq, start,
@@ -76,7 +82,9 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
       envelope: envOn ? span : undefined,
       ...(cap ? { maxSaved: cap } : {}),
       ...(limit ? { envelopeUnder: limit } : {}),
+      ...(offs.length ? { breaks: offs } : {}),
     };
+    if (!offs.length) delete next.breaks;
     if (!cap) delete next.maxSaved;
     if (!limit) delete next.envelopeUnder;
     if (!keep) delete next.setAside;
@@ -188,6 +196,10 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
       {envOn && span !== 'month' && start ? <p className="small muted">Each {span} runs {WEEKDAY_NAMES[weekday(start)]} to {span === 'fortnight' ? 'the ' : ''}{WEEKDAY_NAMES[weekday(addDays(start, -1))]}{span === 'fortnight' ? ' after next' : ''}, counting from this date. Leftover when it ends is spare to spend on yourself.</p> : null}
       {!keep && !envOn && (freq === 'weekly' || freq === 'fortnightly') ? <p className="small muted">Repeats on the same weekday as the first date.</p> : null}
       {!keep && !envOn && freq === 'monthly' ? <p className="small muted">Repeats on the same day each month (or the last day in shorter months).</p> : null}
+
+      {freq !== 'once' && !keep && !envOn && (
+        <BreaksField breaks={breaks} onChange={setBreaks} draft={breakDraft} onDraft={(d) => { setBreakDraft(d); setErr(''); }} />
+      )}
 
       <label className="field">{keep || envOn ? 'Kept in' : 'Comes out of'}
         <select value={acc} onChange={(e) => setAcc(e.target.value)}>

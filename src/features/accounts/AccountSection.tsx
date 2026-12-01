@@ -293,7 +293,8 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                           ? `${FREQ_LABEL[i.frequency]} · ${envelopeSpan(i)} envelope ${cash(envelopeBudget(i))} · resets each ${envelopeSpan(i)}${i.end && i.end < today ? ' · stopped' : i.start > today ? ` · from ${fmtShort(i.start)}` : ''}`
                           : <>
                             {FREQ_LABEL[i.frequency]}{next ? ` · next ${fmtShort(next)}` : ' · finished'}
-                            {i.frequency !== 'once' && i.frequency !== 'monthly' ? ` · ${cash(convert(i.amount, i.frequency, 'month'))}/mo avg` : ''}
+                            {i.breaks?.length ? ` · not in ${i.breaks.length} break${i.breaks.length === 1 ? '' : 's'}`
+                              : i.frequency !== 'once' && i.frequency !== 'monthly' ? ` · ${cash(convert(i.amount, i.frequency, 'month'))}/mo avg` : ''}
                           </>}
                         {i.note ? ` · ${i.note}` : ''}
                       </span>
