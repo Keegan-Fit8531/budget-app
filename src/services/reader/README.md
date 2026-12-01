@@ -24,6 +24,7 @@ rundown and pressed Confirm.
 - `documents.ts`: on-device reading itself: PDF text or text recognised in a photo (Tesseract OCR, copied to `public/ocr/` by `scripts/copy-ocr.mjs`), `classifyText`, `parseStatementText`, `parseDate`, `matchDebt`, and recording a payslip or statement (`recordPayslip`; `recordStatement` is only used by tests: statements go through `apply.ts` → `applyStatement`).
 - `payslip.ts`: the `Payslip` type and reading the one known payslip layout (`parsePayslipText`, `readPdfText`, `readPayslipPdf`).
 - `sortShops.ts`: asking Gemini to place shops the rules left in Other (only shop names and one example each are sent): `sortShops`, `sortInput`, `parseSorted`, `allTxns`. It, and Insights' review, load `gemini.ts` only when they call it, so it stays out of the first download.
+- `timetable.ts`: a term timetable (kindergarten or school term dates, photo or PDF) into a cost's breaks: `readTimetable` (Gemini reads only the terms), `timetableBreaks` (gaps between terms, 1 January to Term 1, and a guessed summer break to next year's same Term 1 date), `withTimetable` (the cost's breaks cut back where a read term runs, then joined), `joinRanges`. Used by `shared/BreaksField.tsx`; nothing is saved until the cost's Save. `timetable.test.ts`: its rules.
 - `apply.ts`: making the changes: `applyProposal`, `applyStatement`, `applyKiwiSaver`, `windBack` (a debt as it was on a date), `preview` and `fingerprint` (to tell whether the preview changed before Confirm).
 - `applyAfterpay.ts`: an Afterpay screenshot's changes (`applyAfterpay`): instalments replaced, orders paid off or joined (`merged`) taken off, new orders added.
 - `check/`: the checks between the reader's answer and the changes (its own README).
@@ -38,5 +39,6 @@ rundown and pressed Confirm.
 - A statement's balance is used as it is. `applyStatement` then takes off plans shown finished ($0) and brings plans that still add up to more than the balance down to it (`fitPlansToBalance`: plans the statement didn't list first), so you never have to fix the plans by hand.
 - Reading a document twice must not double anything (transactions are de-duplicated in `check/transactions.ts` → `newTransactions`).
 - Google retires models: change `DEFAULT_MODEL` in `config.ts` only.
+- To try a prompt against the real Gemini in a cloud session (the proxy adds the key): a throwaway `*.test.ts` that stubs `localStorage` with a `paydays.ai` entry holding a dummy key, run with `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx vitest run <it>`; delete it after. Tests have no `localStorage`: `vi.stubGlobal` it (`timetable.test.ts`).
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).
