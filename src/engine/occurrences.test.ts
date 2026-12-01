@@ -19,6 +19,19 @@ describe('occurrences: when a cost falls', () => {
   });
 });
 
+describe('breaks (school holidays)', () => {
+  // Made-up kindergarten fee, every Monday; a holiday from Sat 3 Apr to Sun 19 Apr 2026.
+  const kindy = { frequency: 'weekly' as const, start: '2026-03-02', breaks: [{ from: '2026-04-03', to: '2026-04-19' }] };
+  it('leaves out every date inside a break, both ends included, and keeps the rest', () => {
+    expect(occurrences(kindy, '2026-03-23', '2026-04-27')).toEqual(['2026-03-23', '2026-03-30', '2026-04-20', '2026-04-27']);
+    expect(occurrences({ ...kindy, breaks: [{ from: '2026-04-06', to: '2026-04-13' }] }, '2026-04-01', '2026-04-20')).toEqual(['2026-04-20']);
+  });
+  it('a break counts in itemDates too, and isn’t a "skipped near payday" date', () => {
+    expect(itemDates({ ...kindy, skipIfWithin: 2 }, '2026-04-01', '2026-04-30', s)).toEqual(['2026-04-20', '2026-04-27']);
+    expect(skippedDates({ ...kindy, skipIfWithin: 2 }, '2026-04-01', '2026-04-30', s)).toEqual([]);
+  });
+});
+
 describe('skip it when it lands close to payday', () => {
   // Paydays: Thu 19 Nov and Fri 18 Dec 2026 (the 19th is a Saturday).
   // Wednesdays: 18 Nov is 1 day before payday, 16 Dec is 2 days before, 9 Dec is 9 days before.

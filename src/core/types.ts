@@ -62,6 +62,11 @@ export interface Item {
   /** Skip it when it lands this many days (or fewer) before payday — you go without until pay. */
   skipIfWithin?: number;
   /**
+   * Breaks, like school holidays for kindergarten fees: it doesn't happen on any date from `from` to `to`
+   * (both included). Ordinary costs only (`shared/ItemModal.tsx` drops them from put-aside and envelopes).
+   */
+  breaks?: DateRange[];
+  /**
    * Put aside, not paid out (a WOF, tyres, a service): each payday sends its share (a yearly $90 WOF is
    * $7.50 a pay) and the money stays in the account until it's needed, so nothing comes out on a date.
    * It starts on the first payday on or after `start`.
@@ -92,6 +97,9 @@ export interface Item {
 }
 
 export type EnvelopeSpan = 'week' | 'fortnight' | 'month';
+
+/** A run of days, both ends included. */
+export interface DateRange { from: ISODate; to: ISODate }
 
 /** How much of each pay is sent to each account on payday. */
 export interface SplitLine {

@@ -181,10 +181,11 @@ export function splitShown(b: Budget, accounts: AccountPlan[], sentOf: (a: Accou
 /** Steady per-pay amount for an account: its items' long-run monthly average. */
 export function averageNeed(b: Budget, accountId: string): Cents {
   const mine = b.items.filter((i) => i.accountId === accountId && i.frequency !== 'once');
-  let items = mine.filter((i) => !i.skipIfWithin || isHeldInAccount(i)).reduce((s, i) => s + convert(i.amount, i.frequency, 'month'), 0);
-  // Costs with a skip-near-payday rule: count the real dates over the next 12 pays. (Held-in-account
-  // costs never skip: the line above counts each at its average per month.)
-  const skippy = mine.filter((i) => i.skipIfWithin && !isHeldInAccount(i));
+  // Costs with a skip-near-payday rule or breaks (school holidays): count the real dates over the next 12
+  // pays. (Held-in-account costs never skip: the line below counts each at its average per month.)
+  const dated = (i: Item) => !isHeldInAccount(i) && (!!i.skipIfWithin || !!i.breaks?.length);
+  let items = mine.filter((i) => !dated(i)).reduce((s, i) => s + convert(i.amount, i.frequency, 'month'), 0);
+  const skippy = mine.filter(dated);
   if (skippy.length) {
     const first = periodContaining(todayISO(), b.settings);
     const last = shiftPeriod(first, 11, b.settings);

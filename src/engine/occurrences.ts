@@ -1,11 +1,22 @@
 import { addDays, dateInMonth, diffDays, toDate, type ISODate } from '../core/dates';
-import type { Item, Settings } from '../core/types';
+import type { DateRange, Item, Settings } from '../core/types';
 import { monthIndex, periodContaining } from './periods';
 
 // ---------- Occurrences ----------
 
-/** Every date `item` happens between start and end (inclusive). */
-export function occurrences(item: Pick<Item, 'frequency' | 'start' | 'end'>, from: ISODate, to: ISODate): ISODate[] {
+type Dated = Pick<Item, 'frequency' | 'start' | 'end' | 'breaks'>;
+
+/** Whether `date` falls in one of the breaks (school holidays), both ends included. */
+export const inBreak = (date: ISODate, breaks: DateRange[] | undefined): boolean =>
+  !!breaks?.some((r) => date >= r.from && date <= r.to);
+
+/** Every date `item` happens between start and end (inclusive), leaving out its breaks. */
+export function occurrences(item: Dated, from: ISODate, to: ISODate): ISODate[] {
+  const dates = scheduled(item, from, to);
+  return item.breaks?.length ? dates.filter((d) => !inBreak(d, item.breaks)) : dates;
+}
+
+function scheduled(item: Dated, from: ISODate, to: ISODate): ISODate[] {
   const lo = from > item.start ? from : item.start;
   const hi = item.end && item.end < to ? item.end : to;
   if (lo > hi) return [];
@@ -44,14 +55,14 @@ export function daysToPayday(date: ISODate, s: Settings): number {
 }
 
 /** When a cost really happens: its occurrences, minus any skipped for landing too close to payday. */
-export function itemDates(item: Pick<Item, 'frequency' | 'start' | 'end' | 'skipIfWithin'>, from: ISODate, to: ISODate, s: Settings): ISODate[] {
+export function itemDates(item: Dated & Pick<Item, 'skipIfWithin'>, from: ISODate, to: ISODate, s: Settings): ISODate[] {
   const dates = occurrences(item, from, to);
   const skip = item.skipIfWithin;
   return skip ? dates.filter((d) => daysToPayday(d, s) > skip) : dates;
 }
 
 /** The occurrences that get skipped because they land within `skipIfWithin` days of payday. */
-export function skippedDates(item: Pick<Item, 'frequency' | 'start' | 'end' | 'skipIfWithin'>, from: ISODate, to: ISODate, s: Settings): ISODate[] {
+export function skippedDates(item: Dated & Pick<Item, 'skipIfWithin'>, from: ISODate, to: ISODate, s: Settings): ISODate[] {
   const skip = item.skipIfWithin;
   return skip ? occurrences(item, from, to).filter((d) => daysToPayday(d, s) <= skip) : [];
 }

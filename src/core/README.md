@@ -11,7 +11,7 @@ The data model and the small helpers everything else uses. Nothing here depends 
 - `order.ts`: `moveAmong`, what the Reorder buttons do (swap with the next one shown).
 - `valid.ts`: `looksLikeBudget`, checked before a backup or the repo's copy replaces the budget. It checks the shape only.
 - `repair.ts`: `repairBudget`, run by `state/upgrade.ts` → `tidy` on every budget loaded: a piece no page can use (a cost with no start date, a balance dated "yesterday", a goal balance that isn't a number) is fixed or set aside, each said in a note (`app/Notices.tsx`); `isDay`.
-- `repair.test.ts`: each kind of damage that used to blank the budget, show an error screen or "$NaN".
+- `repair.test.ts`: each kind of damage (including a cost's `breaks` that aren't two dates in order) that used to blank the budget, show an error screen or "$NaN".
 - `seed.ts`: `seedBudget`, the blank budget a new install starts with.
 - `core.test.ts`: tests for `parseMoney`, `looksLikeBudget` and `moveAmong`.
 
