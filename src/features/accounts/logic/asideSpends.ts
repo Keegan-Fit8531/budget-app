@@ -18,9 +18,10 @@ const NEAR_DAYS = 3;
 /** Money that comes back this soon (out to Misc bills, back the next day) was only moving through. */
 const BACK_DAYS = 7;
 
-/** Shops for a put-aside cost, by its name: rego / WOF → NZ Transport, VTNZ …; maintenance → tyres, mechanics. */
+/** Shops for a put-aside cost, by its name: rego / WOF → NZ Transport, VTNZ …; haircut → hair salons; maintenance → tyres, mechanics. */
 const SHOPS: [RegExp, RegExp][] = [
   [/wof|rego|registration|licen[cs]e/i, /nz ?transport|nzta|waka ?kotahi|vtnz|vinz|\bwof\b|\brego\b|registration|testing station/i],
+  [/hair|barber/i, /hair|barber|salon/i],
   [/maint|service|repair|tyre|tire|mechanic|part/i, /tyre|tire|mechanic|automotive|\bauto\b|service|repair|repco|supercheap|midas|beaurepaires|bridgestone|\bparts\b|\bmotors\b/i],
 ];
 

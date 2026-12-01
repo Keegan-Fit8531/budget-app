@@ -55,9 +55,9 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
   }
   if (hasSetAsides(b, a.id)) {
     // Money put aside (Haircut, WOF): what's after bills and envelopes, each up to its max; the rest is spare.
-    const after = Math.max(0, t.spare - held), max = asideMaxSaved(b, a.id);
+    const after = Math.max(0, t.spare - held), max = asideMaxSaved(b, a.id, today);
     const kept = max !== undefined ? Math.min(after, max) : after;
-    out.push(`  put aside ${asideSplit(b, a.id, kept).map((x) => `${x.item.name} ${cash(x.amount)}${x.item.maxSaved ? ` of max ${cash(x.item.maxSaved)}` : ''}`).join(', ') || 'nothing'}`
+    out.push(`  put aside ${asideSplit(b, a.id, kept, today).map((x) => `${x.item.name} ${cash(x.amount)}${x.item.maxSaved ? ` of max ${cash(x.item.maxSaved)}` : ''}`).join(', ') || 'nothing'}`
       + (max !== undefined ? ` · spare above the max ${cash(Math.max(0, after - max))}` : ''));
   }
   for (const m of t.toMove) out.push(`  to move ${cash(m.amount)} to ${accName(m.to)} for ${m.row.name}`);

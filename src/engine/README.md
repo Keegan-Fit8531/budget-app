@@ -22,6 +22,8 @@ period runs from payday to the day before the next payday.
 - What these return is shown on several pages (an envelope appears on the Planner card, the Accounts tracker, Deposits and the cost pop-up). Before changing a result or its meaning, run `npm run uses -- engine/<file>.ts` to see every page that uses it.
 - `envelopeStatus(b, item, date)` counts the whole week, fortnight or month holding `date`, including spending after it.
 - A transfer's envelope depends on the other transfers near it (they share out the purchases), so test several transfers together, as the real account makes them (`envelope.test.ts` → "several transfers after several purchases").
+- A capped put-aside (Haircut, up to $60) holds only what paydays added since money was last spent on it (`setAside.ts` → `asideCap`, from `budget.asideSpends`). Without that, an account's spare counts as the Haircut money again the day it's spent. Pass `today` to `asideMaxSaved` / `asideSplit`.
+- In a test, finish changing a budget before the first engine call, or give the engine a new copy (`structuredClone`) after: results are cached per budget object, so the same object returns the old figures.
 - `state/store.tsx` runs `autoBalance` on every `update()`, so anything slow here slows every change. Keep heavy work cached (see `balances/steady.ts`).
 - What payday sends a pay can be a one-pay adjustment (`budget.overrides`), a frozen split once the pay is locked (`budget.splitSent`), or the account's mode (fixed / exact / steady / build up). Always ask `balances/deposits.ts` → `depositFor`, never read those fields directly.
 - `autoBalanced` records what balancing set and why, so it can redo a pay without touching your changes. Keep that working when you change `rebalance.ts`.
