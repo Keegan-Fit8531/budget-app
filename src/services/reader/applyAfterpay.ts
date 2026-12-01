@@ -32,6 +32,9 @@ export function applyAfterpay(b: Budget, p: Extract<Proposal, { kind: 'afterpay'
     // The screenshot's instalments replace the ones saved: never added on top.
     plan.instalments = u.instalments.map((i) => ({ ...i }));
     plan.remaining = u.instalments.reduce((t, i) => t + i.amount, 0);
+    // The biggest of what it's shown or worked out to cost, what was saved, and what's left: an order joined
+    // from a piece kept the piece's total ($0 of $50 paid), and a screenshot with no total mustn't lower it.
+    plan.original = Math.max(u.original ?? 0, plan.original, plan.remaining);
     plan.asOf = today;
   }
   for (const id of p.paidOff) {

@@ -65,6 +65,16 @@ describe('tidy (loading an older save)', () => {
   });
 });
 
+describe('tidy: an Afterpay order’s total', () => {
+  it('once, works it out from "3 of 4" when it was saved under what’s left', () => {
+    const b = debtBudget();
+    debt(b, 'afterpay').plans = [{ id: 'o', name: 'Shop', type: 'afterpay', original: 5000, remaining: 10000, asOf: '2026-12-01', purchaseDate: '2026-11-27',
+      instalments: [{ date: '2026-12-31', amount: 5000, label: '3 of 4' }, { date: '2027-01-14', amount: 5000, label: '4 of 4' }] }];
+    tidy(b);
+    expect(debt(b, 'afterpay').plans[0].original).toBe(20000);
+  });
+});
+
 describe('tidy: an export’s copies of bank rows (saved before the duplicate check knew their wording)', () => {
   it('drops each export row the bank also has, and the card payment noted twice for it, once', () => {
     const b = debtBudget();

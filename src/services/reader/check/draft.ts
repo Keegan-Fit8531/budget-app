@@ -124,7 +124,8 @@ export interface PlanUpdate {
   planId: string; remaining: Cents; ends?: ISODate;
   months?: number; type?: 'interest-free' | 'equal';
 }
-export interface OrderUpdate { planId: string; instalments: { date: ISODate; amount: Cents; label?: string }[] }
+/** `original`: the order's whole cost, shown or worked out from "3 of 4" (`orderCost`). */
+export interface OrderUpdate { planId: string; instalments: { date: ISODate; amount: Cents; label?: string }[]; original?: Cents }
 
 export type Proposal =
   | { kind: 'payslip'; slip: Payslip }

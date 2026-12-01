@@ -98,3 +98,15 @@ export function recordHistory(debt: Debt, today: ISODate): void {
   hist.sort((a, b) => a.asOf.localeCompare(b.asOf));
   debt.history = hist.slice(-500);
 }
+
+/**
+ * What an Afterpay order cost in all, from the instalments still to come: what's left plus the payments
+ * before the first one ("3 of 4" → two already paid, each about the same). Never less than what's left.
+ * Upcoming payments prints no order total, and a total of only what's left drew the bar at $0 paid.
+ */
+export function orderCost(left: { amount: Cents; label?: string }[]): Cents {
+  const remaining = left.reduce((t, i) => t + i.amount, 0);
+  const m = /(\d+)\s*of\s*\d+/i.exec(left[0]?.label ?? '');
+  const before = m ? Math.max(0, Number(m[1]) - 1) : 0;
+  return remaining + before * (left[0]?.amount ?? 0);
+}
