@@ -70,7 +70,7 @@ each account is for). How-to and gotchas: `scripts/real-budget.md`.
 - `git -C ../budget-data fetch origin main && git -C ../budget-data checkout -B main origin/main` first: the app saves to `main`.
 - `npm run inspect -- <account> --today <NZ date>`: an account as the app sees it. The container's clock is UTC, a day behind NZ until 1pm.
 - `npm run dev`, then `npm run screenshot -- '#/accounts' --today <NZ date> --width 400 --dark`: the page as the owner sees it on their phone;
-  `npm run crawl -- planner` clicks every button and pop-up and reports crashes. Don't edit, merge or check out code while either runs (a reload shows "useBudget must be inside BudgetProvider").
+  `npm run crawl -- planner` clicks every button and pop-up and reports crashes. Don't edit code while either runs.
   A change to pop-ups, Back or focus: check `npm run build` + `npx vite preview` too: development mode hides some bugs (`ui/README.md`).
 - For a card's plans, the card's own app is the truth: ask the owner for a screenshot and compare plan by plan.
 
