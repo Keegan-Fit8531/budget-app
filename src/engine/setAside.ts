@@ -1,6 +1,7 @@
 import { addDays, diffDays, todayISO, type ISODate } from '../core/dates';
 import { debtPaymentsIn } from '../features/debts/logic/funding';
 import type { Budget, Cents, EnvelopeSpan, Item } from '../core/types';
+import { asideBought } from './asideBought';
 import { convert } from './frequency';
 import { type PayRules, periodContaining } from './periods';
 import { itemDates } from './occurrences';
@@ -78,7 +79,7 @@ export function setAsidesOn(
   let left = spare;
   const built = new Map<string, Cents>();
   for (const x of [...capped].sort((a, b) => a.item.name.localeCompare(b.item.name))) {
-    const take = Math.min(left, x.item.maxSaved!);
+    const take = Math.min(left, asideCap(b, x.item, addDays(payday, -1)));
     built.set(x.item.id, take);
     left -= take;
   }
@@ -110,25 +111,81 @@ export function hasEnvelopes(b: Pick<Budget, 'items'>, accountId: string): boole
  * set-aside on the account has a max (e.g. Haircut $60). Undefined when any set-aside is uncapped —
  * those can keep building without a ceiling.
  */
-export function asideMaxSaved(b: Pick<Budget, 'items'>, accountId: string): Cents | undefined {
+export function asideMaxSaved(b: SpendSource,
+  accountId: string, date: ISODate = todayISO()): Cents | undefined {
   const asides = b.items.filter((i) => i.accountId === accountId && isSetAside(i));
   if (!asides.length || !asides.every((i) => i.maxSaved && i.maxSaved > 0)) return undefined;
-  return asides.reduce((t, i) => t + (i.maxSaved ?? 0), 0);
+  return asides.reduce((t, i) => t + asideCap(b, i, date), 0);
+}
+
+/** A capped account's put-aside max now (`asideMaxSaved`) and when full (Haircut: $0 the day it's spent, of $60). */
+export function asideMaxes(b: Budget, accountId: string, date: ISODate): { now: Cents; full: Cents } | undefined {
+  const now = asideMaxSaved(b, accountId, date);
+  if (now === undefined) return undefined;
+  return { now, full: b.items.reduce((t, i) => t + (i.accountId === accountId && isSetAside(i) ? i.maxSaved ?? 0 : 0), 0) };
+}
+
+type SpendSource = Pick<Budget, 'items' | 'accounts' | 'asideSpends' | 'accountTransactions' | 'pendingTransactions' | 'settings'>;
+const spendCache = new WeakMap<object, Map<string, ISODate[]>>();
+
+/**
+ * The days money was spent on a put-aside cost: its purchases found by shop (`asideBought.ts`: Haircut ←
+ * "Smz*Hair" on any card), and money out you said was for it (`budget.asideSpends`, keyed by
+ * `envelopeMatch.ts` → `transferKey`: account|amount|description).
+ */
+function asideSpendDays(b: SpendSource, item: Item): ISODate[] {
+  return [...notedSpendDays(b, item.id), ...asideBought(b, item).map((x) => x.txn.date)];
+}
+
+function notedSpendDays(b: SpendSource, itemId: string): ISODate[] {
+  const said = b.asideSpends;
+  if (!said) return [];
+  let by = spendCache.get(said);
+  if (!by) {
+    by = new Map();
+    const accounts = new Set(Object.keys(said).map((k) => k.split('|')[0]));
+    for (const acc of accounts) {
+      for (const t of [...(b.accountTransactions?.[acc] ?? []), ...(b.pendingTransactions?.[acc] ?? [])]) {
+        const id = said[`${acc}|${t.amount}|${t.description}`];
+        if (id) by.set(id, [...(by.get(id) ?? []), t.date]);
+      }
+    }
+    spendCache.set(said, by);
+  }
+  return by.get(itemId) ?? [];
+}
+
+/**
+ * How much of a capped put-aside cost (Haircut, up to $60) can be in its account on `date`: its max, or, after
+ * money was spent on it, only what paydays have put aside since ($30 a pay: $0 the day it's spent, $60 two pays
+ * later). Without this, the account's spare would count as the Haircut money again the day it was spent.
+ */
+export function asideCap(b: SpendSource, item: Item, date: ISODate): Cents {
+  const max = item.maxSaved ?? 0;
+  const last = asideSpendDays(b, item).filter((d) => d <= date).sort().pop();
+  if (!last || max <= 0) return max;
+  const per = setAsidePerPay(item);
+  let built = 0;
+  for (let p = periodContaining(last, b.settings).nextPayday; p <= date && built < max; p = periodContaining(p, b.settings).nextPayday) {
+    if (p >= item.start && (!item.end || p <= item.end)) built += per;
+  }
+  return Math.min(max, built);
 }
 
 /**
  * Money put aside in an account, split across its set-asides (Haircut, Tyres) for showing each one:
- * each capped one up to its max, in order, then whatever's over shared by the ones without a max, by what each
+ * each capped one up to its max (less after money was spent on it: `asideCap`), in order, then whatever's over shared by the ones without a max, by what each
  * puts aside a month (WOF $70 and maintenance $130 a month: 35% and 65%). What's left over when every one is full
  * isn't in the list (it's spare).
  */
-export function asideSplit(b: Pick<Budget, 'items'>, accountId: string, amount: Cents): { item: Item; amount: Cents }[] {
+export function asideSplit(b: SpendSource, accountId: string, amount: Cents,
+  date: ISODate = todayISO()): { item: Item; amount: Cents }[] {
   const asides = b.items.filter((i) => i.accountId === accountId && isSetAside(i));
   const out = asides.map((item) => ({ item, amount: 0 }));
   let left = Math.max(0, amount);
   for (const x of out) {
     if (!x.item.maxSaved) continue;
-    x.amount = Math.min(left, x.item.maxSaved);
+    x.amount = Math.min(left, asideCap(b, x.item, date));
     left -= x.amount;
   }
   const open = out.filter((x) => !x.item.maxSaved);

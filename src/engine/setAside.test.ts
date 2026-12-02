@@ -72,6 +72,33 @@ describe('max saved on money put aside', () => {
     const r = balancePay(b, p, '2026-11-14');
     expect(r.notSpare.find((x) => x.accountId === 'bills')?.reason ?? '').not.toMatch(/none of it is spare/);
   });
+
+  it('after a noted spend, only what paydays put aside since counts (Haircut $60 spent → $0, then $30 a pay)', () => {
+    const b = budget();
+    b.accounts.push({ id: 'bills', name: 'Misc bills', kind: 'bank', color: '#000', groupId: 'needs' });
+    b.split.push({ accountId: 'bills', amount: 0, mode: 'exact' });
+    b.items.push(
+      { id: 'power', name: 'Power', amount: 10000, frequency: 'monthly', start: '2026-11-15', accountId: 'bills' },
+      { id: 'cut', name: 'Haircut', amount: 3000, frequency: 'monthly', start: '2026-11-01', accountId: 'bills', setAside: true, maxSaved: 6000 },
+    );
+    // $100 power to come and $70 spare: Haircut counts as full, so next payday adds nothing for it.
+    b.balances = { bills: { amount: 17000, asOf: '2026-12-02' } };
+    const next = periodContaining('2026-12-19', b.settings);
+    expect(asideSplit(b, 'bills', 7000, '2026-12-02').map((x) => x.amount)).toEqual([6000]);
+    expect(depositFor(b, 'bills', next, '2026-12-02')).toBe(9000); // $100 power, less the $10 over the max
+
+    // The $60 moved to the card account on 1 Dec paid the haircut. (A new budget object: the engine caches per budget.)
+    const moved = { date: '2026-12-01', description: 'To: 12-3456-0654321-00 Debit Transfer 1', amount: -6000 };
+    const s = { ...structuredClone(b), accountTransactions: { bills: [moved] }, asideSpends: { [`bills|${moved.amount}|${moved.description}`]: 'cut' } };
+    expect(asideSplit(s, 'bills', 7000, '2026-12-02')).toEqual([]);
+    expect(asideMaxSaved(s, 'bills', '2026-12-02')).toBe(0);
+    expect(depositFor(s, 'bills', next, '2026-12-02')).toBe(6000); // $100 power + $30 Haircut, less the $70 now spare
+    // Built back up a pay at a time: $30 after 19 Dec, full after 19 Jan.
+    expect(asideMaxSaved(s, 'bills', '2027-01-18')).toBe(3000);
+    expect(asideMaxSaved(s, 'bills', '2027-01-19')).toBe(6000);
+    // Before the spend, it was full.
+    expect(asideMaxSaved(s, 'bills', '2026-11-30')).toBe(6000);
+  });
 });
 
 describe('money put aside (a car fund)', () => {

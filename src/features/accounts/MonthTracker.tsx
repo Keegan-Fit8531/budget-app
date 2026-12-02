@@ -9,8 +9,9 @@ import { debtAdvice } from '../debts/logic/advice';
 import { accountEnvelopes, envelopeHeld, transferKey } from '../../engine/envelope';
 import { EnvelopeDetails, EnvelopeSummary } from './EnvelopeCards';
 import { MovesSummary, OtherMoves, ToMoveNotes, paidHow } from './BankSeen';
-import { asideMaxSaved, asideSplit, hasSetAsides, isHeldInAccount } from '../../engine/setAside';
+import { asideMaxes, asideSplit, hasSetAsides, isHeldInAccount } from '../../engine/setAside';
 import { AsideSpendsDetail, AsideSummary, asideColor } from './AsideCards';
+import { asideSpends } from './logic/asideSpends';
 import { type Period } from '../../engine/periods';
 import { asideNames } from '../../engine/rebalance';
 import { PALETTE, sameColor, tone } from '../../core/colors';
@@ -62,7 +63,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const paysBills = budget.items.some((i) => i.accountId === account.id && !isHeldInAccount(i));
   const steady = !aside && keepsBuffer(budget, account.id);
   const names = aside ? asideNames(budget, account.id) : '';
-  const maxAside = aside ? asideMaxSaved(budget, account.id) : undefined;
+  // Below its max after money was spent on it (Haircut $0 the day it's paid): building back up, a pay at a time.
+  const caps = aside ? asideMaxes(budget, account.id, today) : undefined;
+  const maxAside = caps?.now, rebuilding = !!caps && caps.now < caps.full;
   const spareAmt = Math.max(0, afterReserved);
   const overAsideMax = maxAside !== undefined && spareAmt > maxAside;
   const asideHeld = maxAside !== undefined ? Math.min(spareAmt, maxAside) : spareAmt;
@@ -92,7 +95,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const leftNote = short
     ? (gasHeld > 0 ? `after bills and ${envNames || 'envelopes'}` : 'this pay after bills')
     : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
-    : overAsideMax ? `above ${names} max ${cash(maxAside!)}`
+    : overAsideMax ? (rebuilding ? `after ${cash(maxAside!)} put aside for ${names} since it was spent` : `above ${names} max ${cash(maxAside!)}`)
     : aside && maxAside !== undefined ? `for ${names} · max ${cash(maxAside)}`
     : aside ? `for ${names}`
     : bufferShown !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
@@ -103,7 +106,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const namesShort = names.length <= 18 ? names : 'later costs';
   const tileNote = short ? (gasHeld > 0 ? 'after envelopes' : 'after bills')
     : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
-    : overAsideMax ? 'above the max'
+    : overAsideMax ? (rebuilding ? 'not put aside' : 'above the max')
     : aside ? `for ${namesShort}`
     : bufferShown !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
     : gasHeld > 0 ? 'after envelopes'
@@ -116,7 +119,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // The bar: Paid (already out), then what's in the account now (the big balance) split by what it's for, each
   // part tappable, with a key underneath. A debt payment held here (Gem Visa) is its own part, so it reads as part
   // of the balance, not on top of it. When short, the needs run past the balance and the red part is what's missing.
-  const asideParts = aside && !short ? asideSplit(budget, account.id, asideHeld) : [];
+  const asideParts = aside && !short ? asideSplit(budget, account.id, asideHeld, today) : [];
   const greenAmt = short ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined ? spareAmt : leftAmount;
   const heldNames = [...new Set(toCome.filter((r) => r.debtId).map((r) => r.name))];
   const debtColor = sameColor(account.color, PALETTE[0]) ? 'var(--pal-sky)' : 'var(--pal-teal)';
@@ -131,7 +134,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
       label: `${x.item.name} put aside`, value: x.amount, color: asideColor(i), key: x.item.name,
       note: x.item.maxSaved ? (x.amount >= x.item.maxSaved ? 'full' : `max ${cash(x.item.maxSaved)}`) : undefined,
     })),
-    { label: overAsideMax ? 'Spare above the max' : bufferShort !== undefined ? 'Buffer' : leftLabel, value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
+    { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : leftLabel, value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
   ];
   if (short) trimEnd(bar, leftAmount);
   bar.unshift(...paid.map((r) => ({ label: r.name, value: r.amount, color: 'var(--line)', key: 'Paid', noKey: true, note: `paid ${fmtShort(r.date)}` })));
@@ -205,7 +208,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
               <p className="small muted">{cash(gasHeld)} still budgeted for {envNames} (assumed spent). Anything left when each one resets is yours.</p>
             )}
             {asideNote}
-            {overAsideMax && <p className="small muted">Put aside {cash(asideHeld)} for {names} (max {cash(maxAside!)}); the rest after bills is spare.</p>}
+            {overAsideMax && <p className="small muted">Put aside {cash(asideHeld)} for {names} (max {cash(caps!.full)}{rebuilding ? ', building back up since it was spent' : ''}); the rest after bills is spare.</p>}
             {!short && <MovesSummary t={t} />}
             {gemNotes.map((n) => <p className="small muted" key={n.id}>{n.text}</p>)}
           </>}
@@ -244,7 +247,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
                   </ShortList>
                 </Disclosure>
               )}
-              {aside && !paysBills && <AsideSpendsDetail budget={budget} account={account} today={today} />}
+              {aside && (!paysBills || asideSpends(budget, account.id).length > 0) && <AsideSpendsDetail budget={budget} account={account} today={today} />}
               {/* Money out you said the put-aside money paid for is listed above it, not here. */}
               <OtherMoves t={{ ...t, moves: t.moves.filter((m) => !budget.asideSpends?.[transferKey(account.id, m.txn)]) }} account={account} />
             </> },

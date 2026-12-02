@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { asideShopMatch, asideSpends, asideSpentSince, unsortedAsideSpends } from './asideSpends';
+import { asideSpends, asideSpentSince, unsortedAsideSpends } from './asideSpends';
+import { asideShopMatch } from '../../../engine/asideBought';
 import { budget } from '../../../testing/fixtures';
 import type { Budget, Txn } from '../../../core/types';
 

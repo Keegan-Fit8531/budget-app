@@ -138,7 +138,7 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
       // set-aside has a max (Haircut $60) and the account is already over it: the excess is spare,
       // and this pay's send can be trimmed when there's still a send to trim.
       if (hasSetAsides(b, id)) {
-        const maxAside = asideMaxSaved(b, id);
+        const maxAside = asideMaxSaved(b, id, today);
         if (maxAside === undefined) {
           notSpare.push({ accountId: id, name, reason: `Its balance is money put aside for ${asideNames(b, id)}, so none of it is spare.` });
           continue;
