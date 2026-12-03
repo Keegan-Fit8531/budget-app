@@ -1,7 +1,7 @@
 import { addDays, diffDays, todayISO, type ISODate } from '../../core/dates';
 import { periodContaining, shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
-import { type Outflow, outflows } from './outflows';
+import { type Outflow, bills } from './outflows';
 import { depositFor, depositSansBalance } from './deposits';
 import { balanceToday, billKey, outByBalance } from './estimate';
 import { bankFed, checkKey, matchBills, otherMoves, outflowId, sameAmount, type BillMatch } from '../billMatch';
@@ -10,6 +10,7 @@ import { asideBought, autoTracked } from '../asideBought';
 import { transferKey, txnsIn } from '../envelopeMatch';
 import { asideLabel } from '../setAside';
 import { ownTransfer } from '../transfers';
+import { AFTER_BILL, BEFORE_BILL, arrivedHere, paidBackDues, type PaidBackDue } from '../paidBack';
 
 // ---------------------------------------------------------------------------------------------
 // Live bill tracking for an account across the current pay period.
@@ -110,7 +111,14 @@ export interface BillTracker {
   toMove: ToMove[];
   /** Money you moved in or out yourself this pay (not payday, not a bill): why it has more or less than planned. */
   moves: { txn: Txn; other?: Account }[];
-  /** Balance less what's still to come out and what's to move across. */
+  /**
+   * Others' part of this pay's shared bills (a flatmate's plan on a shared phone bill), each with where the bank shows it.
+   * `waiting`: what isn't in this account yet, counted as coming in (spare includes it), so their money is
+   * never spare and a bill they help pay isn't short before it arrives.
+   */
+  paidBack: PaidBackDue[];
+  waiting: Cents;
+  /** Balance less what's still to come out and what's to move across, plus others' money still to come in. */
   spare: Cents;
   /** The next payday's deposit and the bills it's for (the following period). */
   next: { period: Period; deposit: Cents; rows: Outflow[] };
@@ -150,7 +158,7 @@ function todaysBillsAlreadyOut(b: Budget, accountId: string, today: ISODate, tod
 export function billTracker(b: Budget, accountId: string, today: ISODate = todayISO()): BillTracker {
   const s = b.settings;
   const period = periodContaining(today, s);
-  let rows: BillRow[] = outflows(b, accountId, period.start, period.end).map((o) => {
+  let rows: BillRow[] = bills(b, accountId, period.start, period.end).map((o) => {
     const days = Math.round((Date.parse(o.date) - Date.parse(today)) / 86400000);
     return { ...o, days, status: (days < 0 ? 'paid' : days === 0 ? 'today' : 'due') as BillRow['status'] };
   });
@@ -198,7 +206,12 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
     .map((r) => ({ row: r, to: r.match!.from!, amount: Math.min(r.amount, -r.match!.txn!.amount) }))
     .concat(entry ? asideToMove(b, accountId, period, today) : []);
   const owed = toMove.reduce((t, m) => t + m.amount, 0);
-  let left = balance - owed;
+  const back = paidBackDues(b, accountId, period.start, period.end, today);
+  const waiting = back.filter((d) => !arrivedHere(d)).reduce((t, d) => t + d.amount, 0);
+  // Their money moved in here isn't money you moved yourself (it doesn't explain a big spare).
+  const backTxns = new Set(paidBackDues(b, accountId, addDays(period.start, -AFTER_BILL), addDays(period.end, BEFORE_BILL), today)
+    .map(arrivedHere).filter(Boolean));
+  let left = balance - owed + waiting;
   for (const r of rows) if (r.status !== 'paid') { r.covered = left >= r.amount; left -= r.amount; }
   const nextPeriod = shiftPeriod(period, 1, s);
   return {
@@ -206,8 +219,9 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
     rows, paid, toCome, deposit, balance, balanceSource: entered === undefined ? 'estimated' : 'entered',
     balanceKnown: entered !== undefined || !s.budgetStart || period.start >= s.budgetStart,
     toMove,
-    moves: fed ? otherMoves(b, accountId, period.start, period.end, period.start, deposit, today) : [],
-    spare: balance - toCome - owed,
-    next: { period: nextPeriod, deposit: depositFor(b, accountId, nextPeriod, today), rows: outflows(b, accountId, nextPeriod.start, nextPeriod.end) },
+    moves: fed ? otherMoves(b, accountId, period.start, period.end, period.start, deposit, today).filter((m) => !backTxns.has(m.txn)) : [],
+    paidBack: back, waiting,
+    spare: balance - toCome - owed + waiting,
+    next: { period: nextPeriod, deposit: depositFor(b, accountId, nextPeriod, today), rows: bills(b, accountId, nextPeriod.start, nextPeriod.end) },
   };
 }

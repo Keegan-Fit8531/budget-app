@@ -1,5 +1,5 @@
 import { addDays, diffDays, todayISO, weekday, type ISODate } from '../core/dates';
-import { outflows, type Outflow } from './balances/outflows';
+import { bills as billsIn, type Outflow } from './balances/outflows';
 import { txnsIn } from './envelopeMatch';
 import { ownTransfer } from './transfers';
 import type { Account, Budget, Cents, Txn } from '../core/types';
@@ -115,9 +115,9 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
   if (hit) return hit;
 
   const start = addDays(from, -40);
-  // Two calls, so this window's bills are exactly what `outflows(from, to)` gives (same order, same amounts).
-  const earlier = outflows(b, accountId, start, addDays(from, -1));
-  const bills = [...earlier, ...outflows(b, accountId, from, to)];
+  // Two calls, so this window's bills are exactly what `bills(from, to)` gives (same order, same amounts).
+  const earlier = billsIn(b, accountId, start, addDays(from, -1));
+  const bills = [...earlier, ...billsIn(b, accountId, from, to)];
   const until = addDays(to, AFTER) < today ? addDays(to, AFTER) : today;
   let n = 0;
   const seen: Seen[] = [];

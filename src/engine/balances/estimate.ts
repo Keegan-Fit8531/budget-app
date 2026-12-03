@@ -2,7 +2,7 @@ import { addDays, todayISO, type ISODate } from '../../core/dates';
 import { firstBudgetPay, periodContaining, shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
 import { depositFor, depositPending } from './deposits';
-import { outflows, type Outflow } from './outflows';
+import { bills, outflows, type Outflow } from './outflows';
 import { txnsIn } from '../envelopeMatch';
 import { bankFed, checkKey, matchBills, outflowId } from '../billMatch';
 import { leftoverBeforeBudget } from './topUps';
@@ -41,7 +41,7 @@ export function unpaidByBalanceDay(b: Budget, accountId: string, asOf: ISODate, 
   const start = periodContaining(asOf, b.settings).start;
   const matches = matchBills(b, accountId, start, asOf, today);
   const out = outByBalance(b, accountId, today);
-  return outflows(b, accountId, start, asOf)
+  return bills(b, accountId, start, asOf)
     .filter((o, i) => !matches[i]?.how && !b.billChecks?.[checkKey('paid', outflowId(o), o.date)] && !out.has(billKey(o)))
     .reduce((t, o) => t + o.amount, 0);
 }
@@ -64,7 +64,7 @@ export function outByBalance(b: Budget, accountId: string, today: ISODate): Set<
   const from = addDays(prev.date, 1);
   let drop = prev.amount + txnsIn(b, accountId, from, entry.asOf).reduce((t, x) => t + x.amount, 0) - entry.amount;
   const matches = matchBills(b, accountId, from, entry.asOf, today);
-  outflows(b, accountId, from, entry.asOf).forEach((o, i) => {
+  bills(b, accountId, from, entry.asOf).forEach((o, i) => {
     if (matches[i]?.how || b.billChecks?.[checkKey('paid', outflowId(o), o.date)] || drop + 100 < o.amount) return;
     out.add(billKey(o));
     drop -= o.amount;

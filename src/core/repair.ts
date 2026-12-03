@@ -44,6 +44,11 @@ export function repairBudget(b: Budget): string[] {
       if (ok.length < (Array.isArray(i.breaks) ? i.breaks.length : 1)) notes.push(`a cost’s breaks${named(i)}: check them.`);
       if (ok.length) i.breaks = ok; else delete i.breaks;
     }
+    if (i.paidBack !== undefined) {
+      const ok = Array.isArray(i.paidBack) ? i.paidBack.filter((p) => typeof p?.who === 'string' && isNum(p?.amount) && p.amount > 0) : [];
+      if (ok.length < (Array.isArray(i.paidBack) ? i.paidBack.length : 1)) notes.push(`who pays back part of a cost${named(i)}: check it.`);
+      if (ok.length) i.paidBack = ok; else delete i.paidBack;
+    }
   }
 
   for (const [id, e] of Object.entries(b.balances ?? {})) {

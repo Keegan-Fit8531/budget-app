@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { billTracker } from './balances/billTracker';
+import { balanceOn } from './balances/estimate';
+import { bills, exactNeed } from './balances/outflows';
+import { paidBackDues, yourShare } from './paidBack';
+import { planFor } from './plan';
+import { periodContaining, shiftPeriod } from './periods';
+import { repairBudget } from '../core/repair';
+import { billTxns, billsBudget } from '../testing/fixtures';
+import type { Txn } from '../core/types';
+
+// A shared phone bill: $200 on the 5th, paid in full from Misc bills. Ana pays back $40 and Ben $30 for
+// their plans: their money lands in Weekly allowance on the 1st, and is moved on to Misc bills. All made up.
+const TODAY = '2026-12-03';
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`)); });
+afterEach(() => vi.useRealTimers());
+
+const inFrom = (date: string, amount: number, description: string): Txn => ({ date, amount, description });
+
+/** Both paid Weekly allowance on 1 Dec; Ana's $40 was moved on to Misc bills, Ben's wasn't (unless `bothMoved`). */
+function phone(balance: number, bothMoved = false) {
+  const weekly = [inFrom('2026-12-01', 4000, 'A Smith Phone'), inFrom('2026-12-01', 3000, 'B Jones Phone')];
+  const moved = [billTxns.fromWeekly('2026-12-01', 4000), ...(bothMoved ? [billTxns.fromWeekly('2026-12-01', 3000)] : [])];
+  const b = billsBudget([{ name: 'Phone', amount: 20000, start: '2026-01-05', paidBack: [{ who: 'Ana', amount: 4000 }, { who: 'Ben', amount: 3000 }] }],
+    { weekly, bills: moved }, balance, TODAY);
+  b.split = b.split.map((l) => (l.accountId === 'bills' ? { ...l, mode: 'exact' } : l));
+  return b;
+}
+
+describe('a shared bill paid in full, with others paying back their part', () => {
+  it('payday sends only your share, this pay and the next', () => {
+    const b = phone(17000);
+    const p = periodContaining(TODAY, b.settings);
+    expect(yourShare(b.items[0])).toBe(13000);
+    expect(exactNeed(b, 'bills', p)).toBe(13000);
+    expect(exactNeed(b, 'bills', shiftPeriod(p, 1, b.settings))).toBe(13000);
+    expect(planFor(b, p).accounts.find((a) => a.account.id === 'bills')!.need).toBe(13000);
+  });
+
+  it('their money is never spare: moved in, it pays the bill; not moved yet, it’s waiting', () => {
+    // $130 your share + Ana's $40 moved in = $170. Ben's $30 is still in Weekly allowance.
+    const t = billTracker(phone(17000), 'bills', TODAY);
+    expect(t.rows.map((r) => [r.name, r.amount])).toEqual([['Phone', 20000]]);
+    expect(t.paidBack.map((d) => [d.who, d.seen?.where, d.seen?.accountId])).toEqual([['Ana', 'here', 'bills'], ['Ben', 'elsewhere', 'weekly']]);
+    expect(t.waiting).toBe(3000);
+    expect(t.spare).toBe(0);
+    expect(t.rows[0].covered).toBe(true);
+    // Ana's $40 moved in isn't "money you moved yourself".
+    expect(t.moves).toEqual([]);
+  });
+
+  it('both moved in: nothing waiting, and the balance after the bill is $0, not their $70', () => {
+    const b = phone(20000, true);
+    expect(billTracker(b, 'bills', TODAY).waiting).toBe(0);
+    expect(billTracker(b, 'bills', TODAY).spare).toBe(0);
+    expect(balanceOn(b, 'bills', '2026-12-10', TODAY)).toBe(0);
+  });
+
+  it('not seen anywhere: waiting, and still counted as coming in', () => {
+    const b = phone(13000);
+    b.accountTransactions = { bills: [], weekly: [] };
+    const t = billTracker(b, 'bills', TODAY);
+    expect(t.paidBack.every((d) => !d.seen)).toBe(true);
+    expect(t.spare).toBe(0);
+    expect(balanceOn(b, 'bills', '2026-12-10', TODAY)).toBe(0);
+  });
+
+  it('a bank line counts for one bill only, and bills far ahead aren’t looked for', () => {
+    const b = phone(17000);
+    const dues = paidBackDues(b, 'bills', '2026-11-01', '2027-03-31', TODAY);
+    expect(dues.filter((d) => d.who === 'Ana' && d.seen).map((d) => d.date)).toEqual(['2026-12-05']);
+    expect(bills(b, 'bills', '2026-12-01', '2026-12-31').map((o) => o.amount)).toEqual([20000]);
+  });
+
+  it('a damaged list of who pays back is tidied, not shown as $NaN', () => {
+    const b = phone(17000);
+    b.items[0].paidBack = [{ who: 'Ana', amount: 4000 }, { who: 'Ben', amount: 'x' as unknown as number }];
+    repairBudget(b);
+    expect(b.items[0].paidBack).toEqual([{ who: 'Ana', amount: 4000 }]);
+  });
+});

@@ -6,6 +6,7 @@ import type { Debt } from '../../core/types';
 import { asideSpareNow, hasEnvelopes, hasSetAsides, isHeldInAccount, envelopesOn, setAsidesOn } from '../setAside';
 import { periodContaining, shiftPeriod, type Period } from '../periods';
 import { itemDates } from '../occurrences';
+import { arrivedHere, paidBackDues } from '../paidBack';
 import { savingsNeedIn } from '../../features/savings/logic/savings';
 import type { Budget, Cents, PaydayMode, SplitLine } from '../../core/types';
 import { paySplitLocked } from './freeze';
@@ -25,10 +26,20 @@ export interface Outflow {
   date: ISODate; amount: Cents; name: string;
   /** The cost (`Item`) or debt it's for, so a bank transaction can be matched to it (`engine/billMatch.ts`). */
   itemId?: string; debtId?: string;
+  /**
+   * Money coming in, not out: someone paying back their part of this bill (`engine/paidBack.ts`), as a
+   * negative amount, so sums net it off. Lists of bills leave these out: use `bills()`.
+   */
+  paidBack?: string;
 }
 
+/** The bills only: `outflows` without the money others pay back for them. */
+export const bills = (b: Budget, accountId: string, from: ISODate, to: ISODate): Outflow[] =>
+  outflows(b, accountId, from, to).filter((o) => !o.paidBack);
+
 /**
- * Money leaving an account between two dates (inclusive): its costs and debt plan payments. Money put
+ * Money leaving an account between two dates (inclusive): its costs and debt plan payments, less what others
+ * pay back for a shared bill (`paidBack` rows: negative; `bills()` leaves them out). Money put
  * aside (a WOF, tyres) or held in a month envelope (Gas) stays in the account, so it isn't here; see
  * `fundedOut`.
  */
@@ -38,6 +49,13 @@ export function outflows(b: Budget, accountId: string, from: ISODate, to: ISODat
   for (const item of b.items) {
     if (item.accountId !== accountId || isHeldInAccount(item)) continue;
     for (const date of itemDates(item, from, to, b.settings)) out.push({ date, amount: item.amount, name: item.name, itemId: item.id });
+  }
+  // Others' part of a shared bill (a flatmate's plan on a shared phone bill) comes in for it, on the bill's day. Already
+  // in this account before `from`: it's in the balance this starts from, so it isn't counted again.
+  for (const d of paidBackDues(b, accountId, from, to)) {
+    const got = arrivedHere(d);
+    if (got && got.date < from) continue;
+    out.push({ date: d.date, amount: -d.amount, name: d.who, itemId: d.item.id, paidBack: d.who });
   }
   for (const p of debtPaymentsIn(b, accountId, from, to)) {
     // Hold account (Misc bills): show the debt name so Accounts can note Gem Visa on the 21st.
