@@ -20,6 +20,7 @@ heading; and the Payday split pop-up (`#/accounts/deposits/<id>`; in code `Depos
 - `logic/`: account history and the payday-mode labels (its own README).
 
 ## Watch out for
+- In every bar here, money spent or paid is grey (`var(--line)`), never the account's colour: Food and gas's purple spent read as "paid back" beside a shared bill's purple.
 - The "To come" tile and figure include a held debt's payment (Gem Visa, before it's sent): it says "incl. Gem". Don't take it off the balance again.
 - Misc bills' "Spare … above the max" is what's left after bills *and* the set-asides' max (Haircut $60): the set-aside is full. `npm run inspect -- misc` prints both.
 - To check a bar part, tap it in a screenshot: `--click '.acct:has-text("Misc bills") .parts-bar button[aria-label^="Haircut"]' --only '.acct:has-text("Misc bills")'`.
