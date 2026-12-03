@@ -14,3 +14,8 @@ it('an export’s type code isn’t part of the shop: "BP" (bill payment) isn’
   // One shop, however the row was worded.
   expect(categorize('VT ACME GAMES').shop).toBe(categorize('Acme Games').shop);
 });
+
+it('Tasman stations are fuel, named by their town and nothing else ("Tasman Lincoln")', () => {
+  expect(categorize('Tasman Lincoln')).toMatchObject({ category: 'transport', shop: 'Fuel' });
+  expect(categorize('TASMAN FUEL LINCOLN Card number: 4111 **** **** 1234').shop).toBe('Fuel');
+});

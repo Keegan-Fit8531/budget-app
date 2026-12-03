@@ -11,6 +11,7 @@ Plain functions behind Insights (no React).
 - `split.test.ts`: accounts add up to pay; the view's scale.
 
 ## Watch out for
+- A fill the Gas envelopes miss: add the brand to `FUEL_SHOPS`. A pending card line has no merchant or category from the bank, only the station's brand and town ("Tasman Lincoln"), so the brand alone has to say fuel.
 - The numbers are worked out here, not by Gemini; Gemini only writes the words (what went well, what didn't, tips).
 - `engine/envelopeMatch.ts` uses `categorizeTxn` and `shopMap` to tell which purchases count against an envelope (Gas → fuel, Food → groceries). `FUEL_SHOPS` is the one list of fuel brands for both: a fuel station counted as food means its brand is missing there.
 - A rule matching a short word (`\bbp\b`) also matches an export's type code: ANZ's "BP" is a bill payment ("BP Kernel …" was counted as BP fuel). `cleanDescription` takes one code off first; test a new rule against an export row too.

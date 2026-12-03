@@ -18,7 +18,7 @@ export const CATEGORY_LABEL: Record<SpendCategory, string> = {
 };
 
 /** Fuel stations by brand (New Zealand). Also how Gas envelopes find fills (`engine/envelopeMatch.ts`). */
-export const FUEL_SHOPS = /z energy|\bmobil\b|\bbp\b|gull|caltex|waitomo|\bnpd\b|\bu-?go\b|gasoline alley|fuel/i;
+export const FUEL_SHOPS = /z energy|\bmobil\b|\bbp\b|gull|caltex|waitomo|\btasman\b|\bnpd\b|\bu-?go\b|gasoline alley|fuel/i;
 
 /**
  * The transaction type an ANZ export or statement puts before the payee, in capitals: "VT SPARK PAY MO" (card),
