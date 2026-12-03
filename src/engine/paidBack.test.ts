@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { billTracker } from './balances/billTracker';
 import { balanceOn } from './balances/estimate';
 import { bills, exactNeed } from './balances/outflows';
+import { depositFor } from './balances/deposits';
 import { paidBackDues, yourShare } from './paidBack';
 import { planFor } from './plan';
 import { periodContaining, shiftPeriod } from './periods';
@@ -21,7 +22,7 @@ const inFrom = (date: string, amount: number, description: string): Txn => ({ da
 function phone(balance: number, bothMoved = false) {
   const weekly = [inFrom('2026-12-01', 4000, 'A Smith Phone'), inFrom('2026-12-01', 3000, 'B Jones Phone')];
   const moved = [billTxns.fromWeekly('2026-12-01', 4000), ...(bothMoved ? [billTxns.fromWeekly('2026-12-01', 3000)] : [])];
-  const b = billsBudget([{ name: 'Phone', amount: 20000, start: '2026-01-05', paidBack: [{ who: 'Ana', amount: 4000 }, { who: 'Ben', amount: 3000 }] }],
+  const b = billsBudget([{ name: 'Telco', amount: 20000, start: '2026-01-05', paidBack: [{ who: 'Ana', amount: 4000 }, { who: 'Ben', amount: 3000 }] }],
     { weekly, bills: moved }, balance, TODAY);
   b.split = b.split.map((l) => (l.accountId === 'bills' ? { ...l, mode: 'exact' } : l));
   return b;
@@ -40,7 +41,7 @@ describe('a shared bill paid in full, with others paying back their part', () =>
   it('their money is never spare: moved in, it pays the bill; not moved yet, it’s waiting', () => {
     // $130 your share + Ana's $40 moved in = $170. Ben's $30 is still in Weekly allowance.
     const t = billTracker(phone(17000), 'bills', TODAY);
-    expect(t.rows.map((r) => [r.name, r.amount])).toEqual([['Phone', 20000]]);
+    expect(t.rows.map((r) => [r.name, r.amount])).toEqual([['Telco', 20000]]);
     expect(t.paidBack.map((d) => [d.who, d.seen?.where, d.seen?.accountId])).toEqual([['Ana', 'here', 'bills'], ['Ben', 'elsewhere', 'weekly']]);
     expect(t.waiting).toBe(3000);
     expect(t.spare).toBe(0);
@@ -77,5 +78,27 @@ describe('a shared bill paid in full, with others paying back their part', () =>
     b.items[0].paidBack = [{ who: 'Ana', amount: 4000 }, { who: 'Ben', amount: 'x' as unknown as number }];
     repairBudget(b);
     expect(b.items[0].paidBack).toEqual([{ who: 'Ana', amount: 4000 }]);
+  });
+});
+
+describe('a bill that comes out at more than planned (extra texts on the phone bill)', () => {
+  it('says how much more, and the next payday sends it', () => {
+    const b = phone(0, true);
+    b.accountTransactions!.bills.push(billTxns.out('2026-12-05', 21500, 'Telco Direct Debit'));
+    b.balances = { bills: { amount: 5500, asOf: '2026-12-06' } };
+    const t = billTracker(b, 'bills', '2026-12-06');
+    expect(t.over.map((o) => [o.row.name, o.paid - o.row.amount])).toEqual([['Telco', 1500]]);
+    expect(t.catchUp).toBe(true);
+    // $55 left after the $215 (it'd be $70 had it come out at $200): the next pay sends its $130 share less
+    // the $55, so $15 more than the $60 it would have sent.
+    const next = shiftPeriod(t.period, 1, b.settings);
+    expect(depositFor(b, 'bills', next, '2026-12-06')).toBe(13000 - 5500);
+  });
+
+  it('paid as planned: no warning', () => {
+    const b = phone(0, true);
+    b.accountTransactions!.bills.push(billTxns.out('2026-12-05', 20000, 'Telco Direct Debit'));
+    b.balances = { bills: { amount: 7000, asOf: '2026-12-06' } };
+    expect(billTracker(b, 'bills', '2026-12-06').over).toEqual([]);
   });
 });

@@ -21,6 +21,7 @@ What payday sends each account, and what's in each account over time. An account
 - `balances.test.ts`: frozen splits, payday morning before the deposit lands, the bill tracker. `buffer.test.ts`: the running-balance buffer. `outflows.test.ts`: Misc bills sends only each pay's need (leftover used, Gem paid off, a set-aside at its max).
 
 ## Watch out for
+- The tracker's `over` (a bill paid at more than planned; `catchUp`: the next payday sends the difference) counts only bills paid straight from the account. A bill on another account's card (Netflix on the Weekly allowance card) is made up by a transfer you choose, and others may pay part of it back, so it warned wrongly.
 - A debt held in another account (Gem in Misc bills) is handled across several files here: `features/debts/logic/held/README.md` says how.
 - These functions call each other a lot (deposits ↔ outflows ↔ steady ↔ projection). When you add one, put it in the file whose job it matches and import it directly from there.
 - The run cache relies on the store cloning the budget for each change. Don't mutate a budget in place and then expect fresh figures from the same object in the same render.
