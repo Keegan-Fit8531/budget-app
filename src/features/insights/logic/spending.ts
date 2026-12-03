@@ -17,8 +17,18 @@ export const CATEGORY_LABEL: Record<SpendCategory, string> = {
   government: 'Government and council', transfers: 'Transfers and payments', other: 'Other',
 };
 
-/** Fuel stations by brand (New Zealand). Also how Gas envelopes find fills (`engine/envelopeMatch.ts`). */
-export const FUEL_SHOPS = /z energy|\bmobil\b|\bbp\b|gull|caltex|waitomo|\btasman\b|\bnpd\b|\bu-?go\b|gasoline alley|fuel/i;
+/**
+ * Fuel stations by brand (New Zealand). Also how Gas envelopes find fills (`engine/envelopeMatch.ts`), tested on a
+ * description with its export code taken off. The majors (Z and Caltex, U-Go, BP, Mobil), the independents (Gull,
+ * NPD and their Astra Energy, Waitomo, Allied, GAS, Challenge, Tasman, Fern, McFall, McKeown, RD Petroleum), and
+ * any line saying fuel or petroleum. A pending card line is only the brand and the town ("Z Lincoln Rd",
+ * "GAS Lincoln"), so a short brand counts at the start of the line.
+ */
+export const FUEL_SHOPS = new RegExp([
+  /z energy|^z\s|\bcaltex\b|\bu-?go\b|\bbp\b|\bmobil\b|\bgull\b|\bnpd\b|astra energy/.source,
+  /waitomo|\ballied\b(?!\s*(?:pickfords|press|security|telesis))|gasoline alley|^gas\s|\bchallenge\b|\btasman\b/.source,
+  /fern (?:energy|fuels?)|mcfall|mckeown|petroleum|fuel/.source,
+].join('|'), 'i');
 
 /**
  * The transaction type an ANZ export or statement puts before the payee, in capitals: "VT SPARK PAY MO" (card),
@@ -26,7 +36,7 @@ export const FUEL_SHOPS = /z energy|\bmobil\b|\bbp\b|gull|caltex|waitomo|\btasma
  * Only one, and not BP's own stations: in "VT BP CONNECT" and "BP CONNECT" BP is the fuel brand. The bank
  * connection's rows have none ("Bp Connect …").
  */
-export const EXPORT_CODE = /^(?:VT|DD|DC|AP|AT|EP|IF|BP(?! (?:CONNECT|2GO|EXPRESS|FUEL)\b)) /;
+export const EXPORT_CODE = /^(?:VT|DD|DC|AP|AT|EP|IF|BP(?! (?:CONNECT|2GO|EXPRESS|FUEL|Connect|2go|Express|Fuel)\b)) /;
 
 /** Shop name patterns, in order (the first that matches wins), with a tidy name for the shop. */
 export const RULES: [RegExp, SpendCategory, string?][] = [
