@@ -4,6 +4,7 @@ import type { BillRow, BillTracker } from '../../engine/balances/billTracker';
 import type { Account, Budget } from '../../core/types';
 import { Disclosure, ShortList } from '../../ui/components';
 import { DateRow } from '../../ui/DetailParts';
+import { Icon } from '../../ui/Icon';
 
 // What the bank shows for an account's bills this pay (bank-connected accounts): how each bill was paid,
 // money to move back for a bill paid on another card, and money you moved in or out yourself.
@@ -33,6 +34,26 @@ export function ToMoveNotes({ budget, t }: { budget: Budget; t: BillTracker }) {
         <p className="small muted" key={`${m.row.name}-${m.row.date}`}>
           Move <b>{cash(m.amount)}</b> to {accName(budget, m.to)}: {m.row.name} came out on its card on {fmtShort(m.row.match!.txn!.date)}.
         </p>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Bills that came out at more than planned (a phone bill with extra texts): how much more, and that the account is
+ * short by it, or that the next payday sends it (an exact account tops up).
+ */
+export function OverNotes({ t, account }: { t: BillTracker; account: Account }) {
+  if (!t.over.length) return null;
+  return (
+    <>
+      {t.over.map(({ row, paid }) => (
+        <div className="alert small" role="status" key={`${row.name}-${row.date}`}>
+          <Icon name="alert" />
+          <span><b>{row.name} came out at {cash(paid)}</b>, {cash(paid - row.amount)} more than planned. {t.catchUp
+            ? <>{account.name} is under by it this pay; payday on {fmtShort(t.period.nextPayday)} sends it.</>
+            : <>{account.name} is under by it this pay.</>}</span>
+        </div>
       ))}
     </>
   );

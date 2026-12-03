@@ -6,7 +6,7 @@ import { fmtShort, ordinal, todayISO } from '../../core/dates';
 import { debtAdvice } from '../debts/logic/advice';
 import { accountEnvelopes, envelopeHeld, transferKey } from '../../engine/envelope';
 import { EnvelopeDetails, EnvelopeSummary } from './EnvelopeCards';
-import { MovesSummary, OtherMoves, ToMoveNotes, paidHow } from './BankSeen';
+import { MovesSummary, OtherMoves, OverNotes, ToMoveNotes, paidHow } from './BankSeen';
 import { SharedBillCards, withPaidBack } from './PaidBackCards';
 import { asideMaxes, asideSplit, hasSetAsides, isHeldInAccount } from '../../engine/setAside';
 import { AsideSpendsDetail, AsideSummary, asideColor } from './AsideCards';
@@ -198,6 +198,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
       )}
       {t.balanceKnown && <ToMoveNotes budget={budget} t={t} />}
       <SharedBillCards budget={budget} t={t} today={today} color={color} />
+      {t.balanceKnown && <OverNotes t={t} account={account} />}
 
       {toggle}
       <Collapse open={open} stacked><FlatDetails.Provider value>

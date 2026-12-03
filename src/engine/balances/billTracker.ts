@@ -3,6 +3,7 @@ import { periodContaining, shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
 import { type Outflow, bills } from './outflows';
 import { depositFor, depositSansBalance } from './deposits';
+import { topsUp } from './topUps';
 import { balanceToday, billKey, outByBalance } from './estimate';
 import { bankFed, checkKey, matchBills, otherMoves, outflowId, sameAmount, type BillMatch } from '../billMatch';
 import type { Account, Txn } from '../../core/types';
@@ -118,6 +119,12 @@ export interface BillTracker {
    */
   paidBack: PaidBackDue[];
   waiting: Cents;
+  /**
+   * Bills the bank shows paid from this account at more than planned this pay (a phone bill's direct debit with
+   * extra texts): each with what came out. Not one paid on another account's card: what's made up for it is moved by hand. `catchUp`: the account tops up (exact), so the next payday sends the difference.
+   */
+  over: { row: BillRow; paid: Cents }[];
+  catchUp: boolean;
   /** Balance less what's still to come out and what's to move across, plus others' money still to come in. */
   spare: Cents;
   /** The next payday's deposit and the bills it's for (the following period). */
@@ -221,6 +228,9 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
     toMove,
     moves: fed ? otherMoves(b, accountId, period.start, period.end, period.start, deposit, today).filter((m) => !backTxns.has(m.txn)) : [],
     paidBack: back, waiting,
+    over: rows.filter((r) => r.status === 'paid' && r.match?.txn && !r.match.shared && r.match.how === 'direct'
+      && -r.match.txn.amount > r.amount && !sameAmount(-r.match.txn.amount, r.amount)).map((row) => ({ row, paid: -row.match!.txn!.amount })),
+    catchUp: topsUp(b, accountId),
     spare: balance - toCome - owed + waiting,
     next: { period: nextPeriod, deposit: depositFor(b, accountId, nextPeriod, today), rows: bills(b, accountId, nextPeriod.start, nextPeriod.end) },
   };
