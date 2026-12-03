@@ -15,21 +15,24 @@ import { cleanDescription } from '../insights/logic/spending';
  * and a thin bar. A transfer out the app can't place is asked about here, since it needs an answer.
  * The explanation and what counted are in `EnvelopeDetails`, behind the card's Details.
  */
-export function EnvelopeSummary({ budget, account, envelopes, color, today }: {
-  budget: Budget; account: Account; envelopes: EnvelopeStatus[]; color: string; today: string;
+export function EnvelopeSummary({ budget, account, envelopes, today }: {
+  budget: Budget; account: Account; envelopes: EnvelopeStatus[]; today: string;
 }) {
   const unsorted = unsortedTransfers(budget, account.id, today);
   if (!envelopes.length) return null;
   return (
     <div className="stack gap-12">
       {unsorted.map((t) => <TransferQuestion key={transferKey(account.id, t)} budget={budget} account={account} t={t} envelopes={envelopes} />)}
-      {envelopes.map((e) => <EnvelopeRow key={e.item.id} e={e} color={color} />)}
+      {envelopes.map((e) => <EnvelopeRow key={e.item.id} e={e} />)}
     </div>
   );
 }
 
-/** "Food shop · this week        $150 of $200 left", over a thin spent / left bar. */
-function EnvelopeRow({ e, color }: { e: EnvelopeStatus; color: string }) {
+/**
+ * "Food shop · this week        $150 of $200 left", over a thin spent / left bar. Spent is grey, as paid bills are
+ * on the tracker: an account's colour (purple for Food and gas) read as "paid back" beside a shared bill's purple.
+ */
+function EnvelopeRow({ e }: { e: EnvelopeStatus }) {
   const span = spanWord(e.span);
   return (
     <div className="env-row">
@@ -42,7 +45,7 @@ function EnvelopeRow({ e, color }: { e: EnvelopeStatus; color: string }) {
       </div>
       {(e.budget > 0 || e.spent > 0) && (
         <PartsBar thin label={`${e.item.name} this ${span}`} parts={[
-          { label: `Spent this ${span}`, value: Math.min(e.spent, e.budget || e.spent), color: e.over ? 'var(--bad)' : color },
+          { label: `Spent this ${span}`, value: Math.min(e.spent, e.budget || e.spent), color: e.over ? 'var(--bad)' : 'var(--line)' },
           { label: `Left of ${cash(e.budget)}`, value: Math.max(0, e.left), color: 'var(--good)' },
           { label: `Over ${cash(e.budget)}`, value: e.over && e.budget > 0 ? -e.left : 0, color: 'var(--bad)' },
         ]} />

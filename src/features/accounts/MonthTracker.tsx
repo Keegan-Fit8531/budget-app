@@ -155,7 +155,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
 
   return (
     <>
-      <EnvelopeSummary budget={budget} account={account} envelopes={envelopes} color={color} today={today} />
+      <EnvelopeSummary budget={budget} account={account} envelopes={envelopes} today={today} />
 
       {!t.balanceKnown && (
         <div className="tip small stack gap-4">
