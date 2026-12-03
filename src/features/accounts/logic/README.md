@@ -11,6 +11,7 @@ Plain functions for accounts (no React).
 - `asideSpends.ts`: what money put aside was spent on (Car maintenance → $200 to Weekly allowance → NZ Transport there): `unsortedAsideSpends` (money out this pay to ask about; not money that came back within a week, and only on an account with no bills), `asideSpends` (your answers, `budget.asideSpends`, plus a capped cost's purchases found by shop: `engine/asideBought.ts`), `asideSpentSince`.
 - `asideSpends.test.ts`: the above.
 - `moneyFlow.ts`: `lastMonthFlow`, money out and in over 30 days for a card that isn't planned around (the pay account's): Spent leaves out money moved to your own accounts (`engine/transfers.ts`). `moneyFlow.test.ts`.
+- `sharedBills.ts`: a shared bill on the card (`engine/paidBack.ts`): `sharedBills` (each bill's whole amount, your share, each person's state: here / moved / missing once the bill is `FLAG_DAYS` (7) away / expected), `paidBackState`. `sharedBills.test.ts`.
 - `paydayModes.ts`: the labels and hints for the payday-amount choice (fixed / exact / steady / build up): `PAYDAY_MODE_LABEL`, `PAYDAY_MODE_HINT`.
 
 ## Watch out for
