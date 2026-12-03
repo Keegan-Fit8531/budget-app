@@ -94,7 +94,16 @@ export interface Item {
   monthEnvelope?: boolean;
   /** Older saves: the span that went with `monthEnvelope`. `tidy()` turns it into `envelope`; don't use it. */
   envelopeSpan?: EnvelopeSpan;
+  /**
+   * People who pay you back part of it each time (a flatmate's plan on a shared phone bill): `amount` is the whole bill,
+   * and their money counts as coming into this account for it, so payday sends only your share
+   * (`engine/paidBack.ts`). Ordinary costs only.
+   */
+  paidBack?: PaidBack[];
 }
+
+/** One person's part of a shared cost, sent to you each time it's due. */
+export interface PaidBack { who: string; amount: Cents }
 
 export type EnvelopeSpan = 'week' | 'fortnight' | 'month';
 

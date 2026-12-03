@@ -8,6 +8,7 @@ import type { DateRange, EnvelopeSpan, Frequency, Item } from '../core/types';
 import { Modal, ModalFoot } from '../ui/components';
 import { askConfirm } from '../ui/confirm';
 import { BreaksField, withDraft } from './BreaksField';
+import { PaidBackField, fromDrafts, toDrafts } from './PaidBackField';
 
 const FREQS: { v: Frequency; label: string }[] = [
   { v: 'once', label: 'One-off' },
@@ -43,6 +44,7 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
   const [under, setUnder] = useState(item?.envelopeUnder ? centsToInput(item.envelopeUnder) : '');
   const [breaks, setBreaks] = useState<DateRange[]>(item?.breaks ?? []);
   const [breakDraft, setBreakDraft] = useState<DateRange>({ from: '', to: '' });
+  const [backs, setBacks] = useState(() => toDrafts(item?.paidBack));
   const [err, setErr] = useState('');
 
   const cents = parseMoney(amount);
@@ -72,6 +74,9 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
     // Breaks (school holidays) only for an ordinary cost that repeats: money put aside isn't paid on dates.
     const offs = freq !== 'once' && !keep && !envOn ? withDraft(breaks, breakDraft) : [];
     if (typeof offs === 'string') return setErr(offs);
+    // Others' part of a shared bill: ordinary costs that repeat, like breaks.
+    const paidBack = freq !== 'once' && !keep && !envOn ? fromDrafts(backs, cents) : [];
+    if (typeof paidBack === 'string') return setErr(paidBack);
     const next: Item = {
       ...item, // keep anything this form doesn't edit
       id: item?.id ?? newId(), name: name.trim(), amount: cents, frequency: freq, start,
@@ -83,8 +88,10 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
       ...(cap ? { maxSaved: cap } : {}),
       ...(limit ? { envelopeUnder: limit } : {}),
       ...(offs.length ? { breaks: offs } : {}),
+      ...(paidBack.length ? { paidBack } : {}),
     };
     if (!offs.length) delete next.breaks;
+    if (!paidBack.length) delete next.paidBack;
     if (!cap) delete next.maxSaved;
     if (!limit) delete next.envelopeUnder;
     if (!keep) delete next.setAside;
@@ -199,6 +206,9 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
 
       {freq !== 'once' && !keep && !envOn && (
         <BreaksField breaks={breaks} onChange={setBreaks} draft={breakDraft} onDraft={(d) => { setBreakDraft(d); setErr(''); }} end={end} onEnd={setEnd} />
+      )}
+      {freq !== 'once' && !keep && !envOn && (
+        <PaidBackField drafts={backs} onChange={(d) => { setBacks(d); setErr(''); }} total={cents} />
       )}
 
       <label className="field">{keep || envOn ? 'Kept in' : 'Comes out of'}

@@ -6,11 +6,12 @@ import { AccountEditModal } from './AccountEdit';
 import { TransactionList } from '../../shared/Transactions';
 import { DayPicker, useDayView } from '../../shared/DayPicker';
 import { Icon } from '../../ui/Icon';
-import { MonthTracker, PayProjectionView } from './MonthTracker';
+import { MonthTracker } from './MonthTracker';
+import { PayProjectionView } from './PayProjection';
 import { fmtDay, fmtShort, monthName, todayISO } from '../../core/dates';
 import { balanceOn, balanceToday, forecastBalances } from '../../engine/balances/estimate';
 import { depositFor } from '../../engine/balances/deposits';
-import { outflows } from '../../engine/balances/outflows';
+import { bills } from '../../engine/balances/outflows';
 import { periodContaining, shiftPeriod, type Period } from '../../engine/periods';
 import { cash, parseMoney } from '../../core/money';
 import { moveAmong } from '../../core/order';
@@ -150,7 +151,7 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
   // "In the account" (a bill dated today may not have left the bank yet, so it's still to come).
   const now = balanceToday(budget, a.id, today);
   const shown = view ? balanceOn(budget, a.id, day, today) : now;
-  const dueToday = !view && outflows(budget, a.id, today, today).length > 0;
+  const dueToday = !view && bills(budget, a.id, today, today).length > 0;
   const estimated = !view && entry && entry.asOf !== today;
 
   const forecast = entry ? forecastBalances(budget, a.id, 6, today) : [];

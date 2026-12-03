@@ -1,7 +1,8 @@
 import { ordinal, todayISO, type ISODate } from '../core/dates';
 import { balanceOn } from './balances/estimate';
 import { depositFor } from './balances/deposits';
-import { exactNeed, keepsBuffer, modeOf } from './balances/outflows';
+import { exactNeed, keepsBuffer, modeOf, outflows } from './balances/outflows';
+import { yourShare } from './paidBack';
 import { freezePaySplit } from './balances/freeze';
 import { topsUp } from './balances/topUps';
 import { accountHasPlans, debtPaymentsIn, heldDebtPaymentsIn, isHoldDisplayAccount } from '../features/debts/logic/funding';
@@ -121,7 +122,9 @@ export function planFor(b: Budget, period: Period, today: ISODate = todayISO()):
     dues.sort((x, y) => x.date.localeCompare(y.date));
     // The pay's list of payments leaves out what's only put aside or held in a month envelope.
     allDues.push(...dues.filter((d) => !isHeldInAccount(d.item)));
-    const need = dues.reduce((s, d) => s + d.item.amount, 0);
+    // Less what others pay back for a shared bill (a flatmate's part of a shared phone bill): it comes in, so payday needn't send it.
+    const back = outflows(b, account.id, period.start, period.end).filter((o) => o.paidBack).reduce((s, o) => s + o.amount, 0);
+    const need = dues.reduce((s, d) => s + d.item.amount, 0) + back;
     // …then what payday sends: the same amount the balance projections use (one source of truth).
     const funded = account.id === payId ? 0 : depositFor(b, account.id, period, today);
     const hasCosts = items.length > 0 || accountHasPlans(b, account.id) || accountHasGoals(b, account.id)
@@ -184,12 +187,12 @@ export function averageNeed(b: Budget, accountId: string): Cents {
   // Costs with a skip-near-payday rule or breaks (school holidays): count the real dates over the next 12
   // pays. (Held-in-account costs never skip: the line below counts each at its average per month.)
   const dated = (i: Item) => !isHeldInAccount(i) && (!!i.skipIfWithin || !!i.breaks?.length);
-  let items = mine.filter((i) => !dated(i)).reduce((s, i) => s + convert(i.amount, i.frequency, 'month'), 0);
+  let items = mine.filter((i) => !dated(i)).reduce((s, i) => s + convert(yourShare(i), i.frequency, 'month'), 0);
   const skippy = mine.filter(dated);
   if (skippy.length) {
     const first = periodContaining(todayISO(), b.settings);
     const last = shiftPeriod(first, 11, b.settings);
-    const total = skippy.reduce((s, i) => s + i.amount * itemDates(i, first.start, last.end, b.settings).length, 0);
+    const total = skippy.reduce((s, i) => s + yourShare(i) * itemDates(i, first.start, last.end, b.settings).length, 0);
     items += Math.round(total / 12);
   }
   // Debts: average of the next 12 pays' plan payments. Savings: the per-pay amount goals need.
