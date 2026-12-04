@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { fmtShort, todayISO } from '../../core/dates';
 import { cash, parseMoney } from '../../core/money';
 import { SYNCED } from '../../services/bank/BankCard';
+import { ItemModal } from '../../shared/ItemModal';
 import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
 import { Modal, ModalFoot } from '../../ui/components';
@@ -85,6 +87,10 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
   const { budget, update } = useBudget();
   const today = todayISO();
   const [asking, setAsking] = useState<string>();
+  // "Change its date": a bill that hasn't come out may be set on the wrong day (or year), not unpaid.
+  const [editing, setEditing] = useState<string>();
+  const editItem = budget.items.find((i) => i.id === editing);
+  const dated = (c: BillCheck) => c.kind === 'late' && budget.items.some((i) => i.id === c.itemId);
   const answer = (c: BillCheck, change: boolean, ask?: Ask, amount?: number) => update((b) => {
     if (change) c.apply?.run(b);
     if (ask && amount !== undefined) ask.run(b, amount);
@@ -122,6 +128,7 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
                             {c.apply && <button className="btn small primary" onClick={() => answer(c, true)}>{c.apply.label}</button>}
                             {c.skip && <button className={`btn small${c.apply ? ' ghost' : c.asks ? ' primary' : ''}`} onClick={() => answer(c, false)}>{c.skip}</button>}
                             {c.asks?.map((a, i) => <button key={a.label} className="btn small" onClick={() => setAsking(`${c.key}#${i}`)}>{a.label}</button>)}
+                            {dated(c) && <button className="btn small ghost" onClick={() => setEditing(c.itemId)}>Change its date</button>}
                           </div>
                         );
                       })()}
@@ -150,6 +157,7 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
           <ModalFoot>
             <button className="btn" onClick={close}>{checks.length ? 'Later' : 'Close'}</button>
           </ModalFoot>
+          {editItem && createPortal(<ItemModal item={editItem} checkDate onClose={() => setEditing(undefined)} />, document.body)}
         </div>
       )}
     </Modal>

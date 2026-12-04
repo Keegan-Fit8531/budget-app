@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemDates, occurrences, skippedDates } from './occurrences';
+import { goneThisPay, itemDates, occurrences, skippedDates } from './occurrences';
 import type { Settings } from '../core/types';
 
 const s: Settings = { paydayDay: 19, saturday: 'friday', sunday: 'monday', expectedPay: 0, payAccountId: 'x', rule: { name: '50/30/20', needs: 50, wants: 30, savings: 20 } };
@@ -41,5 +41,18 @@ describe('skip it when it lands close to payday', () => {
     expect(itemDates(item, '2026-11-01', '2026-12-31', s)).toContain('2026-12-09');
     expect(itemDates(item, '2026-11-01', '2026-12-31', s)).not.toContain('2026-12-16');
     expect(itemDates({ ...item, skipIfWithin: 1 }, '2026-11-01', '2026-12-31', s)).toContain('2026-12-16');
+  });
+});
+
+describe('goneThisPay: a first date that puts a payment in the past', () => {
+  // This pay runs Thu 19 Nov to Thu 17 Dec 2026.
+  it('a monthly bill on the 20th typed with last year\'s year was due 20 Nov; its next is 20 Dec', () => {
+    expect(goneThisPay({ frequency: 'monthly', start: '2025-12-20' }, '2026-12-05', s)).toEqual({ gone: ['2026-11-20'], next: '2026-12-20' });
+  });
+  it('one starting next month has nothing gone', () => {
+    expect(goneThisPay({ frequency: 'monthly', start: '2026-12-20' }, '2026-12-05', s)).toEqual({ gone: [], next: '2026-12-20' });
+  });
+  it('nothing is gone on payday itself', () => {
+    expect(goneThisPay({ frequency: 'weekly', start: '2026-11-05' }, '2026-11-19', s).gone).toEqual([]);
   });
 });
