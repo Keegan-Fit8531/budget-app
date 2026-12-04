@@ -202,7 +202,7 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
       out.push({
         key: checkKey('paid', id, r.date), kind: 'late', accountId: acc.id, itemId: id, seen: [],
         title: `${r.name} hasn't come out`,
-        detail: `${cash(r.amount)} was due ${fmtShort(r.date)}, but no account shows it yet, so it's still counted as to come out of ${acc.name}. If it's been paid some other way, say so.`,
+        detail: `${cash(r.amount)} was due ${fmtShort(r.date)}, but no account shows it yet, so it's still counted as to come out of ${acc.name}. If it's been paid some other way, say so; if it isn't due yet, change its date.`,
         skip: 'It’s been paid',
       });
     }

@@ -66,3 +66,14 @@ export function skippedDates(item: Dated & Pick<Item, 'skipIfWithin'>, from: ISO
   const skip = item.skipIfWithin;
   return skip ? occurrences(item, from, to).filter((d) => daysToPayday(d, s) <= skip) : [];
 }
+
+/**
+ * A repeating cost's dates already gone in this pay (payday to yesterday), and its next date from today.
+ * The cost pop-up warns with these when a new first date puts a payment in the past (20 Dec typed with last
+ * year's year): the bank won't show one, so the Accounts bill check would ask if it has been paid.
+ */
+export function goneThisPay(item: Dated & Pick<Item, 'skipIfWithin'>, today: ISODate, s: Settings): { gone: ISODate[]; next?: ISODate } {
+  const period = periodContaining(today, s);
+  const gone = today > period.start ? itemDates(item, period.start, addDays(today, -1), s) : [];
+  return { gone, next: itemDates(item, today, addDays(today, 400), s)[0] };
+}

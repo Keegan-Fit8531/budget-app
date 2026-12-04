@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { convert } from '../engine/frequency';
 import { envelopeBudget, setAsidePerPay, spanWord } from '../engine/setAside';
-import { addDays, todayISO, weekday, WEEKDAY_NAMES } from '../core/dates';
+import { addDays, fmtShort, todayISO, weekday, WEEKDAY_NAMES } from '../core/dates';
+import { goneThisPay } from '../engine/occurrences';
 import { amountError, cash, centsToInput, parseMoney } from '../core/money';
 import { newId, useBudget } from '../state/store';
 import type { DateRange, EnvelopeSpan, Frequency, Item } from '../core/types';
@@ -24,7 +25,8 @@ const SPANS: { v: EnvelopeSpan; label: string }[] = [
   { v: 'month', label: 'Pay (monthly)' },
 ];
 
-export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId?: string; onClose: () => void }) {
+/** `checkDate`: opened from the bill check's "hasn't come out", so the date warning shows before it's changed. */
+export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item; accountId?: string; checkDate?: boolean; onClose: () => void }) {
   const { budget, update } = useBudget();
   const accounts = budget.accounts.filter((a) => !a.archived && a.kind === 'bank');
   const [name, setName] = useState(item?.name ?? '');
@@ -53,6 +55,11 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
   const envOn = envelope && freq !== 'once';
   const weekly = freq === 'weekly' && !keep && !envOn;
   const span: EnvelopeSpan = spanPick ?? (freq === 'weekly' ? 'week' : freq === 'fortnightly' ? 'fortnight' : 'month');
+  // A new first date that puts a payment earlier in this pay (20 Dec with last year's year): the bank won't
+  // show it, so the bill check would ask if it's been paid. Say so, and offer its next date instead.
+  const early = freq !== 'once' && !keep && !envOn && start && (checkDate || start !== item?.start)
+    ? goneThisPay({ frequency: freq, start, end: end || undefined, breaks }, todayISO(), budget.settings) : undefined;
+  const withYear = (d: string) => `${fmtShort(d)} ${d.slice(0, 4)}`;
 
   function save() {
     if (!name.trim()) return setErr('Enter a name.');
@@ -198,6 +205,15 @@ export function ItemModal({ item, accountId, onClose }: { item?: Item; accountId
           </label>
         )}
       </div>
+      {early?.gone.length && early.next ? (
+        <div className="tip small" role="status">
+          <span>
+            Starting {withYear(start)}, it was due {fmtShort(early.gone[early.gone.length - 1])}, earlier this pay, so it counts as still to come out until the bank shows it.
+            {' '}If the first one is still to come, start it on {withYear(early.next)}.
+            {' '}<button type="button" className="btn small" onClick={() => setStart(early.next!)}>Start {withYear(early.next)}</button>
+          </span>
+        </div>
+      ) : null}
       {keep ? <p className="small muted">Starts on the first payday on or after this date.</p> : null}
       {envOn && span === 'month' ? <p className="small muted">Budget runs payday to payday. Leftover when the next pay comes is spare to spend on yourself.</p> : null}
       {envOn && span !== 'month' && start ? <p className="small muted">Each {span} runs {WEEKDAY_NAMES[weekday(start)]} to {span === 'fortnight' ? 'the ' : ''}{WEEKDAY_NAMES[weekday(addDays(start, -1))]}{span === 'fortnight' ? ' after next' : ''}, counting from this date. Leftover when it ends is spare to spend on yourself.</p> : null}
