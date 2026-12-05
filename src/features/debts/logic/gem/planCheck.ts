@@ -1,7 +1,7 @@
 import { addDays, diffDays, fmtShort, type ISODate } from '../../../../core/dates';
 import { cash } from '../../../../core/money';
 import type { Budget, Cents, Debt, DebtPlan } from '../../../../core/types';
-import { refitPlans, tidy } from './cardPlans';
+import { beforeTransfers, PLAN_MIN, refitPlans, tidy } from './cardPlans';
 import { gemPlanEnds, gemPlanType } from './gem';
 
 // ---------------------------------------------------------------------------------------------
@@ -11,8 +11,6 @@ import { gemPlanEnds, gemPlanType } from './gem';
 // corrects) its plan, and can be undone.
 // ---------------------------------------------------------------------------------------------
 
-/** Gem puts purchases of this much or more on a plan. */
-export const PLAN_MIN: Cents = 25000;
 /** Purchases older than this aren't asked about: any plan on them has finished. */
 const LOOK_BACK_DAYS = 2 * 365;
 /** Gem moves a purchase onto a 6-month plan within a few days: don't ask before then. */
@@ -51,7 +49,8 @@ export function planQuestions(b: Budget, today: ISODate): PlanQuestion[] {
   for (const debt of b.debts ?? []) {
     if (debt.rules !== 'gem') continue;
     const txns = debt.transactions ?? [];
-    const moved = (t: { date: ISODate; amount: Cents }) => txns.some((x) => /plan transfer in/i.test(x.description) && x.date >= t.date && x.date <= addDays(t.date, 30) && movedBy(txns, x, t));
+    // From before the bank showed plan transfers: on its month's plan (`cardPlans.ts`).
+    const moved = (t: { date: ISODate; amount: Cents }) => beforeTransfers(debt, t.date) || txns.some((x) => /plan transfer in/i.test(x.description) && x.date >= t.date && x.date <= addDays(t.date, 30) && movedBy(txns, x, t));
     const candidates = [
       ...txns.filter((t) => diffDays(t.date, today) >= POSTED_WAIT).map((t) => ({ ...t, pending: false })),
       ...(debt.pending ?? []).filter((t) => diffDays(t.date, today) >= PENDING_WAIT).map((t) => ({ ...t, pending: true })),

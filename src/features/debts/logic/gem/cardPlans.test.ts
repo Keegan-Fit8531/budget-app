@@ -31,6 +31,18 @@ describe('Gem plans from the card’s own transactions', () => {
     expect(JSON.stringify(g.plans)).toBe(once);
   });
 
+  it('a $250+ purchase from before the card’s first plan transfer joins its statement month’s plan', () => {
+    const b = linked();
+    const g = debt(b, 'gem');
+    // Bought on 2 Sep (Aug–Sep statement month), before the bank showed plan transfers.
+    const txns = [tx('o', '2026-09-02', 'TYRE SHOP AUCKLAND NZ', -500), ...moved('1', '2026-11-10', '2026-11-13', 300)];
+    applyBank(b, { accounts: [{ ...card, balance: -2900 }], transactions: txns }, b.bankLinks!, '2026-11-16');
+    expect(g.plans.filter((p) => p.id.startsWith('card-'))).toEqual([
+      expect.objectContaining({ name: 'Purchases from Aug 2026 – Sep 2026', original: 50000, ends: '2027-02-20' }),
+      expect.objectContaining({ name: 'Purchases from Oct 2026 – Nov 2026', original: 30000, ends: '2027-04-20' }),
+    ]);
+  });
+
   it('a special deal (posted without a plan transfer, still pending) is owed but left as you set it', () => {
     const b = linked();
     const g = debt(b, 'gem');
