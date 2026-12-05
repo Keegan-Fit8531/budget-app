@@ -120,8 +120,9 @@ export function planFor(b: Budget, period: Period, today: ISODate = todayISO()):
       breakdown.push({ item, count: 1 });
     }
     dues.sort((x, y) => x.date.localeCompare(y.date));
-    // The pay's list of payments leaves out what's only put aside or held in a month envelope.
-    allDues.push(...dues.filter((d) => !isHeldInAccount(d.item)));
+    // The pay's list of payments leaves out what's only put aside or held in a month envelope, and a held
+    // debt's own copy of its payments (Gem Visa's plans): they're listed once, from the account holding them.
+    if (!isHoldDisplayAccount(b, account.id)) allDues.push(...dues.filter((d) => !isHeldInAccount(d.item)));
     // Less what others pay back for a shared bill (a flatmate's part of a shared phone bill): it comes in, so payday needn't send it.
     const back = outflows(b, account.id, period.start, period.end).filter((o) => o.paidBack).reduce((s, o) => s + o.amount, 0);
     const need = dues.reduce((s, d) => s + d.item.amount, 0) + back;
