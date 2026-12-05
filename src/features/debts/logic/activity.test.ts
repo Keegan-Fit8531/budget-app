@@ -11,6 +11,10 @@ describe('a debt card’s activity', () => {
     // Afterpay counts instalments instead.
     expect(planProgress({ ...plan, type: 'afterpay' }, '2026-11-22')).toEqual({ paid: 20000, total: 200000 });
     expect(monthsUntil('2026-11-22', '2026-11-22')).toBe(0);
+    // Gem counts the statement months after this one, as its "My plans" does.
+    expect(planProgress({ ...plan, months: 6, ends: '2027-05-20' }, '2026-12-06', undefined, true).monthsLeft).toBe(5);
+    expect(planProgress({ ...plan, months: 36, ends: '2029-09-20' }, '2026-12-06', undefined, true).monthsLeft).toBe(33);
+    expect(planProgress({ ...plan, months: 60, ends: '2031-12-20' }, '2026-12-06', undefined, true).monthsLeft).toBe(60);
   });
 
   it('a payment from the bank is pending until the card shows it, then received', () => {

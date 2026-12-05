@@ -55,14 +55,12 @@ export function gemCycleEndOnOrAfter(from: ISODate): ISODate {
 }
 
 /**
- * When a Gem plan with `monthsLeft` remaining months ends: the Nth Gem cycle-end
- * on or after today (Gem resets its month on the 20th).
+ * When a Gem plan ends: `months` statement months (21st–20th) after the one `from` is in, not counting
+ * that one. Gem's "My plans": moved on 17 Nov, a 6-month plan expires 20 May; "33 of 36 months remaining"
+ * in December ends 20 Sep, three years on.
  */
-export function gemEndsFromMonthsLeft(today: ISODate, monthsLeft: number): ISODate {
-  const n = Math.max(1, Math.round(monthsLeft));
-  let end = gemCycleEndOnOrAfter(today);
-  for (let i = 1; i < n; i++) end = addMonths(end, 1);
-  return end;
+export function gemEndsFromMonthsLeft(from: ISODate, months: number): ISODate {
+  return addMonths(gemCycleEndOnOrAfter(from), Math.max(1, Math.round(months)));
 }
 
 /** 1st, 2nd, 3rd, 4th … 21st, 22nd … */

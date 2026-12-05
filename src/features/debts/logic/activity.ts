@@ -1,4 +1,4 @@
-import { addDays, addMonths, diffDays, type ISODate } from '../../../core/dates';
+import { addDays, addMonths, diffDays, gemCycleEndOnOrAfter, type ISODate } from '../../../core/dates';
 import { depositFor } from '../../../engine/balances/deposits';
 import { paySplitLocked } from '../../../engine/balances/freeze';
 import { firstBudgetPay, periodContaining, shiftPeriod } from '../../../engine/periods';
@@ -29,13 +29,17 @@ export function monthsUntil(from: ISODate, to: ISODate): number {
 
 export interface PlanProgress { paid: Cents; total: Cents; months?: number; monthsLeft?: number }
 
-/** A plan's progress: what's been paid of what it was, and (for a plan with a length) how many months are left. */
-export function planProgress(p: DebtPlan, today: ISODate, end?: ISODate): PlanProgress {
+/**
+ * A plan's progress: what's been paid of what it was, and (for a plan with a length) how many months are left.
+ * Gem (`gem`) counts its statement months after the one we're in, as its "My plans" does ("5 of 6 months
+ * remaining" on 6 Dec for a plan ending 20 May): the inverse of `core/dates.ts` → `gemEndsFromMonthsLeft`.
+ */
+export function planProgress(p: DebtPlan, today: ISODate, end?: ISODate, gem = false): PlanProgress {
   const paid = Math.max(0, p.original - p.remaining);
   const ends = p.type === 'afterpay' || p.type === 'balance' ? undefined : p.ends ?? end;
   if (!ends) return { paid, total: p.original };
   const months = p.months ?? monthsUntil(p.purchaseDate, ends);
-  return { paid, total: p.original, months, monthsLeft: Math.min(months, monthsUntil(today, ends)) };
+  return { paid, total: p.original, months, monthsLeft: Math.min(months, monthsUntil(gem ? gemCycleEndOnOrAfter(today) : today, ends)) };
 }
 
 /** A payment seen leaving the bank only counts as on its way for this long; after that it has no status. */

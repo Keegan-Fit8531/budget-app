@@ -23,7 +23,7 @@ export function DebtPlans({ debt: d, schedules, period, onEdit }: { debt: Debt; 
         {shown.map((sch) => {
           const p = sch.plan;
           const next = sch.payments.find((x) => x.date >= period.start);
-          const prog = planProgress(p, at, sch.deadline);
+          const prog = planProgress(p, at, sch.deadline, d.rules === 'gem');
           const done = p.original > 0 ? Math.max(0, Math.min(100, (prog.paid / p.original) * 100)) : 0;
           const label = next && p.instalments?.find((i) => i.date === next.date)?.label;
           return (

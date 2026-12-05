@@ -18,13 +18,13 @@ describe('Gem plans from the card’s own transactions', () => {
     const txns = [...moved('1', '2026-11-10', '2026-11-13', 300), ...moved('2', '2026-11-12', '2026-11-15', 400), tx('c', '2026-11-12', 'CAFE', -20)];
     applyBank(b, { accounts: [{ ...card, balance: -2800 }], transactions: txns }, b.bankLinks!, '2026-11-16');
     const month = g.plans.filter((p) => p.id.startsWith('card-'));
-    expect(month).toEqual([expect.objectContaining({ name: 'Purchases from Oct 2026 – Nov 2026', type: 'interest-free', months: 6, original: 70000, remaining: 70000, purchaseDate: '2026-11-10', ends: '2027-04-20' })]);
+    expect(month).toEqual([expect.objectContaining({ name: 'Purchases from Oct 2026 – Nov 2026', type: 'interest-free', months: 6, original: 70000, remaining: 70000, purchaseDate: '2026-11-10', ends: '2027-05-20' })]);
     // Another moved that month joins it; one bought before the 20th but moved after it is next month's plan.
     const more = [...txns, ...moved('3', '2026-11-16', '2026-11-19', 250), ...moved('4', '2026-11-19', '2026-11-22', 100)];
     applyBank(b, { accounts: [{ ...card, balance: -3150 }], transactions: more }, b.bankLinks!, '2026-11-22');
     expect(g.plans.filter((p) => p.id.startsWith('card-'))).toEqual([
       expect.objectContaining({ name: 'Purchases from Oct 2026 – Nov 2026', original: 95000, remaining: 95000 }),
-      expect.objectContaining({ name: 'Purchases from Nov 2026 – Dec 2026', original: 10000, remaining: 10000, ends: '2027-05-20' }),
+      expect.objectContaining({ name: 'Purchases from Nov 2026 – Dec 2026', original: 10000, remaining: 10000, ends: '2027-06-20' }),
     ]);
     const once = JSON.stringify(g.plans);
     applyBank(b, { accounts: [{ ...card, balance: -3150 }], transactions: more }, b.bankLinks!, '2026-11-22');
@@ -34,12 +34,12 @@ describe('Gem plans from the card’s own transactions', () => {
   it('a $250+ purchase from before the card’s first plan transfer joins its statement month’s plan', () => {
     const b = linked();
     const g = debt(b, 'gem');
-    // Bought on 2 Sep (Aug–Sep statement month), before the bank showed plan transfers.
-    const txns = [tx('o', '2026-09-02', 'TYRE SHOP AUCKLAND NZ', -500), ...moved('1', '2026-11-10', '2026-11-13', 300)];
+    // Bought on 25 Jul (Jul–Aug statement month), before the bank showed plan transfers.
+    const txns = [tx('o', '2026-07-25', 'TYRE SHOP AUCKLAND NZ', -500), ...moved('1', '2026-11-10', '2026-11-13', 300)];
     applyBank(b, { accounts: [{ ...card, balance: -2900 }], transactions: txns }, b.bankLinks!, '2026-11-16');
     expect(g.plans.filter((p) => p.id.startsWith('card-'))).toEqual([
-      expect.objectContaining({ name: 'Purchases from Aug 2026 – Sep 2026', original: 50000, ends: '2027-02-20' }),
-      expect.objectContaining({ name: 'Purchases from Oct 2026 – Nov 2026', original: 30000, ends: '2027-04-20' }),
+      expect.objectContaining({ name: 'Purchases from Jul 2026 – Aug 2026', original: 50000, ends: '2027-02-20' }),
+      expect.objectContaining({ name: 'Purchases from Oct 2026 – Nov 2026', original: 30000, ends: '2027-05-20' }),
     ]);
   });
 
@@ -69,7 +69,7 @@ describe('Gem plans from the card’s own transactions', () => {
   it('one plan per purchase from an older sync becomes the month’s one plan, with its payments', () => {
     const b = linked();
     const g = debt(b, 'gem');
-    const plan = (id: string, date: string, amount: number, left: number) => ({ id, name: id, type: 'interest-free' as const, months: 6, original: amount, remaining: left, asOf: '2026-11-16', purchaseDate: date, ends: '2027-04-20' });
+    const plan = (id: string, date: string, amount: number, left: number) => ({ id, name: id, type: 'interest-free' as const, months: 6, original: amount, remaining: left, asOf: '2026-11-16', purchaseDate: date, ends: '2027-05-20' });
     g.plans.push(plan('card-a', '2026-11-10', 30000, 20000), plan('card-b', '2026-11-12', 40000, 40000));
     g.paid = [{ date: '2026-11-21', amount: 5000, name: 'card-b', planId: 'card-b' }];
     const txns = [...moved('1', '2026-11-10', '2026-11-13', 300), ...moved('2', '2026-11-12', '2026-11-15', 400)];
@@ -86,7 +86,7 @@ describe('Gem plans from the card’s own transactions', () => {
     const pending = [{ account: 'c9', date: '2026-11-14', description: 'TV SHOP', amount: -1000, merchant: null }];
     // Owed $3,300: $100 less than the plans, so $100 has been paid off the new month's plan.
     applyBank(b, { accounts: [{ ...card, balance: -2300 }], transactions: moved('1', '2026-11-10', '2026-11-13', 300), pending }, b.bankLinks!, '2026-11-16');
-    expect(g.plans.map((p) => [p.id, p.remaining])).toEqual([['g1', 120000], ['g2', 90000], ['tv', 100000], ['card-2027-04-20', 20000]]);
+    expect(g.plans.map((p) => [p.id, p.remaining])).toEqual([['g1', 120000], ['g2', 90000], ['tv', 100000], ['card-2027-05-20', 20000]]);
     const once = JSON.stringify(g.plans);
     applyBank(b, { accounts: [{ ...card, balance: -2300 }], transactions: moved('1', '2026-11-10', '2026-11-13', 300), pending }, b.bankLinks!, '2026-11-16');
     expect(JSON.stringify(g.plans)).toBe(once);
@@ -104,7 +104,7 @@ describe('Gem plans from the card’s own transactions', () => {
     // Gem split it differently: its "My plans" says $500 and $100.
     upload(b, gemStatement('2026-11-25', [
       { planId: 'g1', remaining: '1200.00', ends: '2027-01-20' }, { planId: 'g2', remaining: '900.00', ends: '2027-03-20' },
-      { planId: 'card-2027-04-20', remaining: '500.00', ends: '2027-04-20' }, { planId: 'card-2027-05-20', remaining: '100.00', ends: '2027-05-20' },
+      { planId: 'card-2027-05-20', remaining: '500.00', ends: '2027-05-20' }, { planId: 'card-2027-06-20', remaining: '100.00', ends: '2027-06-20' },
     ], '2700.00'), '2026-11-25');
     expect(left()).toEqual([50000, 10000]);
     sync(2700);

@@ -1,7 +1,7 @@
 import { addDays, diffDays, fmtShort, type ISODate } from '../../../../core/dates';
 import { cash } from '../../../../core/money';
-import type { Budget, Cents, Debt, DebtPlan } from '../../../../core/types';
-import { beforeTransfers, PLAN_MIN, refitPlans, tidy } from './cardPlans';
+import type { Budget, Cents, DebtPlan } from '../../../../core/types';
+import { beforeTransfers, PLAN_MIN, planForPurchase, refitPlans, tidy } from './cardPlans';
 import { gemPlanEnds, gemPlanType } from './gem';
 
 // ---------------------------------------------------------------------------------------------
@@ -26,9 +26,7 @@ export interface PlanQuestion {
 const keyOf = (date: ISODate, amount: Cents) => `${date}|${amount}`;
 const TRANSFER = /plan transfer/i;
 
-/** The plan here that's for a purchase: the same amount, bought within a few days. */
-const planFor = (debt: Debt, date: ISODate, amount: Cents) =>
-  debt.plans.find((p) => p.original === amount && Math.abs(diffDays(p.purchaseDate, date)) <= 5);
+const planFor = planForPurchase;
 
 /**
  * True when plan transfer `x` moved purchase `t`: the same amount, or (Gem moves a month's purchases in one
