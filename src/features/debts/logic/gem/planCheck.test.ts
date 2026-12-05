@@ -20,6 +20,8 @@ describe('Plan check: big Gem purchases the bank can’t say the plan of', () =>
       // No transfer: a special deal, or an older 6-month plan.
       { date: '2026-07-26', description: 'IN STORE PURCHASE', amount: -30000 },
       { date: '2026-07-06', description: 'BIKE SHOP', amount: -50000 },
+      // Before the card's first plan transfer (the bank didn't show them yet): its month's 6-month plan, never asked about.
+      { date: '2026-03-02', description: 'TYRE SHOP', amount: -40000 },
       // Too small, and too recent for Gem to have moved it yet.
       { date: '2026-11-12', description: 'CAFE', amount: -2000 },
       { date: '2026-11-21', description: 'SHOE SHOP', amount: -26000 },

@@ -16,15 +16,29 @@ import { fitPlansToBalance } from '../payments';
 
 const GEM_PLAN_MONTHS = 6;
 const TRANSFER = /plan transfer/i;
+/** Gem puts purchases of this much or more on a plan. */
+export const PLAN_MIN: Cents = 25000;
+
+/**
+ * True for a purchase from before the bank showed this card's plan transfers (over 30 days before its first,
+ * so no transfer can have moved it): it's taken as on its statement month's 6-month plan (Gem's usual), not
+ * asked about in Plan check. A card with no transfers yet has none of these.
+ */
+export function beforeTransfers(debt: Debt, date: ISODate): boolean {
+  const first = (debt.transactions ?? []).filter((t) => TRANSFER.test(t.description)).map((t) => t.date).sort()[0];
+  return !!first && date < addDays(first, -30);
+}
 
 /** A purchase moved onto a plan: bought on `date`, moved on `moved` (which decides the plan it joins). */
 export interface CardPlanPurchase { name: string; date: ISODate; moved: ISODate; amount: Cents }
 
-/** The purchases a card's transactions show going onto a 6-month plan. */
+/** The purchases a card's transactions show going onto a 6-month plan (and those before its first plan transfer). */
 export function cardPlanPurchases(debt: Debt): CardPlanPurchase[] {
   const txns = debt.transactions ?? [];
   const used = new Set<number>();
-  const out: CardPlanPurchase[] = [];
+  const out: CardPlanPurchase[] = txns
+    .filter((t) => beforeTransfers(debt, t.date) && t.amount <= -PLAN_MIN && !TRANSFER.test(t.description))
+    .map((t) => ({ name: tidy(t.description), date: t.date, moved: t.date, amount: -t.amount }));
   for (const t of txns) {
     if (t.amount >= 0 || !/plan transfer in/i.test(t.description)) continue;
     // The purchase it moved: the latest of that amount in the month before, not a transfer itself.
