@@ -1,7 +1,7 @@
 import { addDays, addMonths, diffDays, gemCycleEndOnOrAfter, monthName, type ISODate } from '../../../../core/dates';
 import type { Cents, Debt, DebtPlan } from '../../../../core/types';
 import { cleanDescription } from '../../../insights/logic/spending';
-import { gemPlanEnds } from './gem';
+import { gemPlanEnds, gemPlanType } from './gem';
 import { fitPlansToBalance } from '../payments';
 
 // ---------------------------------------------------------------------------------------------
@@ -27,6 +27,18 @@ export const PLAN_MIN: Cents = 25000;
 export function beforeTransfers(debt: Debt, date: ISODate): boolean {
   const first = (debt.transactions ?? []).filter((t) => TRANSFER.test(t.description)).map((t) => t.date).sort()[0];
   return !!first && date < addDays(first, -30);
+}
+
+/**
+ * The plan here for a purchase: the same amount, bought within a few days, or one set up while it was pending
+ * (a special deal) that posted up to a month later under another date and name ("IN STORE PURCHASE" 12 days
+ * after "Harvey Norman"): Plan check asked again and the answer made the plan twice.
+ */
+export function planForPurchase(debt: Debt, date: ISODate, amount: Cents): DebtPlan | undefined {
+  const near = (d: ISODate, days: number) => (t: { date: ISODate; amount: Cents }) => t.amount === -amount && Math.abs(diffDays(t.date, d)) <= days;
+  return debt.plans.find((p) => p.original === amount && near(p.purchaseDate, 5)({ date, amount: -amount }))
+    ?? debt.plans.find((p) => p.original === amount && Math.abs(diffDays(p.purchaseDate, date)) <= 31
+      && !(debt.transactions ?? []).some(near(p.purchaseDate, 5)) && !(debt.pending ?? []).some(near(p.purchaseDate, 5)));
 }
 
 /** A purchase moved onto a plan: bought on `date`, moved on `moved` (which decides the plan it joins). */
@@ -180,6 +192,7 @@ export const isGuess = (p: DebtPlan): boolean => p.id.startsWith('card-') || p.i
 function resetGuesses(debt: Debt, today: ISODate): { guessed: Set<string>; pending: Set<string> } {
   // A plan for a purchase still pending (a special deal) has had nothing paid off it yet.
   const pending = pendingPlans(debt, today);
+  answeredPlans(debt, today);
   debt.plans = debt.plans.filter((p) => !isGuess(p) || !p.ends || p.ends > today);
   for (const p of debt.plans) {
     if (!isGuess(p)) continue;
@@ -187,6 +200,20 @@ function resetGuesses(debt: Debt, today: ISODate): { guessed: Set<string>; pendi
     if (p.remaining !== from) { p.remaining = from; p.asOf = today; }
   }
   return { guessed: new Set(debt.plans.filter(isGuess).map((p) => p.id)), pending };
+}
+
+/**
+ * A Plan check answer's plan, made again when it's gone: fitting to the balance drops a plan brought to $0,
+ * and one balance that was wrong (a plan counted twice) would otherwise lose the answer for good.
+ */
+function answeredPlans(debt: Debt, today: ISODate): void {
+  for (const [key, a] of Object.entries(debt.planAnswers ?? {})) {
+    const [date, cents] = key.split('|'), amount = Number(cents);
+    const ends = gemPlanEnds(date, a.months);
+    if (a.months <= 0 || ends <= today || planForPurchase(debt, date, amount)) continue;
+    const t = (debt.transactions ?? []).find((x) => x.date === date && x.amount === -amount);
+    debt.plans.push({ id: `ask-${date}-${amount}`, name: t ? tidy(t.description) : 'Purchase', type: gemPlanType(a.months), months: a.months, original: amount, remaining: amount, asOf: today, purchaseDate: date, ends });
+  }
 }
 
 /**

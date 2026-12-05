@@ -48,7 +48,7 @@ describe('Plan check: big Gem purchases the bank can’t say the plan of', () =>
     answerPlan(b, old, 12, today);
     answerPlan(b, bike, 6, today);
     expect(g.plans.find((p) => p.purchaseDate === '2026-11-19')).toMatchObject({ type: 'equal', months: 60, remaining: 100000 });
-    expect(g.plans.find((p) => p.purchaseDate === '2026-07-26')).toMatchObject({ name: 'In Store Purchase', type: 'equal', months: 12, original: 30000, remaining: 27500, ends: '2027-07-20' });
+    expect(g.plans.find((p) => p.purchaseDate === '2026-07-26')).toMatchObject({ name: 'In Store Purchase', type: 'equal', months: 12, original: 30000, remaining: 27500, ends: '2027-08-20' });
     // The 6-month one ends first, so the balance has it paid off; plans set another way keep their amounts.
     expect(g.plans.some((p) => p.purchaseDate === '2026-07-06')).toBe(false);
     expect(g.plans.find((p) => p.id === 'g1')?.remaining).toBe(120000);
@@ -70,6 +70,15 @@ describe('Plan check: big Gem purchases the bank can’t say the plan of', () =>
     undoPlanAnswer(b, 'gem', tv.key, today);
     expect(g.plans.find((p) => p.id === 'tv')).toMatchObject({ type: 'interest-free', months: 6 });
     expect(planQuestions(b, today).map((q) => q.key)).toContain(tv.key);
+  });
+
+  it('a deal set up while pending isn’t asked about again when it posts later under another name', () => {
+    const { b, g } = setUp(410000);
+    g.plans.push({ id: 'tv', name: 'TV shop', type: 'equal', months: 60, original: 100000, remaining: 100000, asOf: '2026-11-20', purchaseDate: '2026-11-19', ends: '2031-12-20' });
+    // 12 days later the pending TV posts as a plain in-store purchase.
+    g.pending = [];
+    g.transactions!.push({ date: '2026-12-01', description: 'IN STORE PURCHASE', amount: -100000 });
+    expect(planQuestions(b, '2026-12-06').map((q) => q.amount)).not.toContain(100000);
   });
 
   it('“No plan” takes off a plan here for it; a special deal already set up isn’t asked about', () => {

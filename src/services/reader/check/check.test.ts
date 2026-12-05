@@ -293,8 +293,8 @@ describe('reading documents: card app screenshots', () => {
       { date: '2026-11-14', description: 'Harvey Norman Westgate', amount: '499.00' },
       { date: '2026-11-12', description: 'Countdown Henderson', amount: '82.13' },
     ]), '2026-11-16');
-    // Gem months end on the 20th: 6 months from 14 Nov → 20 Apr 2027.
-    expect(r.proposal).toMatchObject({ newPlans: [{ name: 'Harvey Norman Westgate', type: 'interest-free', months: 6, original: 49900, remaining: 49900, purchaseDate: '2026-11-14', ends: '2027-04-20' }] });
+    // Gem months end on the 20th: 6 statement months after 14 Nov's → 20 May 2027.
+    expect(r.proposal).toMatchObject({ newPlans: [{ name: 'Harvey Norman Westgate', type: 'interest-free', months: 6, original: 49900, remaining: 49900, purchaseDate: '2026-11-14', ends: '2027-05-20' }] });
     expect(r.ignored).toContain('A purchase on the screenshot: already in what’s owed.');
     expect(debt(b, 'gem').plans.map((p) => p.name)).toContain('Harvey Norman Westgate');
     expect(owed(debt(b, 'gem'))).toBe(361240);

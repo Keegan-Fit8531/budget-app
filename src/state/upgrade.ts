@@ -3,6 +3,7 @@ import { autoBalance } from '../engine/rebalance';
 import { debtPay, orderCost } from '../features/debts/logic/amounts';
 import { fitPlansToBalance, redateEarlyPaid, settleDue } from '../features/debts/logic/payments';
 import { syncGemToRecommended } from '../features/debts/logic/funding';
+import { repairGemPlans } from '../features/debts/logic/gem/repair';
 import { todayISO } from '../core/dates';
 import { dropExportTwins } from '../services/reader/check/transactions';
 import { endingOf } from '../services/bank/csv';
@@ -87,6 +88,11 @@ export function tidy(b: Budget, notes?: string[]): Budget {
       if (p.type === 'afterpay' && p.instalments?.length) p.original = Math.max(p.original, p.remaining, orderCost(p.instalments));
     }
     b.flags.push('afterpay-order-cost');
+  }
+  // Gem plan end dates were a statement month short, and a deal answered again in Plan check was a plan twice: once.
+  if (!b.flags.includes('gem-plans-repaired')) {
+    for (const d of b.debts ?? []) repairGemPlans(d, todayISO());
+    b.flags.push('gem-plans-repaired');
   }
   return b;
 }
