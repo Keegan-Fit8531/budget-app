@@ -21,6 +21,10 @@ describe('a debt held in another account (Gem in Misc bills)', () => {
     // Adding up the shown parts or the sends gives the pay's total, never Gem twice.
     expect(sendsTotal(b, plan.accounts, (a) => a.funded)).toBe(plan.totalSplit);
     expect([...shown.values()].reduce((t, x) => t + x, 0)).toBe(plan.totalSplit);
+    // The pay's list of payments has each Gem payment once, from Misc bills.
+    const gemDues = plan.dues.filter((d) => d.item.id.includes('@'));
+    expect(gemDues.length).toBeGreaterThan(0);
+    expect(gemDues.every((d) => d.item.accountId === 'bills')).toBe(true);
   });
 });
 
