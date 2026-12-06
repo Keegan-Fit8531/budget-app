@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAt } from './build';
+import { buildAt, depositNeeds } from './build';
 import { depositFor } from './deposits';
 import { balanceOn } from './estimate';
 import { periodContaining, shiftPeriod } from '../periods';
@@ -41,8 +41,22 @@ describe('buildAt: one payday', () => {
   });
 });
 
+describe('depositNeeds: what each payday’s money pays for', () => {
+  const slots = [{ date: '2026-12-18' }, { date: '2027-01-19' }, { date: '2027-02-19' }];
+  it('a bill on payday is paid by the pay before (it comes out before pay is in); payday’s own envelope money isn’t', () => {
+    expect(depositNeeds(slots, [
+      { date: '2026-12-18', amount: 400, name: 'Rent' },
+      { date: '2026-12-18', amount: 200, name: 'Food', funded: true },
+      { date: '2027-01-15', amount: 400, name: 'Rent' },
+      { date: '2027-01-19', amount: 50, name: 'Bill' },
+      { date: '2027-01-19', amount: 200, name: 'Food', funded: true },
+      { date: '2027-02-19', amount: 400, name: 'Rent' },
+    ])).toEqual({ early: 400, needs: [650, 600] });
+  });
+});
+
 describe('Build up mode pay by pay', () => {
-  it('builds up in the 4-Friday pays and is back to $0 after each 5-Friday one', () => {
+  it('builds up in the 4-Friday pays, and leaves a Friday payday’s rent in the account the day before', () => {
     const b = rentBudget();
     let p = periodContaining(TODAY, b.settings);
     const rows: [string, number, number][] = [];
@@ -50,11 +64,12 @@ describe('Build up mode pay by pay', () => {
       p = shiftPeriod(p, 1, b.settings);
       rows.push([p.start, depositFor(b, 'rent', p, TODAY), balanceOn(b, 'rent', p.end, TODAY)!]);
     }
+    // Rent comes out early on payday, before the pay is in: a pay pays its Fridays after payday and the next payday's.
     expect(rows).toEqual([
-      ['2026-12-18', 200000, 0], // 5 Fridays, nothing carried in
-      ['2027-01-19', 173000, 13000], // ($1,600 + $1,600 + $2,000) ÷ 3
-      ['2027-02-19', 174000, 27000], // ($3,600 − $130) ÷ 2 = $1,735 → $1,740
-      ['2027-03-19', 173000, 0], // 5 Fridays: $2,000 − $270
+      ['2026-12-18', 200000, 0], // 18 Dec's rent found $0 (this pay left nothing for it): $400 + 25 Dec – 15 Jan
+      ['2027-01-19', 200000, 40000], // 22 Jan – 19 Feb: 5 Fridays, and 19 Feb's $400 is there on 18 Feb
+      ['2027-02-19', 170000, 50000], // 4 Fridays (26 Feb – 19 Mar), as the next 2; the 19 May pay's run to 18 Jun has 5: $6,800 ÷ 4
+      ['2027-03-19', 170000, 20000], // ($5,200 − $100) ÷ 3
     ]);
   });
 });
