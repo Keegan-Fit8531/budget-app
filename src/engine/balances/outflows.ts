@@ -31,7 +31,19 @@ export interface Outflow {
    * negative amount, so sums net it off. Lists of bills leave these out: use `bills()`.
    */
   paidBack?: string;
+  /** Money payday itself puts aside or into an envelope (`fundedOut`): it arrives with the deposit. */
+  funded?: boolean;
 }
+
+/**
+ * A payment due on payday comes out before that payday's money is in (automatic payments go in the early
+ * morning, pay lands later that day), so the pay before has to leave it in the account. Counted as paid
+ * from the new pay, rent on a Friday payday left the account $40 short at 3am (`build.test.ts`).
+ */
+export const beforeDeposit = (o: Outflow, payday: ISODate): boolean => o.date === payday && !o.funded;
+
+/** Whether `payday`'s money is in by the time `o` comes out: from the day after, and for its own envelopes and money put aside. */
+export const paidAfter = (payday: ISODate, o: Outflow): boolean => payday < o.date || (payday === o.date && !beforeDeposit(o, payday));
 
 /** The bills only: `outflows` without the money others pay back for them. */
 export const bills = (b: Budget, accountId: string, from: ISODate, to: ISODate): Outflow[] =>
@@ -138,14 +150,15 @@ export function fundedOut(b: Budget, accountId: string, from: ISODate, to: ISODa
     const asides = setAsidesOn(b, accountId, p.start, spare === undefined ? undefined : { spare });
     for (const x of asides) {
       if (x.amount <= 0) continue;
-      out.push({ date: p.start, amount: x.amount, name: x.item.name });
+      out.push({ date: p.start, amount: x.amount, name: x.item.name, funded: true });
       if (spare !== undefined) spare += x.amount;
     }
     for (const x of envelopesOn(b, accountId, p.start)) {
-      out.push({ date: p.start, amount: x.amount, name: x.item.name });
+      out.push({ date: p.start, amount: x.amount, name: x.item.name, funded: true });
     }
   }
-  return out.sort((x, y) => x.date.localeCompare(y.date) || y.amount - x.amount);
+  // On a payday, its bills before what it funds: they come out before its money is in (`paidAfter` reads the list in order).
+  return out.sort((x, y) => x.date.localeCompare(y.date) || Number(!!x.funded) - Number(!!y.funded) || y.amount - x.amount);
 }
 
 /**

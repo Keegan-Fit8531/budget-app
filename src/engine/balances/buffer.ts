@@ -3,13 +3,14 @@ import { cash } from '../../core/money';
 import type { Budget, Cents } from '../../core/types';
 import { shiftPeriod, type Period } from '../periods';
 import { depositFor } from './deposits';
-import { fundedOut } from './outflows';
+import { beforeDeposit, fundedOut } from './outflows';
 
 // ---------------------------------------------------------------------------------------------
 // A steady account's buffer (Rent): how much of what's left after this pay's bills has to stay for
 // later pays, worked out as a running balance. A weekly bill from a monthly pay gives 4- and 5-payment
 // pays; the spare from the 4-payment pays in between covers a 5-payment one, so only the lowest the
-// running balance falls below zero is held, not each 5-payment pay's own gap.
+// running balance falls below zero is held, not each 5-payment pay's own gap. The balance is checked on
+// each payday's morning too: a bill that day comes out before the pay is in (`beforeDeposit`).
 // ---------------------------------------------------------------------------------------------
 
 /**
@@ -30,7 +31,11 @@ export function runningLow(nets: Cents[]): { buffer: Cents; at: number } {
 /** How far ahead the buffer looks: 12 pays, a year of monthly pays (each 5-payment pay in it). */
 export const BUFFER_PAYS = 12;
 
-export interface PayNet { period: Period; need: Cents; deposit: Cents }
+export interface PayNet {
+  period: Period; need: Cents; deposit: Cents;
+  /** Of `need`: bills on its payday, which come out before the deposit is in. */
+  early: Cents;
+}
 
 export interface PotBuffer {
   /** What's left after the bills before `nextPayday` (the start of the run). */
@@ -40,8 +45,11 @@ export interface PotBuffer {
   buffer: Cents;
   /** left − buffer. Negative = the pot can't cover its bills by `lowest`'s pay: that much short. */
   free: Cents;
-  /** The pays from `nextPayday` up to the lowest point, with what they need and get in total. */
-  lowest?: { period: Period; pays: number; need: Cents; deposit: Cents };
+  /**
+   * The pays from `nextPayday` up to the lowest point, with what they need and get in total. `morning`: the
+   * lowest point is that pay's payday morning, before its deposit is in (so `deposit` leaves it out).
+   */
+  lowest?: { period: Period; pays: number; need: Cents; deposit: Cents; morning: boolean };
   /** Each pay in the run. */
   run: PayNet[];
 }
@@ -58,16 +66,20 @@ export function potBuffer(b: Budget, accountId: string, period: Period, left: Ce
   let p = period;
   for (let i = 0; i < pays; i++) {
     p = shiftPeriod(p, 1, b.settings);
-    const need = fundedOut(b, accountId, p.start, p.end).reduce((t, o) => t + o.amount, 0);
-    run.push({ period: p, need, deposit: depositFor(b, accountId, p, today) });
+    const out = fundedOut(b, accountId, p.start, p.end);
+    const early = out.filter((o) => beforeDeposit(o, p.start)).reduce((t, o) => t + o.amount, 0);
+    run.push({ period: p, need: out.reduce((t, o) => t + o.amount, 0), early, deposit: depositFor(b, accountId, p, today) });
   }
-  const { buffer, at } = runningLow(run.map((r) => r.deposit - r.need));
-  const upTo = run.slice(0, at + 1);
+  // Two points a pay: its payday morning (early bills out, deposit not in yet), then its end.
+  const { buffer, at } = runningLow(run.flatMap((r) => [-r.early, r.deposit - (r.need - r.early)]));
+  const i = Math.floor(at / 2), morning = at % 2 === 0;
+  const upTo = run.slice(0, i + 1);
   const lowest = at < 0 ? undefined : {
-    period: run[at].period,
-    pays: at + 1,
-    need: upTo.reduce((t, r) => t + r.need, 0),
-    deposit: upTo.reduce((t, r) => t + r.deposit, 0),
+    period: run[i].period,
+    pays: i + 1,
+    need: upTo.reduce((t, r) => t + r.need, 0) - (morning ? run[i].need - run[i].early : 0),
+    deposit: upTo.reduce((t, r) => t + r.deposit, 0) - (morning ? run[i].deposit : 0),
+    morning,
   };
   return { left, nextPayday: period.nextPayday, buffer, free: left - buffer, lowest, run };
 }
@@ -75,15 +87,16 @@ export function potBuffer(b: Budget, accountId: string, period: Period, left: Ce
 /**
  * The buffer in words, for a card's details:
  * "$350.25 left after bills before 18 Dec · $260.75 held for the 18 Dec pay (needs $2,000, gets $1,739.25) · $89.50 free".
- * When the lowest point is several pays away it names that pay and adds up the pays to it.
+ * When the lowest point is several pays away it names that pay and adds up the pays to it; when it's a
+ * payday morning: "$400 needed for the 18 Dec payday morning ($400 comes out before pay is in) · $49.75 short".
  */
 export function bufferLine(x: PotBuffer): string {
   const head = `${cash(x.left)} left after bills before ${fmtShort(x.nextPayday)}`;
   const low = x.lowest;
   if (!low || x.buffer <= 0) return `${head} · nothing to hold for the next ${x.run.length} pays · ${cash(x.left)} free`;
-  const pay = `the ${fmtShort(low.period.start)} pay`;
+  const pay = `the ${fmtShort(low.period.start)} ${low.morning ? 'payday morning' : 'pay'}`;
   const why = low.pays === 1
-    ? `needs ${cash(low.need)}, gets ${cash(low.deposit)}`
+    ? (low.morning ? `${cash(low.need)} comes out before pay is in` : `needs ${cash(low.need)}, gets ${cash(low.deposit)}`)
     : `the ${low.pays} pays to then need ${cash(low.need)}, get ${cash(low.deposit)}`;
   return x.free >= 0
     ? `${head} · ${cash(x.buffer)} held for ${pay} (${why}) · ${cash(x.free)} free`

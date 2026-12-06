@@ -3,6 +3,7 @@ import { periodContaining, shiftPeriod } from './periods';
 import { autoBalance, balancedMode, balancePay } from './rebalance';
 import { depositFor } from './balances/deposits';
 import { estimateBalance } from './balances/estimate';
+import { bills } from './balances/outflows';
 import { budget, foodGasBudget, heldGemBudget } from '../testing/fixtures';
 
 describe('automatic balancing', () => {
@@ -117,7 +118,8 @@ describe('automatic balancing', () => {
 });
 
 describe('putting leftover aside in a Steady account', () => {
-  // Rent $400 every Friday, Steady, after the 20 Nov rent: the 18 Dec pay has 5 rents.
+  // Rent $400 every Friday, Steady, after the 20 Nov rent. 18 Dec and 19 Feb are Friday paydays: their rent
+  // comes out before the pay is in, so the 19 Jan pay's money pays 5 rents (to 19 Feb's).
   const rentBudget = (balance: number, round = 0) => {
     const b = budget();
     b.settings.autoBalance = true;
@@ -128,21 +130,22 @@ describe('putting leftover aside in a Steady account', () => {
     return autoBalance(b, '2026-11-22');
   };
 
-  it('adds nothing when the buffer lasts the next year (a dip two years out is too far away)', () => {
-    expect(rentBudget(157500).overrides?.['2026-12-18']?.rent).toBeUndefined();
+  it('adds nothing when the buffer lasts the next year', () => {
+    expect(rentBudget(175000).overrides?.['2026-12-18']?.rent).toBeUndefined();
   });
 
   it('adds just what the buffer is short within the next year', () => {
     expect(rentBudget(152500).autoBalanced?.['2026-12-18']?.rent?.reason).toMatch(/aside for the next 5-week pay/);
   });
 
-  it('an account set to whole dollars sends whole dollars every pay, and never goes below $0', () => {
+  it('an account set to whole dollars sends whole dollars every pay, and keeps the next payday morning’s rent', () => {
     for (const balance of [152500, 157500, 160000]) {
       const b = rentBudget(balance, 100);
       let p = periodContaining('2026-12-18', b.settings);
       for (let i = 0; i < 24; i++) {
         expect(depositFor(b, 'rent', p, '2026-11-22') % 100).toBe(0);
-        expect(estimateBalance(b, 'rent', p.end, '2026-11-22')).toBeGreaterThanOrEqual(0);
+        const morning = bills(b, 'rent', p.nextPayday, p.nextPayday).reduce((t, o) => t + o.amount, 0);
+        expect(estimateBalance(b, 'rent', p.end, '2026-11-22')).toBeGreaterThanOrEqual(morning);
         p = shiftPeriod(p, 1, b.settings);
       }
     }

@@ -3,7 +3,7 @@ import { asideMaxSaved, asideSpareNow, hasSetAsides, envelopeOn, setAsideOn } fr
 import { averageNeed } from '../plan';
 import { firstBudgetPay, periodContaining, shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
-import { type Outflow, fundedOut } from './outflows';
+import { type Outflow, fundedOut, paidAfter } from './outflows';
 import { depositSansBalance, depositPending } from './deposits';
 import { priorLeftover } from './topUps';
 import { balanceOn, unpaidByBalanceDay } from './estimate';
@@ -52,20 +52,21 @@ export const usualSteady = (b: Budget, accountId: string) => roundSteady(average
  *    there's genuinely extra: anything above the lowest point plus one payment (a cushion) is spread
  *    over the next 24 pays.
  * `slots` are this pay and the next 24 (later one-pay adjustments count for their pay); `out` is
- * every payment from this payday up to the 25th.
+ * every payment from this payday up to the 25th. A payday's money counts only after that day's own bills
+ * (`paidAfter`), so this pay also covers the next payday's morning ones.
  */
 function steadyAt(slots: PaySlot[], out: Outflow[], usual: Cents, balance: Cents, step: Cents, level = false): Cents {
   const pays = slots.slice(0, HORIZON).map((x, i) => (i === 0 ? { date: x.date } : x));
   let need = 0, cum = 0, n = 0, fixedSum = 0, free = 0;
   for (const o of out) {
-    while (n < pays.length && pays[n].date <= o.date) { if (pays[n].fixed !== undefined) fixedSum += pays[n].fixed!; else free++; n++; }
+    while (n < pays.length && paidAfter(pays[n].date, o)) { if (pays[n].fixed !== undefined) fixedSum += pays[n].fixed!; else free++; n++; }
     if (!level && n > 1) break;
     cum += o.amount;
     if (free > 0) need = Math.max(need, cum - balance - fixedSum - usual * (free - 1));
   }
   let bal = balance, low = Infinity, k = 0, cushion = 0;
   for (const o of out) {
-    while (k < pays.length && pays[k].date <= o.date) { bal += pays[k].fixed ?? usual; k++; }
+    while (k < pays.length && paidAfter(pays[k].date, o)) { bal += pays[k].fixed ?? usual; k++; }
     bal -= o.amount;
     low = Math.min(low, bal);
     cushion = Math.max(cushion, o.amount);
