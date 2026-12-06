@@ -4,7 +4,7 @@ import { firstBudgetPay, shiftPeriod, type Period } from '../periods';
 import { accountHasGoals, savingsNeedIn } from '../../features/savings/logic/savings';
 import type { Budget, Cents } from '../../core/types';
 import { accountMode, fundedOut, exactNeed } from './outflows';
-import { pausedAside, window, between, runStart, runLength, type Run, cached, runKey, fromRun } from './steady';
+import { pausedAside, window, depositNeeds, runStart, runLength, type Run, cached, runKey, fromRun } from './steady';
 
 // ---------------------------------------------------------------------------------------------
 // Exact accounts top up: what's left from earlier pays counts towards the next pay's bills.
@@ -25,14 +25,15 @@ function topUpRun(b: Budget, accountId: string, today: ISODate, useBalance = tru
     const s = b.settings;
     const start = runStart(b, accountId, today, useBalance);
     const count = runLength(start.pay, today, s, until);
-    const { slots, out } = window(b, accountId, start.pay, count);
-    let bal = start.bal - fundedOut(b, accountId, addDays(start.cursor, 1), addDays(start.pay.start, -1)).reduce((t, o) => t + o.amount, 0);
+    // One slot more, so the last pay takes in its next payday's morning bills (`depositNeeds`).
+    const { slots, out } = window(b, accountId, start.pay, count + 1);
+    const { needs, early } = depositNeeds(slots.slice(0, -1), out);
+    let bal = start.bal - early - fundedOut(b, accountId, addDays(start.cursor, 1), addDays(start.pay.start, -1)).reduce((t, o) => t + o.amount, 0);
     const amounts = new Map<string, Cents>();
-    const idx = { i: 0 };
     for (let i = 0; i < count; i++) {
       const date = slots[i].date;
-      // The bills, money put aside (and any savings-goal amount), less what's already there, or plus what an earlier pay left short.
-      const spent = between(out, date, slots[i + 1].date, idx).reduce((t, o) => t + o.amount, 0) + savingsNeedIn(b, accountId, date);
+      // The bills to the next payday's morning, money put aside (and any savings-goal amount), less what's already there, or plus what an earlier pay left short.
+      const spent = needs[i] + savingsNeedIn(b, accountId, date);
       const amt = Math.max(0, spent - bal);
       amounts.set(date, amt);
       const sent = slots[i].fixed ?? amt;

@@ -1,7 +1,7 @@
 import { ordinal, todayISO, type ISODate } from '../core/dates';
 import { balanceOn } from './balances/estimate';
 import { depositFor } from './balances/deposits';
-import { exactNeed, keepsBuffer, modeOf, outflows } from './balances/outflows';
+import { exactNeed, keepsBuffer, modeOf, morningBills, outflows } from './balances/outflows';
 import { yourShare } from './paidBack';
 import { freezePaySplit } from './balances/freeze';
 import { topsUp } from './balances/topUps';
@@ -27,6 +27,8 @@ export interface AccountPlan {
   diff: Cents | null;
   /** Estimated balance at the end of the period, when you've entered a balance for the account. */
   endBalance?: Cents;
+  /** With `endBalance`: bills on the next payday, out before its pay is in, so this pay keeps them (`diff` takes them off). */
+  early?: Cents;
   /** Set when this pay's amount was adjusted for this pay only (e.g. by Balance this pay). */
   usual?: Cents;
   dues: Due[];
@@ -141,17 +143,18 @@ export function planFor(b: Budget, period: Period, today: ISODate = todayISO()):
 
   const accounts = base.map(({ account, dues, breakdown, need, funded, hasCosts }): AccountPlan => {
     const f = account.id === payId ? leftover : funded;
-    // With a balance entered, "short" means the account would actually go below $0 by the period's end.
+    // With a balance entered, "short" means the account would actually go below $0 by the next payday's morning.
     // Steady, or exact that tops up, with no balance entered: what it's projected to hold by then.
     const entry = b.balances?.[account.id];
     const tracked = account.id !== payId && (entry ? account.kind === 'bank'
       : keepsBuffer(b, account.id) || topsUp(b, account.id));
     const endBalance = tracked ? balanceOn(b, account.id, period.end, today) : undefined;
+    const early = endBalance !== undefined ? morningBills(b, account.id, period.nextPayday) : undefined;
     // A one-pay adjustment to a debt changes what's paid, not what's "due", so don't call it short.
     const isDebt = (b.debts ?? []).some((d) => d.accountId === account.id);
     const adjusted = b.overrides?.[period.start]?.[account.id] !== undefined;
-    const diff = endBalance !== undefined ? endBalance : adjusted && isDebt ? null : hasCosts ? f - need : null;
-    return { account, funded: f, need, diff, endBalance, dues, breakdown, usual: adjusted ? depositFor(b, account.id, period, today, { usual: true }) : undefined };
+    const diff = endBalance !== undefined ? endBalance - early! : adjusted && isDebt ? null : hasCosts ? f - need : null;
+    return { account, funded: f, need, diff, endBalance, early, dues, breakdown, usual: adjusted ? depositFor(b, account.id, period, today, { usual: true }) : undefined };
   });
   allDues.sort((x, y) => x.date.localeCompare(y.date));
   return { period, pay, payIsActual: actual !== undefined, payEstimateFrom: prevKey, totalSplit, leftover, accounts, dues: allDues };

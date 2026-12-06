@@ -92,10 +92,18 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
   const debtPaid = (changes: BalanceChange[]) => [...debtIds].reduce((t, id) => t + (changes.find((c) => c.accountId === id)?.to ?? funded(id)), 0);
   const ratio = (paid: Cents) => (plan.pay > 0 ? paid / plan.pay : 0);
 
+  // A pay payday has split: a top-up set since (above what payday sent) is a transfer you make, so a balance
+  // entered after payday doesn't show it until you do. It counts here, or each Re-balance added the same short again.
+  const locked = paySplitLocked(b, period, today);
+  const unseen = (id: string) => {
+    const sent = b.splitSent?.[period.start]?.[id];
+    const asOf = b.balances?.[id]?.asOf;
+    return locked && sent !== undefined && asOf !== undefined && asOf >= period.start ? Math.max(0, funded(id) - sent) : 0;
+  };
   // Accounts that would run short this pay (not debts: their "due" is handled by recommendations).
   const shortAccounts = plan.accounts
-    .filter((a) => a.account.id !== b.settings.payAccountId && !debtIds.has(a.account.id) && a.diff !== null && a.diff < 0)
-    .map((a) => ({ accountId: a.account.id, name: a.account.name, short: -(a.diff ?? 0) }));
+    .filter((a) => a.account.id !== b.settings.payAccountId && !debtIds.has(a.account.id) && a.diff !== null && -a.diff > unseen(a.account.id))
+    .map((a) => ({ accountId: a.account.id, name: a.account.name, short: -(a.diff ?? 0) - unseen(a.account.id) }));
 
   const changes: BalanceChange[] = [];
   const notSpare: BalanceResult['notSpare'] = [];

@@ -71,6 +71,8 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   const bufferFor = pot && pot.buffer > 0 ? pot.lowest : undefined;
   const bufferShort = bufferFor && pot!.free < 0 ? -pot!.free : undefined;
   const bufferShown = bufferFor ? pot!.buffer : undefined;
+  // No buffer: the next payday's bills come out that morning, before pay is in, so ending with less is short then.
+  const morningShort = !pot && ends !== undefined && ends >= 0 && a.early ? Math.max(0, a.early - ends) : 0;
   // Money put aside on payday (a WOF, tyres) isn't a payment: it's counted on its own.
   const paying = a.dues.filter((d) => !isHeldInAccount(d.item));
   const asideTotal = a.need - paying.reduce((t, d) => t + d.item.amount, 0);
@@ -106,6 +108,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
         : 'Estimated balance at the end of this pay period')
     : pot && bufferFor
       ? `${bufferLine(pot)}${gasHeld ? ` (after ${cash(gasHeld)} for envelopes)` : ''}.`
+    : morningShort > 0 ? `Ends ${cash(ends)}, but ${cash(a.early!)} comes out on ${fmtShort(period.nextPayday)} before pay is in`
       : gasHeld > 0 ? `Ends about ${cash(ends)} after ${cash(gasHeld)} for envelopes (assumed spent)`
       : steadyMode ? `Estimated balance at the end of this pay (a level amount evens out 4- and 5-week pays)`
       : 'Estimated balance at the end of this pay period';
@@ -116,11 +119,13 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
       )}
       {diff === 0 && <span className="pill">Exactly right</span>}
       {ends !== undefined && (
-        <span className={`pill ${ends < 0 || bufferShort !== undefined ? 'bad' : ''}`} title={endTip}>
+        <span className={`pill ${ends < 0 || bufferShort !== undefined || morningShort > 0 ? 'bad' : ''}`} title={endTip}>
           {ends < 0
             ? `${cash(-ends)} short`
             : bufferShort !== undefined && bufferFor
               ? `${cash(bufferShort)} short by ${fmtShort(bufferFor.period.start)}`
+            : morningShort > 0
+              ? `${cash(morningShort)} short by ${fmtShort(period.nextPayday)}`
             : bufferShown !== undefined
               ? `Buffer ${cash(bufferShown)}`
               : `Ends ${cash(ends)}`}

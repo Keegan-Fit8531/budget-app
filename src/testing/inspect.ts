@@ -3,7 +3,7 @@ import { cash } from '../core/money';
 import type { Budget } from '../core/types';
 import { billTracker } from '../engine/balances/billTracker';
 import { depositFor } from '../engine/balances/deposits';
-import { accountMode, fundedOut, keepsBuffer } from '../engine/balances/outflows';
+import { accountMode, keepsBuffer, paysFor } from '../engine/balances/outflows';
 import { bufferLine, potBuffer } from '../engine/balances/buffer';
 import {
   accountEnvelopes, envelopeHeld, guessTransfer, isTransferOut, transferKey, unsortedTransfers,
@@ -93,10 +93,10 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
     }
   }
 
-  out.push('', 'Next pays (what they need / what payday sends):');
+  out.push('', 'Next pays (what they pay for, to the next payday\'s morning bills / what payday sends):');
   let p = t.period;
   for (let i = 0; i < pays; i++, p = shiftPeriod(p, 1, b.settings)) {
-    const need = fundedOut(b, a.id, p.start, p.end).reduce((s, o) => s + o.amount, 0);
+    const need = paysFor(b, a.id, p).reduce((s, o) => s + o.amount, 0);
     out.push(`  ${span(p.start, p.end)}: ${cash(need)} / ${cash(depositFor(b, a.id, p, today))}`);
   }
   if (keepsBuffer(b, a.id)) out.push(`  Buffer (running balance, next 12 pays, after envelopes): ${bufferLine(potBuffer(b, a.id, t.period, Math.max(0, t.spare - held), 12, today))}.`);

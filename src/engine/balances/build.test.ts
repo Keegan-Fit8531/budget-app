@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildAt, depositNeeds } from './build';
+import { buildAt } from './build';
+import { depositNeeds } from './steady';
 import { depositFor } from './deposits';
 import { balanceOn } from './estimate';
 import { periodContaining, shiftPeriod } from '../periods';

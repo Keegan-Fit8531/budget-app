@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cash } from '../../core/money';
+import { fmtShort } from '../../core/dates';
 import type { Budget } from '../../core/types';
 import type { AccountPlan } from '../../engine/plan';
 import type { Period } from '../../engine/periods';
@@ -33,8 +34,9 @@ export function ShortAlert({ budget, shorts, period }: { budget: Budget; shorts:
     <div className="alert" role="status">
       <Icon name="alert" />
       <span className="grow">
-        {shorts.map((s) => `${s.account.name} needs ${cash(-(s.diff ?? 0))} more`).join(' · ')}
-        {' '}this {period.days}-day period.
+        {/* Short only for the next payday's bills: they come out that morning, before pay is in (`AccountPlan.early`). */}
+        {shorts.map((s) => `${s.account.name} needs ${cash(-(s.diff ?? 0))} more ${s.early && (s.endBalance ?? 0) >= 0
+          ? `by the morning of ${fmtShort(period.nextPayday)}` : `this ${period.days}-day period`}`).join(' · ')}.
         {shorts.some((s) => s.account.kind === 'bank' && !budget.balances?.[s.account.id]) && (
           <> That's unless it's already in {shorts.length === 1 ? 'the account' : 'those accounts'}: <a href="#/accounts">enter the balance in Accounts</a> to check.</>
         )}

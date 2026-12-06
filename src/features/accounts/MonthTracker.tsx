@@ -74,13 +74,17 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const bufferFor = pot && pot.buffer > 0 ? pot.lowest : undefined;
   const bufferShort = pot && pot.free < 0 ? -pot.free : undefined;
   const bufferShown = bufferFor && bufferShort === undefined ? pot!.buffer : undefined;
+  // No buffer: the next payday's bills come out that morning, before pay is in, so what's left has to cover them.
+  const morningShort = !steady && !short && t.next.early > spareAmt ? t.next.early - spareAmt : undefined;
+  const nextDay = fmtShort(t.next.period.start);
   const leftAmount = short ? Math.abs(afterReserved)
     : bufferShort !== undefined ? bufferShort
+    : morningShort !== undefined ? morningShort
     : overAsideMax ? spareAmt - maxAside!
     : aside && maxAside !== undefined ? asideHeld
     : bufferShown !== undefined ? bufferShown
     : spareAmt;
-  const leftLabel = short || bufferShort !== undefined ? 'Short'
+  const leftLabel = short || bufferShort !== undefined || morningShort !== undefined ? 'Short'
     : overAsideMax ? 'Spare'
     : aside ? 'Put aside'
     : bufferShown !== undefined ? 'Buffer'
@@ -93,6 +97,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const leftNote = short
     ? (gasHeld > 0 ? `after bills and ${envNames || 'envelopes'}` : 'this pay after bills')
     : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
+    : morningShort !== undefined ? `for ${cash(t.next.early)} out on ${nextDay}, before pay is in`
     : overAsideMax ? (rebuilding ? `after ${cash(maxAside!)} put aside for ${names} since it was spent` : `above ${names} max ${cash(maxAside!)}`)
     : aside && maxAside !== undefined ? `for ${names} · max ${cash(maxAside)}`
     : aside ? `for ${names}`
@@ -104,6 +109,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const namesShort = names.length <= 18 ? names : 'later costs';
   const tileNote = short ? (gasHeld > 0 ? 'after envelopes' : 'after bills')
     : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
+    : morningShort !== undefined ? `for ${nextDay}`
     : overAsideMax ? (rebuilding ? 'not put aside' : 'above the max')
     : aside ? `for ${namesShort}`
     : bufferShown !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
@@ -118,7 +124,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // part tappable, with a key underneath. A debt payment held here (Gem Visa) is its own part, so it reads as part
   // of the balance, not on top of it. When short, the needs run past the balance and the red part is what's missing.
   const asideParts = aside && !short ? asideSplit(budget, account.id, asideHeld, today) : [];
-  const greenAmt = short ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined ? spareAmt : leftAmount;
+  const greenAmt = short ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined || morningShort !== undefined ? spareAmt : leftAmount;
   const heldNames = [...new Set(toCome.filter((r) => r.debtId).map((r) => r.name))];
   const debtColor = sameColor(account.color, PALETTE[0]) ? 'var(--pal-sky)' : 'var(--pal-teal)';
   // Every bill is its own part (tap one to see it); the key adds them up by kind.
@@ -132,12 +138,13 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
       label: `${x.item.name} put aside`, value: x.amount, color: asideColor(i), key: x.item.name,
       note: x.item.maxSaved ? (x.amount >= x.item.maxSaved ? 'full' : `max ${cash(x.item.maxSaved)}`) : undefined,
     })),
-    { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : leftLabel, value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
+    { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : morningShort !== undefined ? `For ${nextDay}` : leftLabel, value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
   ];
   if (short) trimEnd(bar, leftAmount);
   bar.unshift(...paid.map((r) => ({ label: r.name, value: r.amount, color: 'var(--line)', key: 'Paid', noKey: true, note: `paid ${fmtShort(r.date)}` })));
-  bar.push({ label: 'Short', value: short || bufferShort !== undefined ? leftAmount : 0, color: 'var(--bad)',
-    note: bufferShort !== undefined && bufferFor ? `for the ${fmtShort(bufferFor.period.start)} pay` : `${cash(Math.max(0, t.balance))} in the account` });
+  bar.push({ label: 'Short', value: short || bufferShort !== undefined || morningShort !== undefined ? leftAmount : 0, color: 'var(--bad)',
+    note: bufferShort !== undefined && bufferFor ? (bufferFor.morning ? `for ${fmtShort(bufferFor.period.start)}, before pay is in` : `for the ${fmtShort(bufferFor.period.start)} pay`)
+      : morningShort !== undefined ? `for ${nextDay}, before pay is in` : `${cash(Math.max(0, t.balance))} in the account` });
   // Gem Visa held in this account until statement day — note the amount from Latitude's allocation.
   const gemHolds = (budget.debts ?? []).filter((d) => d.holdAccountId === account.id && d.rules === 'gem' && !d.payroll);
   const gemNotes = gemHolds.map((d) => {
