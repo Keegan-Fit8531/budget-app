@@ -80,36 +80,44 @@ describe('the next pay counts the same leftover the Accounts card shows', () => 
 });
 
 describe('a bill on payday comes out before that pay is in, so the pay before keeps it', () => {
-  // Internet $83 on the 19th. Paydays: Thu 19 Nov, Fri 18 Dec (the 19th is a Saturday), Tue 19 Jan.
+  // Internet $75 on the 19th. Paydays: Thu 19 Nov, Fri 18 Dec (the 19th is a Saturday), Tue 19 Jan.
   function internet(kind: 'bank' | 'external' = 'bank') {
     const b = budget();
     b.accounts.push({ id: 'net', name: 'Bills', kind, color: '#000', groupId: 'needs' });
     b.split.push({ accountId: 'net', amount: 0, mode: 'exact' });
-    b.items.push({ id: 'i', name: 'Internet', amount: 8300, frequency: 'monthly', start: '2026-01-19', accountId: 'net' });
+    b.items.push({ id: 'i', name: 'Internet', amount: 7500, frequency: 'monthly', start: '2026-01-19', accountId: 'net' });
     return b;
   }
   const pays = (b: ReturnType<typeof budget>) => [0, 1, 2].map((i) => shiftPeriod(periodContaining('2026-11-25', b.settings), i, b.settings));
 
   it('exact: 19 Nov’s and 19 Jan’s come from the pay before; the 18 Dec pay sends 19 Dec’s and 19 Jan’s', () => {
     const b = internet();
-    expect(pays(b).map((p) => exactNeed(b, 'net', p))).toEqual([0, 16600, 8300]);
-    expect(morningBills(b, 'net', '2027-01-19')).toBe(8300);
+    expect(pays(b).map((p) => exactNeed(b, 'net', p))).toEqual([0, 15000, 7500]);
+    expect(morningBills(b, 'net', '2027-01-19')).toBe(7500);
     expect(morningBills(b, 'net', '2026-12-18')).toBe(0);
   });
 
   it('an outside account (a debt payday pays straight off) is paid by that payday’s own send', () => {
     const b = internet('external');
-    expect(pays(b).map((p) => exactNeed(b, 'net', p))).toEqual([8300, 8300, 8300]);
+    expect(pays(b).map((p) => exactNeed(b, 'net', p))).toEqual([7500, 7500, 7500]);
     expect(morningBills(b, 'net', '2027-01-19')).toBe(0);
   });
 
   it('exact with a balance: every pay leaves the next payday’s morning bills in the account', () => {
     const b = internet();
     b.balances = { net: { amount: 0, asOf: TODAY } };
-    expect(depositFor(b, 'net', pays(b)[1], TODAY)).toBe(16600);
+    expect(depositFor(b, 'net', pays(b)[1], TODAY)).toBe(15000);
     let p = pays(b)[1];
     for (let i = 0; i < 12; i++, p = shiftPeriod(p, 1, b.settings)) {
       expect(balanceOn(b, 'net', p.end, TODAY)).toBeGreaterThanOrEqual(morningBills(b, 'net', p.nextPayday));
     }
+  });
+
+  it('the Accounts card counts the next payday’s morning bills before spare (`next.early`)', () => {
+    const b = internet();
+    b.balances = { net: { amount: 0, asOf: TODAY } };
+    expect(billTracker(b, 'net', TODAY).next.early).toEqual([]); // 18 Dec's pay is in before 19 Dec's bill
+    expect(billTracker(b, 'net', '2026-12-18').next.early).toMatchObject([{ date: '2027-01-19', amount: 7500, name: 'Internet' }]);
+    expect(billTracker(internet('external'), 'net', '2026-12-18').next.early).toEqual([]);
   });
 });

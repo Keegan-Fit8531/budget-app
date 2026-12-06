@@ -64,7 +64,11 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // Below its max after money was spent on it (Haircut $0 the day it's paid): building back up, a pay at a time.
   const caps = aside ? asideMaxes(budget, account.id, today) : undefined;
   const maxAside = caps?.now, rebuilding = !!caps && caps.now < caps.full;
-  const spareAmt = Math.max(0, afterReserved);
+  // The next payday's bills come out that morning, before its pay is in, so what's left pays them first, like this
+  // pay's (a Steady account's Buffer counts them itself). Counted as spare, a payday's internet bill read as money to move out.
+  const earlyRows = steady ? [] : t.next.early;
+  const early = earlyRows.reduce((s, r) => s + r.amount, 0);
+  const spareAmt = Math.max(0, afterReserved - early);
   const overAsideMax = maxAside !== undefined && spareAmt > maxAside;
   const asideHeld = maxAside !== undefined ? Math.min(spareAmt, maxAside) : spareAmt;
   const short = afterReserved < 0;
@@ -74,8 +78,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const bufferFor = pot && pot.buffer > 0 ? pot.lowest : undefined;
   const bufferShort = pot && pot.free < 0 ? -pot.free : undefined;
   const bufferShown = bufferFor && bufferShort === undefined ? pot!.buffer : undefined;
-  // No buffer: the next payday's bills come out that morning, before pay is in, so what's left has to cover them.
-  const morningShort = !steady && !short && t.next.early > spareAmt ? t.next.early - spareAmt : undefined;
+  const morningShort = !short && afterReserved < early ? early - afterReserved : undefined;
   const nextDay = fmtShort(t.next.period.start);
   const leftAmount = short ? Math.abs(afterReserved)
     : bufferShort !== undefined ? bufferShort
@@ -97,7 +100,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const leftNote = short
     ? (gasHeld > 0 ? `after bills and ${envNames || 'envelopes'}` : 'this pay after bills')
     : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
-    : morningShort !== undefined ? `for ${cash(t.next.early)} out on ${nextDay}, before pay is in`
+    : morningShort !== undefined ? `for ${cash(early)} out on ${nextDay}, before pay is in`
     : overAsideMax ? (rebuilding ? `after ${cash(maxAside!)} put aside for ${names} since it was spent` : `above ${names} max ${cash(maxAside!)}`)
     : aside && maxAside !== undefined ? `for ${names} · max ${cash(maxAside)}`
     : aside ? `for ${names}`
@@ -124,7 +127,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // part tappable, with a key underneath. A debt payment held here (Gem Visa) is its own part, so it reads as part
   // of the balance, not on top of it. When short, the needs run past the balance and the red part is what's missing.
   const asideParts = aside && !short ? asideSplit(budget, account.id, asideHeld, today) : [];
-  const greenAmt = short ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined || morningShort !== undefined ? spareAmt : leftAmount;
+  const greenAmt = short || morningShort !== undefined ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined ? spareAmt : leftAmount;
   const heldNames = [...new Set(toCome.filter((r) => r.debtId).map((r) => r.name))];
   const debtColor = sameColor(account.color, PALETTE[0]) ? 'var(--pal-sky)' : 'var(--pal-teal)';
   // Every bill is its own part (tap one to see it); the key adds them up by kind.
@@ -138,9 +141,10 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
       label: `${x.item.name} put aside`, value: x.amount, color: asideColor(i), key: x.item.name,
       note: x.item.maxSaved ? (x.amount >= x.item.maxSaved ? 'full' : `max ${cash(x.item.maxSaved)}`) : undefined,
     })),
-    { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : morningShort !== undefined ? `For ${nextDay}` : leftLabel, value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
+    ...earlyRows.map((r) => ({ label: r.name, value: r.amount, color, key: 'Bills', note: `${fmtShort(r.date)}, before pay is in` })),
+    { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : leftLabel, value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
   ];
-  if (short) trimEnd(bar, leftAmount);
+  if (short || morningShort !== undefined) trimEnd(bar, leftAmount);
   bar.unshift(...paid.map((r) => ({ label: r.name, value: r.amount, color: 'var(--line)', key: 'Paid', noKey: true, note: `paid ${fmtShort(r.date)}` })));
   bar.push({ label: 'Short', value: short || bufferShort !== undefined || morningShort !== undefined ? leftAmount : 0, color: 'var(--bad)',
     note: bufferShort !== undefined && bufferFor ? (bufferFor.morning ? `for ${fmtShort(bufferFor.period.start)}, before pay is in` : `for the ${fmtShort(bufferFor.period.start)} pay`)
@@ -191,8 +195,8 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
           )}
           <Tiles>
             <Tile label="Paid" value={cash(t.paid)} note={<>{paid.length} bill{paid.length === 1 ? '' : 's'}</>} />
-            <Tile label="To come" value={cash(t.toCome)} note={heldNames.length === 1 ? `incl. ${heldNames[0].split(' ')[0]}`
-                : toCome[0] ? `next ${fmtShort(toCome[0].date)}` : `before ${fmtShort(t.period.nextPayday)}`} />
+            <Tile label="To come" value={cash(t.toCome + early)} note={heldNames.length === 1 ? `incl. ${heldNames[0].split(' ')[0]}`
+                : (toCome[0] ?? earlyRows[0]) ? `next ${fmtShort((toCome[0] ?? earlyRows[0]).date)}` : `before ${fmtShort(t.period.nextPayday)}`} />
             <Tile label={leftLabel} value={cash(leftAmount)} note={tileNote} valueClass={leftLabel === 'Short' ? 'neg' : ''} />
           </Tiles>
           {short && gasHeld > 0 && (
@@ -230,9 +234,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
 
           {/* The lists, one at a time (ui/DetailParts.tsx): this pay, the next, and the card's `more`. */}
           <DetailTabs name={account.name} tabs={[
-            { id: 'pay', label: 'This pay', content: (toCome.length > 0 || paid.length > 0 || t.moves.length > 0 || (aside && !paysBills)) && <>
-              {toCome.length > 0 && (
-                <Disclosure title={`To come before ${fmtShort(t.period.nextPayday)}`} meta={cash(t.toCome)}>
+            { id: 'pay', label: 'This pay', content: (toCome.length > 0 || earlyRows.length > 0 || paid.length > 0 || t.moves.length > 0 || (aside && !paysBills)) && <>
+              {(toCome.length > 0 || earlyRows.length > 0) && (
+                <Disclosure title={`To come before ${fmtShort(t.period.nextPayday)}${earlyRows.length ? '’s pay is in' : ''}`} meta={cash(t.toCome + early)}>
                   <div>
                     {toCome.map((r, i) => (
                       <DateRow key={`${r.name}-${r.date}-${i}`} date={fmtShort(r.date)} dateNote={when(r.days)} title={r.name}
@@ -240,6 +244,10 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
                         mark={t.balanceKnown
                           ? <span className={r.covered ? 'pos' : 'neg'} aria-label={r.covered ? 'covered' : 'not covered'} style={{ display: 'grid' }}><Icon name={r.covered ? 'check' : 'alert'} size={16} /></span>
                           : <span className="xs muted">check</span>} />
+                    ))}
+                    {earlyRows.map((r, i) => (
+                      <DateRow key={`early-${r.name}-${i}`} date={fmtShort(r.date)} dateNote="before pay is in" title={r.name} amount={cash(r.amount)}
+                        mark={<span className={morningShort === undefined ? 'pos' : 'neg'} aria-label={morningShort === undefined ? 'covered' : 'not covered'} style={{ display: 'grid' }}><Icon name={morningShort === undefined ? 'check' : 'alert'} size={16} /></span>} />
                     ))}
                   </div>
                 </Disclosure>

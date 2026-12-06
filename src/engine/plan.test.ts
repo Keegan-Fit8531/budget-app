@@ -53,21 +53,21 @@ describe('a cost with breaks (school holidays)', () => {
 
 describe('a bill on the next payday comes out before that pay is in', () => {
   it('a pay that ends with less than it is short by the difference; balancing moves it to Exact, which keeps it', () => {
-    // $83 sent each pay for Internet on the 19th; 19 Jan is a payday (Tuesday), so its bill comes out before the pay.
+    // $75 sent each pay for Internet on the 19th; 19 Jan is a payday (Tuesday), so its bill comes out before the pay.
     const b = budget();
     b.accounts.push({ id: 'net', name: 'Bills', kind: 'bank', color: '#000', groupId: 'needs' });
-    b.split.push({ accountId: 'net', amount: 8300, mode: 'fixed' });
-    b.items.push({ id: 'i', name: 'Internet', amount: 8300, frequency: 'monthly', start: '2026-01-19', accountId: 'net' });
+    b.split.push({ accountId: 'net', amount: 7500, mode: 'fixed' });
+    b.items.push({ id: 'i', name: 'Internet', amount: 7500, frequency: 'monthly', start: '2026-01-19', accountId: 'net' });
     b.balances = { net: { amount: 0, asOf: '2026-11-25' } };
     const dec = periodContaining('2026-12-20', b.settings);
-    // The 18 Dec pay's $83 pays 19 Dec's bill and ends at $0, so 19 Jan's $83 finds nothing: $83 short.
+    // The 18 Dec pay's $75 pays 19 Dec's bill and ends at $0, so 19 Jan's $75 finds nothing: $75 short.
     const net = planFor(b, dec, '2026-11-25').accounts.find((a) => a.account.id === 'net')!;
-    expect(net).toMatchObject({ endBalance: 0, early: 8300, diff: -8300 });
+    expect(net).toMatchObject({ endBalance: 0, early: 7500, diff: -7500 });
     const r = balancePay(b, dec, '2026-11-25');
     expect(r.toSteady).toEqual([{ accountId: 'net', name: 'Bills', was: 'fixed', to: 'exact' }]);
     expect(r.shortAccounts).toEqual([]);
     // Exact sends 19 Dec's and 19 Jan's, and ends with 19 Jan's still there.
     b.split.find((l) => l.accountId === 'net')!.mode = 'exact';
-    expect(planFor(b, dec, '2026-11-25').accounts.find((a) => a.account.id === 'net')).toMatchObject({ funded: 16600, endBalance: 8300, diff: 0 });
+    expect(planFor(b, dec, '2026-11-25').accounts.find((a) => a.account.id === 'net')).toMatchObject({ funded: 15000, endBalance: 7500, diff: 0 });
   });
 });
