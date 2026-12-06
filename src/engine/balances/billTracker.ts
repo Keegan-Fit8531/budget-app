@@ -1,7 +1,7 @@
 import { addDays, diffDays, todayISO, type ISODate } from '../../core/dates';
 import { periodContaining, shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
-import { type Outflow, bills } from './outflows';
+import { type Outflow, beforeDeposit, bills } from './outflows';
 import { depositFor, depositSansBalance } from './deposits';
 import { topsUp } from './topUps';
 import { balanceToday, billKey, outByBalance } from './estimate';
@@ -127,8 +127,11 @@ export interface BillTracker {
   catchUp: boolean;
   /** Balance less what's still to come out and what's to move across, plus others' money still to come in. */
   spare: Cents;
-  /** The next payday's deposit and the bills it's for (the following period). */
-  next: { period: Period; deposit: Cents; rows: Outflow[] };
+  /**
+   * The next payday's deposit and the bills it's for (the following period). `early`: those on the payday itself,
+   * out before its pay is in, so they're paid from what this pay leaves (`beforeDeposit`).
+   */
+  next: { period: Period; deposit: Cents; rows: Outflow[]; early: Outflow[] };
 }
 
 /**
@@ -232,6 +235,6 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
       && -r.match.txn.amount > r.amount && !sameAmount(-r.match.txn.amount, r.amount)).map((row) => ({ row, paid: -row.match!.txn!.amount })),
     catchUp: topsUp(b, accountId),
     spare: balance - toCome - owed + waiting,
-    next: { period: nextPeriod, deposit: depositFor(b, accountId, nextPeriod, today), rows: bills(b, accountId, nextPeriod.start, nextPeriod.end) },
+    next: { period: nextPeriod, deposit: depositFor(b, accountId, nextPeriod, today), rows: bills(b, accountId, nextPeriod.start, nextPeriod.end), early: bills(b, accountId, nextPeriod.start, nextPeriod.start).filter((o) => beforeDeposit(o, nextPeriod.start)) },
   };
 }

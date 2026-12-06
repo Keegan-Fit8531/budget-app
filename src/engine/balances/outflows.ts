@@ -31,19 +31,33 @@ export interface Outflow {
    * negative amount, so sums net it off. Lists of bills leave these out: use `bills()`.
    */
   paidBack?: string;
-  /** Money payday itself puts aside or into an envelope (`fundedOut`): it arrives with the deposit. */
+  /**
+   * Paid with payday's own money as it arrives: what payday puts aside or into an envelope (`fundedOut`), or
+   * a payment out of an outside account (a person you owe, a card), which payday's send itself makes.
+   */
   funded?: boolean;
 }
 
 /**
- * A payment due on payday comes out before that payday's money is in (automatic payments go in the early
- * morning, pay lands later that day), so the pay before has to leave it in the account. Counted as paid
- * from the new pay, rent on a Friday payday left the account $40 short at 3am (`build.test.ts`).
+ * A payment due on payday comes out of a bank account before that payday's money is in (automatic payments
+ * go in the early morning, pay lands later that day), so the pay before has to leave it there. Counted as
+ * paid from the new pay, rent on a Friday payday left the account $40 short at 3am (`build.test.ts`).
  */
 export const beforeDeposit = (o: Outflow, payday: ISODate): boolean => o.date === payday && !o.funded;
 
 /** Whether `payday`'s money is in by the time `o` comes out: from the day after, and for its own envelopes and money put aside. */
 export const paidAfter = (payday: ISODate, o: Outflow): boolean => payday < o.date || (payday === o.date && !beforeDeposit(o, payday));
+
+/**
+ * What a pay's money pays for: from its payday (only what that payday funds) to the next payday's bills
+ * that come out before its pay is in. Exact mode sends this; the pay's own dates are `fundedOut(start, end)`.
+ */
+export const paysFor = (b: Budget, accountId: string, p: Period): Outflow[] =>
+  fundedOut(b, accountId, p.start, p.nextPayday).filter((o) => paidAfter(p.start, o) && !paidAfter(p.nextPayday, o));
+
+/** Bills on a payday that come out before its pay is in: the pay before keeps them (`beforeDeposit`). */
+export const morningBills = (b: Budget, accountId: string, payday: ISODate): Cents =>
+  outflows(b, accountId, payday, payday).filter((o) => beforeDeposit(o, payday)).reduce((t, o) => t + o.amount, 0);
 
 /** The bills only: `outflows` without the money others pay back for them. */
 export const bills = (b: Budget, accountId: string, from: ISODate, to: ISODate): Outflow[] =>
@@ -80,6 +94,8 @@ export function outflows(b: Budget, accountId: string, from: ISODate, to: ISODat
   if (isHoldDisplayAccount(b, accountId)) {
     for (const p of heldDebtPaymentsIn(b, accountId, from, to)) out.push({ date: p.date, amount: p.amount, name: p.plan.name, debtId: p.debt.id });
   }
+  // An outside account (a person you owe, a card) is paid by payday's send itself, so nothing there comes out before it.
+  if (b.accounts.find((x) => x.id === accountId)?.kind !== 'bank') for (const o of out) o.funded = true;
   return out.sort((x, y) => x.date.localeCompare(y.date) || y.amount - x.amount);
 }
 
@@ -177,7 +193,7 @@ function asideSpareAt(b: Budget, accountId: string, payday: ISODate): Cents | un
   return spare;
 }
 
-/** What 'exact' mode sends in a period: the period's costs, debt payments, money put aside and savings-goal amounts. */
+/** What 'exact' mode sends in a period: what it pays for (`paysFor`: costs, debt payments, money put aside) and savings-goal amounts. */
 export function exactNeed(b: Budget, accountId: string, p: Period): Cents {
-  return fundedOut(b, accountId, p.start, p.end).reduce((t, o) => t + o.amount, 0) + savingsNeedIn(b, accountId, p.start);
+  return paysFor(b, accountId, p).reduce((t, o) => t + o.amount, 0) + savingsNeedIn(b, accountId, p.start);
 }

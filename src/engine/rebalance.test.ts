@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { periodContaining, shiftPeriod } from './periods';
-import { autoBalance, balancedMode, balancePay } from './rebalance';
+import { applyBalance, autoBalance, balancedMode, balancePay } from './rebalance';
+import { freezePaySplit } from './balances/freeze';
 import { depositFor } from './balances/deposits';
 import { estimateBalance } from './balances/estimate';
 import { bills } from './balances/outflows';
@@ -149,5 +150,24 @@ describe('putting leftover aside in a Steady account', () => {
         p = shiftPeriod(p, 1, b.settings);
       }
     }
+  });
+});
+
+describe('a pay payday has already split', () => {
+  it('tops up an account short by next payday’s 3am rent once, not again each time it’s balanced', () => {
+    const b = budget();
+    b.accounts.push({ id: 'rent', name: 'Rent', kind: 'bank', color: '#000', groupId: 'needs' });
+    b.split.push({ accountId: 'rent', amount: 0, mode: 'build' });
+    b.items.push({ id: 'r', name: 'Rent', amount: 40000, frequency: 'weekly', start: '2026-01-09', accountId: 'rent' });
+    b.balances = { rent: { amount: 76000, asOf: '2026-12-06' } };
+    const today = '2026-12-07';
+    const p = periodContaining(today, b.settings);
+    freezePaySplit(b, p, today);
+    const rent = (x: typeof b) => balancePay(x, p, today).shortAccounts.filter((s) => s.accountId === 'rent');
+    // $760 − 11 Dec's $400 leaves $360 for 18 Dec's $400, which comes out before that pay is in.
+    expect(rent(b)).toEqual([{ accountId: 'rent', name: 'Rent', short: 4000 }]);
+    applyBalance(b, p, balancePay(b, p, today));
+    // The $40 is a transfer you make: the balance doesn't show it yet, but it isn't asked for again.
+    expect(rent(structuredClone(b))).toEqual([]);
   });
 });

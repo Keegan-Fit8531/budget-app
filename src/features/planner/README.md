@@ -9,7 +9,7 @@ after the plan, the pay itself, where it goes, the payday split card by card, an
 - `PayModal.tsx`: `PayModal`, the This pay pop-up: what's left with Put it to work (opens Optimise), this pay's amount received (`logic/thisPay.ts` → `recordPay`) and `shared/PaySettings.tsx`. Payslips come in through Add.
 - `PaydayCard.tsx`: one account in the payday split, and its details pop-up: what payday sends it (or on average), the Short / Spare / Ends / Buffer pill (buffer from `engine/balances/buffer.ts`), each cost this pay, and links to its debt, goal or settings. `PlannerView` is the view it's given.
 - `PayNotes.tsx`: "What's different this pay": accounts sending more or less than usual and why, with Change / Reset for an amount set for this pay only.
-- `ShortAlert.tsx`: "Gem Visa needs $50 more this pay", with Dismiss (kept in localStorage until what's short changes).
+- `ShortAlert.tsx`: "Gem Visa needs $50 more this pay" ("…by the morning of 18 Dec" when it's the next payday's bills), with Dismiss (kept in localStorage until what's short changes).
 - `DueList.tsx`: "Coming up before next pay" / "Due this period", grouped by day.
 - `WeeksView.tsx`: the pay as a calendar, with the weekly costs you chose to show ("Show in Weeks this pay"). A tap anywhere in a day lists its costs (each chip alone is too small for a finger).
 - `OptimiseModal.tsx`: Optimise: hand out what's left over to goals, debts, the allowance or spending, for this pay or every pay, with Undo (kept in localStorage: `readOptimiseUndo`, `clearOptimiseUndo`).

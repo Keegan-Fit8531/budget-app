@@ -2,8 +2,8 @@ import { addDays, todayISO, type ISODate } from '../../core/dates';
 import type { Budget, Cents } from '../../core/types';
 import { averageNeed } from '../plan';
 import type { Period } from '../periods';
-import { fundedOut, paidAfter, type Outflow } from './outflows';
-import { cached, fromRun, runKey, runLength, runStart, window, type Run } from './steady';
+import { fundedOut } from './outflows';
+import { cached, depositNeeds, fromRun, runKey, runLength, runStart, window, type Run } from './steady';
 
 // ---------------------------------------------------------------------------------------------
 // "Build up" (`SplitLine.mode` 'build'): each payday looks only as far as the next pay that needs more
@@ -32,22 +32,6 @@ export function buildAt(needs: Cents[], balance: Cents, average: Cents, step: Ce
   if (end === 0) return Math.max(0, due);
   const share = Math.round(due / (end + 1) / step) * step;
   return Math.max(0, share, needs[0] - balance);
-}
-
-/**
- * What each payday's money has to pay for, to the next payday's money: `needs[i]` is from slot i's deposit
- * up to slot i + 1's, so it takes in the bills on that next payday, which come out before its pay is in
- * (`beforeDeposit`). `early` is the first payday's own such bills, paid from what's there before it.
- */
-export function depositNeeds(slots: { date: ISODate }[], out: Outflow[]): { needs: Cents[]; early: Cents } {
-  const needs = slots.slice(0, -1).map(() => 0);
-  let early = 0, k = -1;
-  for (const o of out) {
-    while (k + 1 < slots.length && paidAfter(slots[k + 1].date, o)) k++;
-    if (k < 0) early += o.amount;
-    else if (k < needs.length) needs[k] += o.amount;
-  }
-  return { needs, early };
 }
 
 /** Build-up amounts pay by pay from the balance you entered (as Steady's run: `steady.ts`). Cached. */
