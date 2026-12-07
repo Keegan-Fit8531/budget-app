@@ -44,7 +44,8 @@ const paidMatches = (ms: BillMatch[]) => ms.filter((m) => (m.how === 'direct' ||
 
 /** A bill's usual day, when the bank shows it on another day (at least twice, and all but once). */
 export function usualShift(ms: BillMatch[]): { days: number; agree: number } | undefined {
-  const done = paidMatches(ms).slice(-4);
+  // Not dates paid together in one payment (Kindergarten's $60 for two weeks): that day isn't the bill's.
+  const done = paidMatches(ms).filter((m) => !m.dates).slice(-4);
   if (done.length < 2) return undefined;
   const agrees = (m: BillMatch, k: number) => {
     const want = addDays(m.outflow.date, k);
