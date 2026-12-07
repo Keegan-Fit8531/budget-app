@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { matchBills, nameMatch, otherMoves } from './billMatch';
 import { billTracker } from './balances/billTracker';
+import { estimateBalance } from './balances/estimate';
+import { depositFor } from './balances/deposits';
+import { periodContaining, shiftPeriod } from './periods';
 import { billTxns, billsBudget } from '../testing/fixtures';
 
 const { out, toWeekly, fromWeekly } = billTxns;
@@ -66,6 +69,46 @@ describe('matching bills to the bank', () => {
     // "It's been paid" counts it as paid.
     b.billChecks = { 'paid|i0|2026-11-19': '2026-11-22' };
     expect(billTracker(structuredClone(b), 'bills', '2026-11-22').rows.find((r) => r.name === 'Canva')!.status).toBe('paid');
+  });
+
+  describe('one payment for several weeks of a cost', () => {
+    // $25 every Monday: 23 Nov, 30 Nov, 7 Dec and 14 Dec this pay (19 Nov – 17 Dec).
+    const kindy = { name: 'Kindergarten', amount: 2500, frequency: 'weekly' as const, start: '2026-01-05' };
+    const paid = (date: string, amount: number) => out(date, amount, 'Hillside Kindergardten Sam P');
+    const row = (t: ReturnType<typeof billTracker>, date: string) => t.rows.find((r) => r.date === date)!;
+
+    it('paid ahead: $50 pays this week and next, nothing to come, nothing over', () => {
+      const b = bills([kindy], { bills: [paid('2026-11-23', 2500), paid('2026-11-30', 2500), paid('2026-12-08', 5000)] }, 20000, '2026-12-08');
+      const t = billTracker(b, 'bills', '2026-12-08');
+      for (const d of ['2026-12-07', '2026-12-14']) expect(row(t, d)).toMatchObject({ status: 'paid', match: { how: 'direct', shared: true, dates: 2 } });
+      expect(t.toCome).toBe(0);
+      expect(t.over).toEqual([]);
+      expect(t.spare).toBe(20000);
+      // The balance already has 14 Dec out: the end of the pay isn't $25 lower.
+      expect(estimateBalance(b, 'bills', '2026-12-17', '2026-12-08')).toBe(20000);
+    });
+
+    it("an exact account's next payday doesn't send the week paid ahead again", () => {
+      const b = bills([kindy], { bills: [paid('2026-11-23', 2500), paid('2026-11-30', 2500), paid('2026-12-08', 5000)] }, 5000, '2026-12-08');
+      b.split[0].mode = 'exact';
+      const next = shiftPeriod(periodContaining('2026-12-08', b.settings), 1, b.settings);
+      // 18 Dec – 18 Jan has five Mondays ($125); the $50 in the account is all left over.
+      expect(depositFor(b, 'bills', next, '2026-12-08')).toBe(12500 - 5000);
+    });
+
+    it('a week still unpaid before it is paid first (catching up), then the next', () => {
+      const b = bills([kindy], { bills: [paid('2026-11-23', 2500), paid('2026-12-08', 5000)] }, 20000, '2026-12-08');
+      const t = billTracker(b, 'bills', '2026-12-08');
+      expect(['2026-11-30', '2026-12-07', '2026-12-14'].map((d) => row(t, d).status)).toEqual(['paid', 'paid', 'due']);
+      expect(t.toCome).toBe(2500);
+    });
+
+    it('a whole month at once, even at five times the amount', () => {
+      const b = bills([{ ...kindy, start: '2026-11-23' }], { bills: [paid('2026-11-23', 12500)] }, 20000, '2026-11-23');
+      const t = billTracker(b, 'bills', '2026-11-23');
+      expect(t.rows.every((r) => r.status === 'paid')).toBe(true);
+      expect(t.toCome).toBe(0);
+    });
   });
 
   it('money you moved in yourself is listed, payday is not', () => {

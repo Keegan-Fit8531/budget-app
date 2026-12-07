@@ -27,7 +27,26 @@ export function estimateBalance(b: Budget, accountId: string, date: ISODate, tod
   // Bills up to the balance's day the bank hasn't shown yet are still to come in that pay (the tracker
   // lists them): by the end of that pay they're out too.
   const late = date >= periodContaining(entry.asOf, b.settings).end ? unpaidByBalanceDay(b, accountId, entry.asOf, today) : 0;
-  return bal - late - outflows(b, accountId, addDays(entry.asOf, 1), date).reduce((t, o) => t + o.amount, 0);
+  const early = sum(paidBeforeDue(b, accountId, entry.asOf, today).filter((o) => o.date <= date));
+  return bal - late + early - sum(outflows(b, accountId, addDays(entry.asOf, 1), date));
+}
+
+const sum = (os: Outflow[]): Cents => os.reduce((t, o) => t + o.amount, 0);
+
+/**
+ * Costs dated after the balance's day that the bank shows already out of the account by then: paid early,
+ * or ahead with another date of the same bill (Kindergarten's $60 for this week and next). The tracker counts
+ * them paid and the balance has them out, so what's worked out from the balance adds them back before taking
+ * off every cost after it: taken off twice, the next payday sent them again.
+ */
+export function paidBeforeDue(b: Budget, accountId: string, asOf: ISODate, today: ISODate): Outflow[] {
+  if (!bankFed(b, accountId)) return [];
+  const p = periodContaining(asOf, b.settings);
+  return matchBills(b, accountId, p.start, p.end, today).filter((m) => {
+    // The money out of this account: the payment, the transfer for it ('moved'), or the card's make-up.
+    const left = m.how === 'card' ? m.cover : m.txn;
+    return !!m.outflow.itemId && m.outflow.date > asOf && !!left && left.date <= asOf;
+  }).map((m) => m.outflow);
 }
 
 /**
@@ -97,6 +116,7 @@ const sub = (a: Cents | undefined, c: Cents) => (a === undefined ? undefined : a
 export function forecastBalances(b: Budget, accountId: string, count: number, today: ISODate = todayISO()): PeriodForecast[] {
   const entry = b.balances?.[accountId];
   const pending = !!entry && depositPending(b, accountId, entry);
+  const early = entry ? paidBeforeDue(b, accountId, entry.asOf, today) : [];
   const rows: PeriodForecast[] = [];
   let p = periodContaining(today, b.settings);
   for (let i = 0; i < count; i++) {
@@ -105,10 +125,11 @@ export function forecastBalances(b: Budget, accountId: string, count: number, to
     // Envelope money counts as spent: what's unspent now in this pay, then what each later payday funds.
     const spent = envelopeSpentBy(b, accountId, p.end, today);
     const spentBefore = i === 0 ? 0 : envelopeSpentBy(b, accountId, addDays(p.start, -1), today);
+    const from = entry && entry.asOf > p.start ? addDays(entry.asOf, 1) : p.start;
     rows.push({
       period: p,
       deposit: received ? depositFor(b, accountId, p, today) : 0,
-      out: outflows(b, accountId, entry && entry.asOf > p.start ? addDays(entry.asOf, 1) : p.start, p.end).reduce((t, o) => t + o.amount, 0) + spent - spentBefore,
+      out: sum(outflows(b, accountId, from, p.end)) - sum(early.filter((o) => o.date >= from && o.date <= p.end)) + spent - spentBefore,
       end: sub(estimateBalance(b, accountId, p.end, today), spent),
     });
     p = shiftPeriod(p, 1, b.settings);

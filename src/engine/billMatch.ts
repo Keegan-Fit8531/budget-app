@@ -7,7 +7,8 @@ import type { Account, Budget, Cents, Txn } from '../core/types';
 // Which bank transaction paid each bill. A bill can come straight out of its own account ('direct'), be
 // paid on another account's card ('card': Skinny on the Weekly allowance card), with a transfer from the
 // bill's account to make up for it (`cover`), or be paid by moving the money across before the card
-// charge shows up ('moved'). One payment can cover several bills on a day (Tower: car + contents).
+// charge shows up ('moved'). One payment can cover several bills on a day (Tower: car + contents), or
+// several dates of one bill (Kindergarten: $60 for two weeks of $30, paid ahead).
 
 export type PaidHow = 'direct' | 'card' | 'moved';
 
@@ -23,6 +24,8 @@ export interface BillMatch {
   cover?: Txn;
   /** One payment paid this and other bills (Tower: car + contents), or a bigger payment covered it (Gem). */
   shared?: boolean;
+  /** The payment paid this many dates of this bill at once (Kindergarten's $60: 2), so its date says nothing about this one's day. */
+  dates?: number;
 }
 
 /**
@@ -47,6 +50,12 @@ const COVER_DAYS = 7;
 
 /** Same amount, near enough (a cent or two of rounding, or 1% on a big one). */
 export const sameAmount = (a: Cents, b: Cents): boolean => Math.abs(a - b) <= Math.max(50, Math.round(Math.max(a, b) / 100));
+
+/** How many of a bill one payment is: 2 or more when it's a whole number of them (Kindergarten's $60 for $30 weeks), else 1. */
+export function timesOver(paid: Cents, amount: Cents): number {
+  const k = amount > 0 ? Math.round(paid / amount) : 0;
+  return k >= 2 && sameAmount(paid, k * amount) ? k : 1;
+}
 
 // --- Names -----------------------------------------------------------------------------------------
 
@@ -144,7 +153,9 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
       const paid = -t.amount;
       const r = Math.min(paid, o.amount) / Math.max(paid, o.amount);
       const here = s.accountId === accountId;
-      const ok = here ? (nm > 0 && r >= 0.25) || sameAmount(paid, o.amount) : nm > 0 && r >= 0.25;
+      // Named for it and near its amount, or a whole number of it (several dates at once: step 3).
+      const named = nm > 0 && (r >= 0.25 || (!!o.itemId && timesOver(paid, o.amount) > 1));
+      const ok = named || (here && sameAmount(paid, o.amount));
       if (!ok) continue;
       pairs.push({ i, s, score: nm + 1.5 * r + 0.5 * (1 - Math.abs(gap) / 14) + (here ? 0.25 : 0) });
     }
@@ -169,7 +180,24 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
     }
   }
 
-  // 3. One payment out of this account for several bills on a day (Tower: car $109.50 + contents $52.25).
+  // 3. One payment for several dates of a cost (Kindergarten: $60 for two weeks of $30). It pays that many:
+  // any still unpaid before it first (catching up), then the next ones (paid ahead, so they aren't to come).
+  for (const m of res) {
+    const t = m.txn, id = m.outflow.itemId;
+    if (!t || !id || m.shared || (m.how !== 'direct' && m.how !== 'card') || !nameMatch(m.outflow.name, t)) continue;
+    const k = timesOver(-t.amount, m.outflow.amount);
+    if (k < 2) continue;
+    const ahead = (x: BillMatch) => (x.outflow.date > t.date ? 1 : 0);
+    const gap = (x: BillMatch) => Math.abs(diffDays(x.outflow.date, t.date));
+    const rest = res
+      .filter((x) => !x.how && x.outflow.itemId === id && diffDays(x.outflow.date, t.date) <= AFTER)
+      .sort((x, y) => ahead(x) - ahead(y) || gap(x) - gap(y))
+      .slice(0, k - 1);
+    if (!rest.length) continue;
+    for (const x of [m, ...rest]) Object.assign(x, { how: m.how, txn: t, from: m.from, shared: true, dates: rest.length + 1 });
+  }
+
+  // 4. One payment out of this account for several bills on a day (Tower: car $109.50 + contents $52.25).
   for (const s of seen) {
     if (s.accountId !== accountId || used.has(s.id) || s.txn.amount >= 0 || own.get(s.id)) continue;
     const days = new Map<ISODate, BillMatch[]>();
@@ -187,7 +215,7 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
     }
   }
 
-  // 4. Paid on another account's card: the transfer from this account that made up for it.
+  // 5. Paid on another account's card: the transfer from this account that made up for it.
   const transfersOut = seen.filter((s) => s.accountId === accountId && s.txn.amount < 0 && own.get(s.id));
   for (const m of res) {
     if (m.how !== 'card' || !m.txn || m.cover) continue;
@@ -202,7 +230,7 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
     res.filter((x) => x.txn === t).forEach((x) => { x.cover = cover.txn; });
   }
 
-  // 5. Money moved to another account for it, before its card charge shows up (Skinny: $83 moved on the 18th).
+  // 6. Money moved to another account for it, before its card charge shows up (Skinny: $83 moved on the 18th).
   for (const m of res) {
     if (m.how) continue;
     const s = transfersOut.find((x) => !used.has(x.id) && sameAmount(-x.txn.amount, m.outflow.amount)
