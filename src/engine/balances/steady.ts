@@ -6,7 +6,7 @@ import type { Budget, Cents } from '../../core/types';
 import { type Outflow, fundedOut, paidAfter } from './outflows';
 import { depositSansBalance, depositPending } from './deposits';
 import { priorLeftover } from './topUps';
-import { balanceOn, unpaidByBalanceDay } from './estimate';
+import { balanceOn, paidBeforeDue, unpaidByBalanceDay } from './estimate';
 import { envelopeHeld } from '../envelope';
 
 /**
@@ -122,7 +122,9 @@ export function runStart(b: Budget, accountId: string, today: ISODate, useBalanc
     // next payday: it's spoken for, not a cushion. Counted as spare, an envelope account's next pay sent almost nothing.
     const held = envelopeHeld(b, accountId, known.asOf) + unpaidByBalanceDay(b, accountId, known.asOf, today)
       + (capped !== undefined ? Math.min(capped, asideSpareNow(b, accountId, known.asOf) ?? 0) : 0);
-    return { pay: shiftPeriod(p, 1, b.settings), bal: known.amount + pending - held, cursor: known.asOf };
+    // Costs after the balance's day the bank shows already paid (ahead): the run takes them off again, so add them back.
+    const early = paidBeforeDue(b, accountId, known.asOf, today).reduce((t, o) => t + o.amount, 0);
+    return { pay: shiftPeriod(p, 1, b.settings), bal: known.amount + pending - held + early, cursor: known.asOf };
   }
   const pay = firstBudgetPay(b, today);
   return { pay, bal: priorLeftover(b, accountId, today), cursor: addDays(pay.start, -1) };

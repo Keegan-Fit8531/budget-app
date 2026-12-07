@@ -1,7 +1,7 @@
 import { addDays, todayISO, type ISODate } from '../../core/dates';
 import { shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
-import { estimateBalance, balanceOn, envelopeSpentBy } from './estimate';
+import { estimateBalance, balanceOn, billKey, envelopeSpentBy, paidBeforeDue } from './estimate';
 import { accountMode, type Outflow, outflows } from './outflows';
 import { depositFor } from './deposits';
 
@@ -69,13 +69,16 @@ export function payProjection(b: Budget, accountId: string, p: Period, today: IS
   const deposit = depositFor(b, accountId, p, today);
   const depositKind: PayProjection['depositKind'] = override !== undefined ? 'adjusted' : mode === 'fixed' ? 'set' : 'estimated';
   const rows: ProjectedRow[] = outflows(b, accountId, p.start, p.end);
+  // Paid ahead before the balance's day (the bank shows it out already): listed, but not taken off again.
+  const early = new Set(entry ? paidBeforeDue(b, accountId, entry.asOf, today).map(billKey) : []);
   // Balance after each payment: from the start of the pay, or (balance entered part-way through) from that day.
   let lowest: PayProjection['lowest'];
   let bal = start !== undefined ? start + deposit : undefined;
   for (const r of rows) {
     if (bal === undefined && entry && entry.asOf < r.date) bal = balanceOn(b, accountId, addDays(r.date, -1), today);
     if (bal === undefined) continue;
-    bal -= r.amount; r.after = bal;
+    if (!early.has(billKey(r))) bal -= r.amount;
+    r.after = bal;
     if (!lowest || bal < lowest.amount) lowest = { amount: bal, date: r.date };
   }
   const end = balanceOn(b, accountId, p.end, today);

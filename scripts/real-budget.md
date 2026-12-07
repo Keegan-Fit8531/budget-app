@@ -13,7 +13,7 @@ Everything here prints the owner's money: read it, never put it in the repo, a c
   One field across the last saves: `for c in $(git -C ../budget-data log --format=%h -20); do git -C ../budget-data show $c:budget.json | jq -c .billChecks; done`.
 - `inspect -- gem` shows a debt's payday account, not its plans: query them with `jq '.debts[]|select(.id=="gem")|{balance,plans,pending,t:.transactions[-20:]}' ../budget-data/budget.json`, or as the app loads it with `_try.ts` (below).
 - A jump in one pay (a debt's amount in one month) is often a one-pay amount, not the rules: `jq .overrides`, and `jq .autoBalanced` says if balancing set it and why. A card's payment jumping with its owed: compare `.history` with `.pending` (a purchase counted twice). The owner resets it in that pay's "What's different this pay". The clone is shallow: `fetch --unshallow` before searching old saves.
-- To see a state the real budget isn't in yet (a card newly linked, a pending payment), make a changed copy in your scratchpad with `jq` and pass it with `--file`.
+- To see a state the real budget isn't in yet (a card newly linked, a payment made today the bank hasn't sent: ask for the bank app's screenshot), make a changed copy in your scratchpad with `jq` (the line in `.accountTransactions`, the new balance in `.balances` and `.accountHistory`) and pass it with `--file`.
 
 ## Trying a change on it
 To see what an answer or a change would do ("what if Bill check is answered Still to send?"), or old vs new figures pay by pay, write a throwaway
