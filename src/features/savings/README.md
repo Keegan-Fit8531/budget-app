@@ -19,6 +19,7 @@ and the money people put in (the wedding fund); and KiwiSaver, a goal payday sen
 ## Watch out for
 - A goal's saved balance is "as at" a date (`savedAsOf`); pays after that date add on top in projections.
 - Received money goes straight into the saved balance; expected money is shown separately until it arrives.
+- A goal kept in step with the wedding planner (`services/wedding/weddingCosts.ts`) takes the planner's changes by the cost pop-up's rules (`CostModal.tsx`): change the two together.
 - KiwiSaver is never sent anything on payday (it comes from salary); payslips and statements add to it.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).

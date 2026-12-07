@@ -14,7 +14,8 @@ Shared test helpers, and the tests that keep the notes honest and short. A featu
 - `structure.test.ts`: the rules in AGENTS.md → **Rules the code relies on**: file sizes (those already over 400 are in `OVER_AIM` and may only shrink), the layers (no React in `core/`, `engine/`, `logic/`; `ui/` imports no budget code; `core/` only types), and the design pieces (pop-ups are `Modal` with `ModalFoot`, Cancel before the main button; `askConfirm`, not `confirm()`; no native `<details>`; each class styled in one stylesheet). Each failure says what to change.
 
 ## Watch out for
-- Tests never talk to real services: Gemini, GitHub and the bank are always faked, and all data is made up.
+- Tests never talk to real services: Gemini, GitHub, the bank and the wedding planner are always faked, and all data is made up.
+- Tests run in Node, not a browser: there's no `location`, `history`, `localStorage` or `window` until a test stubs them (`vi.stubGlobal`, as in `services/wedding/weddingConfig.test.ts`).
 - Pass a fixed `today` to the functions you test, so a test gives the same answer every day.
 - File size counts lines, or non-space characters at the code's average a line (45; 63 in CSS), whichever is more: joining lines never makes room, splitting does.
 - CSS imported with `?raw` comes back empty under Vitest, so `structure.test.ts` reads stylesheets from disk; `import.meta.glob` skips folders starting with a dot, so `privacy.test.ts` reads `.github/` and `.claude/` from disk.

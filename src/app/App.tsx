@@ -11,6 +11,7 @@ import { SavingsPage } from '../features/savings/SavingsPage';
 import { LogoMark } from '../ui/LogoMark';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { BankAutoSync } from '../services/bank/BankCard';
+import { WeddingAutoSync } from '../services/wedding/WeddingSync';
 import { ReviewAutoRun, ShopSortAutoRun } from '../features/insights/MonthlyInsights';
 import { Notices } from './Notices';
 import { ConfirmHost } from '../ui/confirm';
@@ -63,6 +64,7 @@ export default function App() {
   return (
     <div className="app">
       <BankAutoSync />
+      <WeddingAutoSync />
       <ReviewAutoRun />
       <ShopSortAutoRun />
       <nav className="sidebar" aria-label="Main">
