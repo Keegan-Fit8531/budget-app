@@ -13,7 +13,7 @@ repaid from salary) and people you owe. Each debt has payment plans; payday send
 - `DebtEditModal.tsx`: an existing debt's pop-up with tabs (`DebtTab`: balance, purchase, payment, details); `BalanceEditor` sets what's owed (plans adding up to more come down to it: `fitPlansToBalance`).
 - `PlanModal.tsx`: add or edit a payment plan (interest-free, equal payments, Afterpay instalments, or a balance paid down each pay). A Regular or Equal plan can be paused until a day (`DebtPlan.startsOn`, "First payment"): `logic/schedule.ts` starts its payments at the first payday on or after it.
 - `DebtPayday.tsx`: a debt card's Payday section: what payday sends it (`PaydayControl`), and for a held debt (Gem in Misc bills) what's been paid from there this month, with "No more this month" (`logic/held.ts`). A pay payday has already sent says "Payday sent $X" and is never called short.
-- `PaymentModal.tsx`: record a payment you've made (split across plans the way the card does it). Also opened from the Add button.
+- `PaymentModal.tsx`: record a payment you've made (split across plans the way the card does it). The date starts on today, as it decides which pay and plan it counts in; this month's statement day, while still ahead, is one tap away. Also opened from the Add button.
 - `logic/`: schedules, amounts owed, which account pays, recording payments, Gem Visa's rules and payment advice (its own README).
 
 ## Watch out for

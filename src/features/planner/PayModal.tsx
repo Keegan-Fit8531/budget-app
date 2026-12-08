@@ -43,7 +43,7 @@ export function PayModal({ period, estimateWhy, left, onClose }: {
             <h3 className="h3">This pay, {fmtShort(period.start)}</h3>
             <label className="field">{slip ? 'Pay received (from your payslip)' : 'Pay received'}
               <DraftInput inputMode="decimal" value={actual !== undefined ? centsToInput(actual) : ''} placeholder={centsToInput(expected)}
-                check={(t) => (t.trim() === '' ? '' : amountError(parseMoney(t), true))} onCommit={save}onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+                check={(t) => (t.trim() === '' ? '' : amountError(parseMoney(t), true))} onCommit={save} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
             </label>
             <p className="small muted">
               {actual !== undefined ? `Planned on ${cash(actual)}. Empty it to plan on the expected ${cash(expected)} again.` : estimateWhy ? `${estimateWhy} Use Add → Upload a document.` : `Planned on the expected ${cash(expected)} until it's in. A payslip fills this in: Add → Upload a document.`}

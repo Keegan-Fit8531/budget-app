@@ -10,7 +10,7 @@ only read and write that repo) in its own storage.
 - `sync.test.ts`: pairing links and the config they carry, a file over 1 MB, and which copy wins.
 
 ## Watch out for
-- `state/store.tsx` decides when to pull and push; `planSync`, which copy wins: the newer `updatedAt` (the repo's, just after connecting). The last copy both sides agreed on (`SyncBase`, kept in this browser) says whether the copy being replaced had changes of its own: then it's kept as a saved copy first and a note says so, so a device whose clock is ahead can't silently undo another's changes.
+- `state/store.tsx` decides when to pull and push; `planSync`, which copy wins: the newer `updatedAt` (the repo's, just after connecting). The last copy both sides agreed on (`SyncBase`, kept in this browser) says whether the copy being replaced had changes of its own: then it's kept as a saved copy first and a notice says so (`clash`, `app/Notices.tsx`), so a device whose clock is ahead can't silently undo another's changes.
 - Over 1 MB, GitHub's contents API leaves a file's content out: `pullBudget` then reads its git blob (`rawBlob`). The real budget is near that size.
 - Every repo copy is checked with `core/valid.ts` → `looksLikeBudget` before it can replace the budget.
 - The app writes `budget.json` at the repo root by default (`SyncConfig.path`). Moving it in the repo breaks sync for every connected device.

@@ -14,7 +14,7 @@ words, colour and size. The pieces below are what it's built from.
 - `DetailParts.tsx`: what a card's Details is made of: `DateRow` (every list's row: date and its note, what and its note, amount, a mark or button) and `DetailTabs` (the lists one at a time; a tab with nothing in it is left out).
 - `confirm.tsx`: `askConfirm({ title, text, yes, danger })`, the app's own "Are you sure?" (resolves true for yes), drawn by `ConfirmHost` in `app/App.tsx`. Never the browser's `confirm()` (a test fails on it).
 - `useModalFocus.ts`: what `Modal` does with focus and Back: `useModalFocus` (focus moves in, Tab stays inside, focus goes back on close; a phone's Back closes the top pop-up, through a history entry of its own).
-- `DraftInput.tsx`: `DraftInput`, a text box that hands over what's typed once (on leaving it, Enter, or when it goes), for a value that's slow to save; Escape puts back what was there.
+- `DraftInput.tsx`: `DraftInput`, a text box that hands over what's typed once (on leaving it, Enter, or when it goes), for a value that's slow to save; Escape puts back what was there. `check` keeps a mistyped value in the box, marked, with why under it.
 - `Icon.tsx`: `Icon`, the app's line icons by name.
 - `Ring.tsx`: `Ring`, one share of a whole as a ring with a label inside (the Planner's % of pay left); colours passed in as tokens.
 - `Donut.tsx`: charts: `Donut`, `Legend` (largest first), `BarList`.
@@ -28,7 +28,7 @@ words, colour and size. The pieces below are what it's built from.
 ## Watch out for
 - `PartsBar`: a tap also focuses the part's button, so only keyboard focus (`:focus-visible`) may set or clear the tip, or a tap next to it hides it again. Picture a tip with `npm run screenshot -- … --tap '<part selector>'` (or `--hover`); for a hand-written Playwright check, touch needs `newContext({ hasTouch: true })` and `page.touchscreen.tap(x, y)`.
 - A tap closes a `Modal` only if it starts on the backdrop, so selecting text and letting go outside doesn't. A pop-up with its own address (Payday split, `#/accounts/deposits`) passes `history={false}`: two history entries for one pop-up make Back reopen it.
-- Back and focus (`useModalFocus.ts`): a pop-up opening as another closes (the Add menu swapped for its form) takes over that one's history entry, and the steps back taken for one closed by X are eaten before any pop-up sees them. Check a change to it on `npm run build` + `npx vite preview` too: React's development double-run hid two such bugs.
+- Back and focus (`useModalFocus.ts`): a pop-up opening as another closes (the Add menu swapped for its form) takes over that one's history entry, the steps back taken for one closed by X are eaten before any pop-up sees them, and one that closes under another (a form under its "Are you sure?") has its entry taken off after. Check a change to it on `npm run build` + `npx vite preview` too (React's development double-run hid two such bugs): after the flow, one Back should leave the page.
 - Things that open never nest one of their own kind (a Details inside Details): two of the same read as one list. Accounts' Details tabs are This pay · Next pay · History · Transactions; Debts' are Plans · Payments · Transactions · Payday.
 - A box outside a `label.field` (several in a row, like a name and amount) needs `className="input"`, or it shows as the browser's plain white box in dark mode.
 - A name never goes in a `.seg`: a long one scrolls the choice out of sight sideways on a phone; that's what `<select>` is for.
