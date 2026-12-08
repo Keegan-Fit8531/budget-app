@@ -177,7 +177,7 @@ button.acc-card:active { transform: none; box-shadow: inset 0 0 0 100vmax var(--
 .chip:active { box-shadow: inset 0 0 0 100vmax var(--press); }
 
 /* ---------- Insights ---------- */
-/* Rule bars: made of one piece per group; hover or tap a piece to see its accounts */
+/* Rule bars: made of one piece per group; tap a piece (or its name underneath) to see its accounts */
 .bar > .rule-fill { display: flex; height: 100%; border-radius: var(--r-pill); overflow: hidden; gap: 2px; max-width: 100%; background: none; }
 .rule-part { height: 100%; border: 0; padding: 0; cursor: pointer; min-width: 3px; flex: 0 0 auto; transition: opacity .12s; }
 .rule-key { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: var(--s-1) 0; font: inherit; font-size: var(--fs-sm); color: inherit; cursor: pointer; }

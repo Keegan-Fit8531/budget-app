@@ -5,7 +5,7 @@ import { ordinal } from '../../core/dates';
 import { newId, useBudget } from '../../state/store';
 import type { Debt } from '../../core/types';
 import { KIND_LABEL } from './logic/labels';
-import { Modal, ModalFoot } from '../../ui/components';
+import { Modal, ModalFoot, useChanged } from '../../ui/components';
 import { askConfirm } from '../../ui/confirm';
 
 export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; onClose: () => void; onDelete: (d: Debt) => void; embedded?: boolean }) {
@@ -18,6 +18,7 @@ export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; 
   const [stmt, setStmt] = useState(debt?.statementDay ? String(debt.statementDay) : '');
   const [hold, setHold] = useState(debt?.holdAccountId ?? '');
   const [err, setErr] = useState('');
+  const dirty = useChanged({ name, kind, rules, limit, rate, stmt, hold });
   // Bank accounts that can hold a card payment until statement day (not this debt's own payday account).
   const holdOptions = budget.accounts.filter((a) => !a.archived && a.kind === 'bank' && a.id !== budget.settings.payAccountId && a.id !== debt?.accountId);
 
@@ -62,7 +63,7 @@ export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; 
   }
 
   return (
-    <Modal title={debt ? `Edit ${debt.name}` : 'Add a debt'} onClose={onClose} inline={embedded}>
+    <Modal title={debt ? `Edit ${debt.name}` : 'Add a debt'} onClose={onClose} inline={embedded} dirty={dirty}>
       <label className="field">Name
         <input autoFocus={!debt} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Gem Visa" />
       </label>

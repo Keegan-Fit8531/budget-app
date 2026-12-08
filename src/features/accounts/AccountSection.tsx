@@ -1,6 +1,7 @@
 import { Icon } from '../../ui/Icon';
 import { DraftInput } from '../../ui/DraftInput';
-import { AccIcon, Chevron, Collapse, ColorPicker } from '../../ui/components';
+import { AccIcon, Chevron, Collapse } from '../../ui/components';
+import { ColorPicker } from '../../ui/ColorPicker';
 import { fmtShort, ordinal, todayISO } from '../../core/dates';
 import { depositFor } from '../../engine/balances/deposits';
 import { exactNeed, modeOf } from '../../engine/balances/outflows';

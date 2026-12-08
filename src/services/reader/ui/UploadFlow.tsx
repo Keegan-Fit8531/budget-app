@@ -22,7 +22,8 @@ import { Rundown } from './Rundown';
 type Phase =
   | { s: 'reading' }
   | { s: 'error'; err: ReaderError }
-  | { s: 'review'; draft: Draft };
+  // `edited`: you've corrected something, so closing it by mistake asks first.
+  | { s: 'review'; draft: Draft; edited?: boolean };
 
 const KIND_TITLE: Record<DocKind, string> = { payslip: 'Check this payslip', statement: 'Check this statement', afterpay: 'Check these Afterpay orders', kiwisaver: 'Check this KiwiSaver statement', transactions: 'Check these transactions', balances: 'Check these balances', unknown: 'Check this document' };
 const RETRY = new Set(['too_fast', 'overloaded', 'offline', 'unreachable', 'timeout', 'unusable']);
@@ -112,7 +113,8 @@ export function UploadFlow({ job: firstJob, onClose, onPayslip, queue }: {
   const secs = stage.step === 'reading' ? Math.floor((now - stage.since) / 1000) : 0;
 
   return (
-    <Modal title={title} sub={<span style={{ overflowWrap: 'anywhere' }}>{queue ? `${queue.index + 1} of ${queue.total}: ` : ''}{file.name}</span>} onClose={close}>
+    <Modal title={title} sub={<span style={{ overflowWrap: 'anywhere' }}>{queue ? `${queue.index + 1} of ${queue.total}: ` : ''}{file.name}</span>} onClose={close}
+      dirty={phase.s === 'review' && !!phase.edited}>
 
       {phase.s === 'reading' && (
         <div className="stack gap-8">
@@ -145,7 +147,7 @@ export function UploadFlow({ job: firstJob, onClose, onPayslip, queue }: {
 
       {phase.s === 'review' && (
         <Rundown draft={phase.draft} sourceLabel={job.source === 'device' ? 'Read on this device' : 'Read by Google’s Gemini'}
-          onEdit={(draft) => setPhase({ s: 'review', draft })}
+          onEdit={(draft) => setPhase({ s: 'review', draft, edited: true })}
           onCancel={next} cancelLabel={queue ? 'Skip this one' : 'Cancel'}
           onConfirm={(proposal, pv) => {
             update((b) => applyProposal(b, proposal, todayISO()));

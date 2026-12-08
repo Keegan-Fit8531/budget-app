@@ -14,8 +14,27 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * left open, and the next pop-up ignored a real Back.
  */
 let ownPops = 0;
+/**
+ * Pop-ups that closed while another's entry was above theirs (a question asked over a form, which closes
+ * with it): their entry is taken off too, once the one above has gone. Left, it made Back do nothing once.
+ */
+const buried = new Set<string>();
+const topEntry = () => (history.state as { paydaysModal?: string } | null)?.paydaysModal;
 if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', (e) => { if (ownPops > 0) { ownPops--; e.stopImmediatePropagation(); } }, true);
+  window.addEventListener('popstate', (e) => {
+    if (ownPops <= 0) return;
+    ownPops--; e.stopImmediatePropagation();
+    const top = topEntry();
+    if (top && buried.delete(top)) { ownPops++; history.back(); }
+  }, true);
+}
+
+/** Back was pressed but the pop-up stays (you kept your unsaved work): its entry goes back on top, in place of the question's. */
+export function keepEntry(id: string): void {
+  const top = topEntry();
+  if (top === id) return;
+  const state = { ...(history.state ?? {}), paydaysModal: id };
+  if (top) history.replaceState(state, ''); else history.pushState(state, '');
 }
 
 /**
@@ -49,11 +68,12 @@ export function useModalFocus(panel: RefObject<HTMLElement | null>, id: string, 
     return () => {
       if (withHistory) {
         window.removeEventListener('popstate', onPop);
-        if ((history.state as { paydaysModal?: string } | null)?.paydaysModal === id) {
+        const top = topEntry();
+        if (top === id) {
           const me = { id, opener };
           leaving = me;
           setTimeout(() => { if (leaving === me) { leaving = null; ownPops++; history.back(); } }, 0);
-        }
+        } else if (top) buried.add(id);
       }
       if (opener?.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus({ preventScroll: true });
     };

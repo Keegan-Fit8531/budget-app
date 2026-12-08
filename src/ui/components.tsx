@@ -1,9 +1,9 @@
 import { Children, createContext, useCallback, useContext, useEffect, useSyncExternalStore, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtShort, todayISO } from '../core/dates';
-import { PALETTE, PALETTE_LABELS, sameColor, tone } from '../core/colors';
+import { tone } from '../core/colors';
 import { Icon } from './Icon';
-import { trapTab, useModalFocus } from './useModalFocus';
+import { keepEntry, trapTab, useModalFocus } from './useModalFocus';
 
 /**
  * The shared building blocks every page is made of. Sizes, colours and spacing all come from the
@@ -158,54 +158,30 @@ export function Section({ title, summary, children, defaultOpen = false, forceOp
   );
 }
 
-/** Pick a colour from the palette: a button showing the current one, opening the swatches. */
-export function ColorPicker({ value, onChange, label = 'Colour' }: { value: string; onChange: (hex: string) => void; label?: string }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
-  const i = PALETTE.findIndex((c) => sameColor(c, value));
-  return (
-    <div className="field" ref={ref}>
-      <span>{label}</span>
-      <button type="button" className="swatch-btn" aria-expanded={open} aria-label={`${label}: ${i >= 0 ? PALETTE_LABELS[i] : 'custom'}. Change`} onClick={() => setOpen(!open)}>
-        <Dot color={value} />
-        <span className="grow" style={{ color: 'var(--ink)', fontSize: 'var(--fs-md)' }}>{i >= 0 ? PALETTE_LABELS[i] : 'Custom'}</span>
-        <Chevron size={16} />
-      </button>
-      {open && (
-        <div className="swatches" role="group" aria-label={`${label} choices`}>
-          {PALETTE.map((c, n) => (
-            <button key={c} type="button" className="swatch" title={PALETTE_LABELS[n]} aria-label={PALETTE_LABELS[n]} aria-pressed={n === i}
-              style={{ background: tone(c) }} onClick={() => { onChange(c); setOpen(false); }} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 const reducedMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
 // Pop-ups open on top of each other (a cost over Deposits): Escape closes the top one only.
 const openModals: symbol[] = [];
+/** How a form shown inline (a tab of another pop-up) tells that pop-up it holds unsaved work. */
+const ReportDirty = createContext<((dirty: boolean) => void) | null>(null);
 
 /**
  * A pop-up: the page dims and the panel rises in (from the bottom on a phone), and both go back out
- * when it closes. Closes on Escape or a tap outside. `children` can be a function given `close`, so
- * its own buttons close it with the same animation. Every pop-up uses this (a hand-made backdrop misses
+ * when it closes. Closes on ✕, Escape, Back or a tap outside. `children` can be a function given `close`,
+ * so its own buttons close it with the same animation. Every pop-up uses this (a hand-made backdrop misses
  * Escape and closes mid-edit). `inline`: the same form shown in place, as a tab of another pop-up (no
  * backdrop, heading or Escape).
  */
-export function Modal({ title, sub, onClose, children, width = 540, actions, className, inline, history = true }: {
+export function Modal({ title, sub, onClose, children, width = 540, actions, className, inline, history = true, dirty = false }: {
   title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode | ((close: () => void) => ReactNode);
   width?: number; actions?: ReactNode; className?: string; inline?: boolean;
   /** Back closes it (a history entry of its own). Off for a pop-up that has its own address (Deposits). */
   history?: boolean;
+  /**
+   * It holds unsaved work (`useChanged`): ✕, Escape, Back or a tap outside asks before throwing it away (a
+   * swipe from the phone's edge is Back). Its own buttons don't ask. An inline form's counts for its pop-up.
+   */
+  dirty?: boolean;
 }) {
   const [closing, setClosing] = useState(false);
   const id = useId();
@@ -219,14 +195,27 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
     setClosing(true);
     setTimeout(() => done.current(), 180);
   }, [inline]);
+  // Unsaved work, its own or an inline form's: closing it any way but its own buttons asks first.
+  const report = useContext(ReportDirty);
+  const [innerDirty, setInnerDirty] = useState(false);
+  useEffect(() => {
+    if (!inline || !report) return;
+    report(dirty);
+    return () => report(false);
+  }, [inline, report, dirty]);
+  const unsaved = useRef(false);
+  unsaved.current = dirty || innerDirty;
+  // `back`: Back took its history entry away, so it's put back if you keep editing.
+  const [asking, setAsking] = useState<{ back: boolean } | null>(null);
+  const dismiss = useCallback((back = false) => { if (unsaved.current) setAsking({ back }); else close(); }, [close]);
   const me = useRef(Symbol('modal')).current;
   const panelRef = useRef<HTMLDivElement>(null);
   // Focus in and back, Tab kept inside, Back closes the top one (ui/useModalFocus.ts).
-  useModalFocus(panelRef, id, () => openModals[openModals.length - 1] === me, close, !inline, history);
+  useModalFocus(panelRef, id, () => openModals[openModals.length - 1] === me, () => dismiss(true), !inline, history);
   useEffect(() => {
     if (inline) return;
     openModals.push(me);
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && openModals[openModals.length - 1] === me) { e.stopPropagation(); close(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && openModals[openModals.length - 1] === me) { e.stopPropagation(); dismiss(); } };
     document.addEventListener('keydown', key);
     const was = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -235,7 +224,7 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
       openModals.splice(openModals.indexOf(me), 1);
       if (!openModals.length) document.body.style.overflow = was;
     };
-  }, [close, inline, me]);
+  }, [dismiss, inline, me]);
   const panel = (
     <div ref={panelRef} tabIndex={inline ? undefined : -1} onKeyDown={inline ? undefined : trapTab}
       className={`modal${className ? ` ${className}` : ''}`} role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true}
@@ -246,20 +235,40 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
           {sub && <span className="small muted">{sub}</span>}
         </div>
         {actions}
-        <button className="icon-btn plain" aria-label="Close" onClick={close}><Icon name="x" /></button>
+        <button className="icon-btn plain" aria-label="Close" onClick={() => dismiss()}><Icon name="x" /></button>
       </div>
-      {typeof children === 'function' ? children(close) : children}
+      <ReportDirty.Provider value={inline ? report : setInnerDirty}>
+        {typeof children === 'function' ? children(close) : children}
+      </ReportDirty.Provider>
+      {/* Asked here rather than with ui/confirm, which draws its question with this Modal: the same look. */}
+      {asking && (
+        <Modal title="Discard your changes?" width={420} className="confirm" onClose={() => { if (asking.back) keepEntry(id); setAsking(null); }}>
+          {(keep) => (
+            <ModalFoot>
+              <button className="btn" onClick={keep}>Keep editing</button>
+              <button className="btn danger" onClick={() => { setAsking(null); close(); }}>Discard</button>
+            </ModalFoot>
+          )}
+        </Modal>
+      )}
     </div>
   );
   if (inline) return <div className="modal-back inline">{panel}</div>;
   return createPortal(
     <div className={`modal-back${closing ? ' closing' : ''}`}
       onPointerDown={(e) => { downOnBack.current = e.target === e.currentTarget; }}
-      onClick={(e) => { if (downOnBack.current && e.target === e.currentTarget) close(); downOnBack.current = false; }}>
+      onClick={(e) => { if (downOnBack.current && e.target === e.currentTarget) dismiss(); downOnBack.current = false; }}>
       {panel}
     </div>,
     document.body,
   );
+}
+
+/** Whether a form's values differ from what it opened with: its `Modal`'s `dirty`. */
+export function useChanged(values: unknown): boolean {
+  const now = JSON.stringify(values);
+  const [first] = useState(now);
+  return now !== first;
 }
 
 /**

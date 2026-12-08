@@ -16,12 +16,10 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
   const today = todayISO();
   const s = budget.settings;
   const [text, setText] = useState('');
-  // Cards with a statement day: suggest paying on it (this month's, if it hasn't passed).
-  const stmtDate = debt.statementDay ? (() => {
-    const d = `${today.slice(0, 8)}${String(debt.statementDay).padStart(2, '0')}`;
-    return d >= today ? d : today;
-  })() : today;
-  const [date, setDate] = useState(stmtDate);
+  // Starts on today: the date decides which pay it counts in and, on a card with plan rules, which plan it pays.
+  // This month's statement day, while it's still ahead, is one tap away.
+  const [date, setDate] = useState(today);
+  const stmtDay = debt.statementDay ? `${today.slice(0, 8)}${String(debt.statementDay).padStart(2, '0')}` : '';
   const [err, setErr] = useState('');
   const amount = parseMoney(text);
 
@@ -65,13 +63,18 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
         <label className="field">Amount paid
           <input inputMode="decimal" autoFocus value={text} placeholder="0.00" onChange={(e) => { setText(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </label>
-        <label className="field">Date paid
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
+        <div className="stack gap-6">
+          <label className="field">Date paid
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          {stmtDay > today && date !== stmtDay && (
+            <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setDate(stmtDay)}>Statement day, {fmtShort(stmtDay)}</button>
+          )}
+        </div>
       </div>
       {beforeStatement(debt, date) && (
-        <div className="alert small" role="status">
-          <Icon name="alert" />
+        <div className="tip small" role="status">
+          <Icon name="info" />
           <span>That's before the statement on the {ordinal(debt.statementDay!)}, so it all goes on the oldest plan instead of being split, and the statement will still ask for this month's payment. Pay on or after the {ordinal(debt.statementDay!)}.</span>
         </div>
       )}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { ColorPicker, PageHead, Section } from '../../ui/components';
+import { PageHead, Section } from '../../ui/components';
+import { ColorPicker } from '../../ui/ColorPicker';
 import { DraftInput } from '../../ui/DraftInput';
 import { fmtDay, monthName } from '../../core/dates';
 import { clearPaydayMove } from '../../engine/periods';
