@@ -17,7 +17,7 @@ function readDismissed(): string[] {
 }
 
 /**
- * "Gem Visa needs $50 more this 29-day period." Dismissable: it stays away for this pay until what's
+ * "Gem Visa runs out before next payday: it needs $50 more." Dismissable: it stays away for this pay until what's
  * short changes. Accounts the bank already shows paid enough aren't passed in (`shortAccounts`).
  */
 export function ShortAlert({ budget, shorts, period }: { budget: Budget; shorts: AccountPlan[]; period: Period }) {
@@ -35,8 +35,9 @@ export function ShortAlert({ budget, shorts, period }: { budget: Budget; shorts:
       <Icon name="alert" />
       <span className="grow">
         {/* Short only for the next payday's bills: they come out that morning, before pay is in (`AccountPlan.early`). */}
-        {shorts.map((s) => `${s.account.name} needs ${cash(-(s.diff ?? 0))} more ${s.early && (s.endBalance ?? 0) >= 0
-          ? `by the morning of ${fmtShort(period.nextPayday)}` : `this ${period.days}-day period`}`).join(' · ')}.
+        {shorts.map((s) => (s.early && (s.endBalance ?? 0) >= 0
+          ? `${s.account.name} needs ${cash(-(s.diff ?? 0))} more by the morning of ${fmtShort(period.nextPayday)}`
+          : `${s.account.name} runs out before next payday: it needs ${cash(-(s.diff ?? 0))} more`)).join(' · ')}.
         {shorts.some((s) => s.account.kind === 'bank' && !budget.balances?.[s.account.id]) && (
           <> That's unless it's already in {shorts.length === 1 ? 'the account' : 'those accounts'}: <a href="#/accounts">enter the balance in Accounts</a> to check.</>
         )}

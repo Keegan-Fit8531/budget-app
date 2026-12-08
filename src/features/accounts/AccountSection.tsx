@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Icon } from '../../ui/Icon';
 import { DraftInput } from '../../ui/DraftInput';
 import { AccIcon, Chevron, Collapse, ColorPicker } from '../../ui/components';
@@ -14,7 +13,7 @@ import { convert } from '../../engine/frequency';
 import { envelopeBudget, envelopeSpan, isEnvelope, isSetAside, setAsidePerPay } from '../../engine/setAside';
 import { itemDates } from '../../engine/occurrences';
 import { periodContaining, shiftPeriod } from '../../engine/periods';
-import { cash, centsToInput, parseMoney } from '../../core/money';
+import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
 import { RoundSetting } from '../../shared/PaydayControl';
 import { useBudget } from '../../state/store';
 import { asideNames, balancedMode } from '../../engine/rebalance';
@@ -52,8 +51,6 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
   const balanced = balancedMode(budget, a.id);
   const steady = mode === 'smooth' || items0(budget, a.id) ? smoothAmount(budget, a.id) : 0;
   const hasBalance = !!budget.balances?.[a.id];
-  const [splitText, setSplitText] = useState(centsToInput(split));
-  useEffect(() => setSplitText(centsToInput(split)), [split]);
   const items = budget.items.filter((i) => i.accountId === a.id).sort((x, y) => x.name.localeCompare(y.name));
   const avgNeed = averageNeed(budget, a.id);
   const usual = usualSteady(budget, a.id); // Steady's usual amount (rounded up if the account rounds)
@@ -90,11 +87,6 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
       for (const [start, o] of Object.entries(b.overrides ?? {})) if (start >= from && o && a.id in o) delete o[a.id];
       return b;
     });
-  }
-  function commitSplit() {
-    const c = parseMoney(splitText);
-    if (c === null || c < 0) { setSplitText(centsToInput(split)); return; }
-    setSplit(c);
   }
 
   return (
@@ -178,8 +170,8 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
               {mode === 'fixed' && (
                 <>
                   <label className="field" style={{ maxWidth: 260 }}>Sent here each payday (NZD)
-                    <input inputMode="decimal" value={splitText} onChange={(e) => setSplitText(e.target.value)}
-                      onBlur={commitSplit} onKeyDown={(e) => e.key === 'Enter' && commitSplit()} />
+                    <DraftInput inputMode="decimal" value={centsToInput(split)} check={(t) => amountError(parseMoney(t), true)}
+                      onCommit={(t) => { const c = parseMoney(t); if (c !== null && c >= 0) setSplit(c); }} />
                   </label>
                   {items.length > 0 && (
                     <div className="tip">

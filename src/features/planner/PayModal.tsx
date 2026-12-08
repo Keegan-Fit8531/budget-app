@@ -1,7 +1,7 @@
 import { Modal, ModalFoot } from '../../ui/components';
 import { DraftInput } from '../../ui/DraftInput';
 import { fmtShort, todayISO } from '../../core/dates';
-import { cash, centsToInput, parseMoney } from '../../core/money';
+import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
 import type { Period } from '../../engine/periods';
 import { PaySettings } from '../../shared/PaySettings';
 import { useBudget } from '../../state/store';
@@ -23,7 +23,7 @@ export function PayModal({ period, estimateWhy, left, onClose }: {
   function save(text: string) {
     const cleared = text.trim() === '';
     const c = cleared ? null : parseMoney(text);
-    if (!cleared && (c === null || c < 0)) return; // not an amount: the box keeps what was there
+    if (!cleared && (c === null || c < 0)) return; // the box's check keeps this out and says why
     update((b) => { recordPay(b, period, c, todayISO()); return b; });
   }
   return (
@@ -43,7 +43,7 @@ export function PayModal({ period, estimateWhy, left, onClose }: {
             <h3 className="h3">This pay, {fmtShort(period.start)}</h3>
             <label className="field">{slip ? 'Pay received (from your payslip)' : 'Pay received'}
               <DraftInput inputMode="decimal" value={actual !== undefined ? centsToInput(actual) : ''} placeholder={centsToInput(expected)}
-                onCommit={save} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+                check={(t) => (t.trim() === '' ? '' : amountError(parseMoney(t), true))} onCommit={save}onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
             </label>
             <p className="small muted">
               {actual !== undefined ? `Planned on ${cash(actual)}. Empty it to plan on the expected ${cash(expected)} again.` : estimateWhy ? `${estimateWhy} Use Add → Upload a document.` : `Planned on the expected ${cash(expected)} until it's in. A payslip fills this in: Add → Upload a document.`}

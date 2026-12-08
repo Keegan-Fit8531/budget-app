@@ -31,7 +31,8 @@ export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item
   const accounts = budget.accounts.filter((a) => !a.archived && a.kind === 'bank');
   const [name, setName] = useState(item?.name ?? '');
   const [amount, setAmount] = useState(item ? centsToInput(item.amount) : '');
-  const [freq, setFreq] = useState<Frequency>(item?.frequency ?? 'once');
+  // A new cost starts as Monthly: most bills are, and one saved as One-off by mistake counts in one pay only.
+  const [freq, setFreq] = useState<Frequency>(item?.frequency ?? 'monthly');
   const [start, setStart] = useState(item?.start ?? todayISO());
   const [end, setEnd] = useState(item?.end ?? '');
   const [acc, setAcc] = useState(item?.accountId ?? accountId ?? budget.settings.payAccountId);
@@ -122,7 +123,7 @@ export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item
   return (
     <Modal title={item ? 'Edit cost' : 'Add a cost'} onClose={onClose}>
       <label className="field">Name
-        <input autoFocus value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Netflix" />
+        <input autoFocus={!item} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Netflix" />
       </label>
 
       <div className="form-grid">

@@ -64,6 +64,7 @@ export function SettingsPage() {
             <label key={k} className="field">{k === 'savings' ? 'Savings, debt %' : `${k[0].toUpperCase()}${k.slice(1)} %`}
               {/* Saved on leaving the box (each change re-balances), as a whole number from 0 to 100. */}
               <DraftInput type="number" min={0} max={100} value={String(s.rule[k])}
+                check={(t) => (/^\d{1,3}$/.test(t.trim()) && Number(t) <= 100 ? '' : 'Enter a whole number from 0 to 100.')}
                 onCommit={(v) => setS('rule', { ...s.rule, name: 'Custom', [k]: Math.min(100, Math.max(0, Math.round(Number(v)) || 0)) })} />
             </label>
           ))}

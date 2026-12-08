@@ -179,6 +179,29 @@ describe('folder rules (AGENTS.md)', () => {
     expect(bad).toEqual([]);
   });
 
+  it('a hover look is only for a pointer that hovers: on a phone a tapped button keeps it and looks stuck', () => {
+    const bad: string[] = [];
+    for (const [f, raw] of Object.entries(styles)) {
+      const css = raw.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')); // comments blanked, lines kept
+      const hoverOnly: boolean[] = []; // each block now open: is it @media (hover: hover)?
+      let from = 0;
+      for (let i = 0; i < css.length; i++) {
+        if (css[i] === '{') {
+          const head = css.slice(from, i);
+          if (/:hover/.test(head) && !head.trim().startsWith('@') && !hoverOnly.includes(true)) {
+            bad.push(`${f}:${css.slice(0, i).split('\n').length}: put it in @media (hover: hover) { … }, and give a tap an :active look`);
+          }
+          hoverOnly.push(/^\s*@media[^{]*\(hover: *hover\)/.test(head));
+          from = i + 1;
+        } else if (css[i] === '}' || css[i] === ';') {
+          if (css[i] === '}') hoverOnly.pop();
+          from = i + 1;
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('things that open are ui/components → Disclosure, Section or DetailsToggle, never a native <details>', () => {
     const bad = Object.entries(code)
       .filter(([f, text]) => f.endsWith('.tsx') && /<details[\s>]/.test(text))

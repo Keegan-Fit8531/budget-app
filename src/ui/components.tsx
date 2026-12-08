@@ -83,6 +83,14 @@ function useOpen(storageKey: string | undefined, initial: boolean): [boolean, (v
   return [open, set];
 }
 
+/** Open by choice, or while `forceOpen` shows a problem until a tap closes it (it opens again when the problem comes back). */
+function useShown(chosen: boolean, setChosen: (v: boolean) => void, forceOpen = false): [boolean, () => void] {
+  const [dismissed, setDismissed] = useState(false);
+  if (!forceOpen && dismissed) setDismissed(false);
+  const open = chosen || (forceOpen && !dismissed);
+  return [open, () => { if (open) { setChosen(false); setDismissed(true); } else setChosen(true); }];
+}
+
 /**
  * Inside something already opened (a card's details), sections show straight away under a heading
  * rather than each opening again: one click to see everything, nothing nested.
@@ -95,14 +103,14 @@ export const FlatDetails = createContext(false);
  */
 export function Disclosure({ title, meta, children, defaultOpen = false, forceOpen, storageKey, wide, ruled, className }: {
   title: ReactNode; meta?: ReactNode; children: ReactNode; defaultOpen?: boolean;
-  /** Open regardless of what was chosen (e.g. when there's a problem to show). */
+  /** Opens it while there's a problem to show; a tap still closes it. */
   forceOpen?: boolean;
   /** Remember open or closed on this device under this name. */
   storageKey?: string;
   wide?: boolean; ruled?: boolean; className?: string;
 }) {
   const [chosen, setChosen] = useOpen(storageKey, defaultOpen);
-  const open = forceOpen || chosen;
+  const [open, toggle] = useShown(chosen, setChosen, forceOpen);
   const id = useId();
   const flat = useContext(FlatDetails);
   if (flat) {
@@ -118,7 +126,7 @@ export function Disclosure({ title, meta, children, defaultOpen = false, forceOp
   }
   return (
     <div className={`disc${ruled ? ' ruled' : ''}${className ? ` ${className}` : ''}`}>
-      <button type="button" className={`disc-head${wide ? ' wide' : ''}`} aria-expanded={open} aria-controls={id} onClick={() => setChosen(!open)}>
+      <button type="button" className={`disc-head${wide ? ' wide' : ''}`} aria-expanded={open} aria-controls={id} onClick={toggle}>
         <span className="disc-title">{title}</span>
         {meta !== undefined && meta !== null && meta !== false && <span className="disc-meta">{meta}</span>}
         <Chevron size={16} />
@@ -133,11 +141,11 @@ export function Section({ title, summary, children, defaultOpen = false, forceOp
   title: string; summary?: ReactNode; children: ReactNode; defaultOpen?: boolean; forceOpen?: boolean; action?: ReactNode;
 }) {
   const [chosen, setChosen] = useState(defaultOpen);
-  const open = forceOpen || chosen;
+  const [open, toggle] = useShown(chosen, setChosen, forceOpen);
   const id = useId();
   return (
     <section className="acc-section">
-      <button type="button" className="acc-head" aria-expanded={open} aria-controls={id} onClick={() => setChosen(!open)}>
+      <button type="button" className="acc-head" aria-expanded={open} aria-controls={id} onClick={toggle}>
         <span className="grow">
           <span className="h2 block">{title}</span>
           {!open && summary && <span className="small muted block">{summary}</span>}
