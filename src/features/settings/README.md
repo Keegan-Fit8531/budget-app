@@ -4,7 +4,7 @@ Settings (`#/settings`): pay and payday rules, the budget rule (50/30/20), group
 copies, export, and the settings card of each outside service.
 
 ## Files
-- `SettingsPage.tsx`: the page, in sections: Pay (payday day, weekend rules, expected pay, your next paydays), Budgeting rule (`RULES`, e.g. 50/30/20), Appearance (theme, `ui/theme.ts`), Pay history, Groups, Savings cost categories (`features/savings/CostCategories.tsx`), and Your data (`YourData.tsx`). Group names and the rule's percentages save on leaving the box (`ui/DraftInput.tsx`), and a rule that doesn't add to 100% says so. Places the service cards: sync (`services/sync/SyncCard.tsx`), bank (`services/bank/BankCard.tsx`), reading documents (`services/reader/ui/ReaderCard.tsx`).
+- `SettingsPage.tsx`: the page, in sections: Pay (payday day, weekend rules, expected pay, your next paydays), Budgeting rule (`RULES`, e.g. 50/30/20), Appearance (theme, `ui/theme.ts`), Pay history, Groups, Savings cost categories (`features/savings/CostCategories.tsx`), and Your data (`YourData.tsx`). Group names and the rule's percentages save on leaving the box (`ui/DraftInput.tsx`), and a rule that doesn't add to 100% says so. Places each service's settings card, from its `services/` folder: sync, reading documents, bank, wedding planner.
 - `YourData.tsx`: `YourData`: Download / Restore backup (checked with `core/valid.ts`), download a budget that couldn't all be read when it was opened (kept by `state/store.tsx` under `UNREADABLE_PREFIX`), and start again.
 - `ExportMonth.tsx`: export one pay as a spreadsheet (`logic/export.ts`).
 - `SavedCopies.tsx`: the daily saved copies (`state/versions.ts`), to put one back; it lists again when a copy is kept (`COPIES_CHANGED`).

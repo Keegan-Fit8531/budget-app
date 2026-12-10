@@ -25,7 +25,7 @@ src/
   state/        the budget store (useBudget), saved daily copies, the pay being viewed
   features/     one folder per page: planner, accounts, debts, savings, insights, settings
                 each = page + its pop-ups (*.tsx) and logic/ (pure functions, with tests)
-  services/     outside connections: bank (Akahu + CSV), sync (GitHub), reader (Gemini / on-device document reading)
+  services/     outside connections: bank (Akahu + CSV), sync (GitHub), reader (documents: Gemini / on-device), wedding (planner)
   shared/       budget-aware components used by more than one page
   ui/           design system: shared components, icons, charts, styles/ (tokens + CSS), theme
   testing/      shared test fixtures, and the tests that check these notes
