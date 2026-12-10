@@ -1,6 +1,7 @@
 import { accountMode, keepsBuffer } from './balances/outflows';
 import { levelAmount } from './balances/steady';
 import { paySplitLocked } from './balances/freeze';
+import { topsUp } from './balances/topUps';
 import { spareInfo } from './balances/projection';
 import { fmtShort } from '../core/dates';
 import { debtAdvice } from '../features/debts/logic/advice';
@@ -53,13 +54,13 @@ const dollarsUp = (c: Cents) => Math.ceil(c / 100) * 100;
 /**
  * Work out one-pay changes that bring a short pay back to $0 or better, in best-practice order:
  *  0. Top up any account that would run short.
- *  1. Spare money already sitting in an account (balance entered, keeps a payment in reserve).
+ *  1. Spare money already sitting in an account (balance entered, keeps a payment in reserve), unless its send already counts it.
  *  2. Debt paid above what's needed on 0% / interest-free plans (no interest is saved by paying early).
- *  3. Savings contributions (largest first) — they can catch up next pay.
- *  4. Money put aside for later costs with no date to meet (a WOF, tyres): paused for this pay only.
- * Never cut: rent, bills, food and gas, weekly transfers, or any debt's required payment.
+ *  3. Savings contributions (largest first), even an amount set for this pay — they can catch up next pay.
+ *  4. Money put aside for later costs with no date to meet (a WOF, tyres), then envelopes (Food and gas): this pay only.
+ * Never cut: rent, bills, weekly transfers, or any debt's required payment.
  */
-/** `keep`: accounts with an amount you set yourself this pay; never trimmed or changed (except a top-up if it's short). */
+/** `keep`: accounts with an amount you set yourself this pay; never trimmed or changed (except a top-up if it's short, and savings). */
 export function balancePay(input: Budget, period: Period, today: ISODate = todayISO(), keep: Set<string> = new Set()): BalanceResult {
   // Even out first: weekly costs on a fixed amount go up and down between 4- and 5-week pays, so
   // balancing moves those to Level amount (and works everything else out from there).
@@ -122,8 +123,9 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
   }
   let short = topUps - plan.leftover;
   const protectedIds = new Set(shortAccounts.map((s) => s.accountId));
-  const cut = (accountId: string, name: string, amount: Cents, reason: string) => {
-    if (short <= 0 || amount <= 0 || protectedIds.has(accountId) || keep.has(accountId)) return;
+  /** `evenIfSet`: savings, which give way even when you set their amount for this pay. */
+  const cut = (accountId: string, name: string, amount: Cents, reason: string, evenIfSet = false) => {
+    if (short <= 0 || amount <= 0 || protectedIds.has(accountId) || (keep.has(accountId) && !evenIfSet)) return;
     const from = funded(accountId);
     let take = Math.min(amount, dollarsUp(short), from);
     // Rounded account: what's still sent rounds down, so a little more may be trimmed than needed.
@@ -149,6 +151,11 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
         const maxAside = asideMaxSaved(b, id, today);
         if (maxAside === undefined) {
           notSpare.push({ accountId: id, name, reason: `Its balance is money put aside for ${asideNames(b, id)}, so none of it is spare.` });
+          continue;
+        }
+        // Exact (tops up), Steady and Build up already send less by what's in it: trimmed again, it ends short.
+        if (topsUp(b, id) || keepsBuffer(b, id)) {
+          notSpare.push({ accountId: id, name, reason: 'What’s left in it already lowers what payday sends it.' });
           continue;
         }
         const spareNow = asideSpareNow(b, id, today);
@@ -208,7 +215,13 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
     const savers = plan.accounts
       .filter((a) => a.account.id !== b.settings.payAccountId && !debtIds.has(a.account.id) && savingGroups.has(a.account.groupId) && a.funded > 0)
       .sort((x, y) => y.funded - x.funded);
-    for (const a of savers) cut(a.account.id, a.account.name, a.funded, 'Saved a bit less this pay only. It can catch up next pay.');
+    // Before Food and gas or bills are trimmed, even an amount set for this pay (Put it to work's extra): the
+    // owner wants savings to give way when the pay is short. What was set comes back once the pay covers it.
+    for (const a of savers) {
+      const set = keep.has(a.account.id);
+      cut(a.account.id, a.account.name, a.funded, set ? `Less than the ${fmt(a.funded)} set for this pay: savings give way first when a pay is short.`
+        : 'Saved a bit less this pay only. It can catch up next pay.', true);
+    }
     // 4. Money put aside for later costs (a WOF, tyres): there's no date to meet, so it can wait a pay.
     //    Only what's put aside is paused; bills paid from the same account still get their money.
     for (const a of plan.accounts) {

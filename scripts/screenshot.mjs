@@ -55,7 +55,12 @@ const budget = readFileSync(file, 'utf8');
 const browser = await playwright.chromium.launch();
 // The app works out "today" from the device's own clock and time zone: use the owner's.
 const ctx = await browser.newContext({ viewport: { width, height: 1000 }, timezoneId: 'Pacific/Auckland', deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light', hasTouch: touch });
-await ctx.addInitScript((s) => { localStorage.setItem('paydays.budget.v1', s); }, budget);
+// A budget with a passcode opens as on a remembered browser (`state/lock.ts`), not on the lock screen.
+await ctx.addInitScript((s) => {
+  localStorage.setItem('paydays.budget.v1', s);
+  const code = JSON.parse(s).settings?.passcode;
+  if (code) localStorage.setItem('paydays.lock.remember', code);
+}, budget);
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.error('Page error:', e.message));
 if (today) await page.clock.setFixedTime(new Date(`${today}T12:00:00+13:00`));

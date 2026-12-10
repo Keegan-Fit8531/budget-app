@@ -1,18 +1,15 @@
-import { cash, centsToInput } from '../../core/money';
+import { cash } from '../../core/money';
 import type { Cents } from '../../core/types';
 import { Disclosure, Dot } from '../../ui/components';
-import { Icon } from '../../ui/Icon';
 import type { PayNote } from './logic/plannerFigures';
+import { ThisPayEdit } from './ThisPayEdit';
 
 // ---------------------------------------------------------------------------------------------
 // "What's different this pay" on the Planner: each account sending noticeably more or less than
 // usual, and why (an extra week, a yearly or one-off cost, or an amount changed for this pay only),
-// with Change / Reset for an amount set for this pay only. The notes come from
+// with Change / Back to auto for an amount set for this pay only. The notes come from
 // `logic/plannerFigures.ts` → `payNotes`.
 // ---------------------------------------------------------------------------------------------
-
-/** An account's amount for this pay only, being typed in. */
-export interface AdjEdit { id: string; text: string; err?: boolean }
 
 export function PayNotes({ notes, usualTotal, pay, short, thisPay, adjEdit, setAdjEdit, saveAdj, resetAdj }: {
   notes: PayNote[];
@@ -23,9 +20,10 @@ export function PayNotes({ notes, usualTotal, pay, short, thisPay, adjEdit, setA
   short: boolean;
   /** Amounts set for this pay only, by account. */
   thisPay: Record<string, Cents>;
-  adjEdit: AdjEdit | null;
-  setAdjEdit: (e: AdjEdit | null) => void;
-  saveAdj: () => void;
+  /** The account whose amount for this pay is being changed. */
+  adjEdit: string | null;
+  setAdjEdit: (accountId: string | null) => void;
+  saveAdj: (accountId: string, amount: Cents) => void;
   /** Remove an account's amount for this pay only. */
   resetAdj: (accountId: string) => void;
 }) {
@@ -40,8 +38,8 @@ export function PayNotes({ notes, usualTotal, pay, short, thisPay, adjEdit, setA
               <b>{x.a.account.name}</b>
               {x.why.map((w) => <span key={w} className="small muted block">{w}</span>)}
               {x.why.length === 0 && <span className="small muted block">Usually about {cash(x.usual, { whole: true })}</span>}
-              {x.a.account.id in thisPay && adjEdit?.id !== x.a.account.id && (
-                <button className="btn link small" onClick={() => setAdjEdit({ id: x.a.account.id, text: centsToInput(x.a.funded) })}>Change</button>
+              {x.a.account.id in thisPay && adjEdit !== x.a.account.id && (
+                <button className="btn link small" onClick={() => setAdjEdit(x.a.account.id)}>Change</button>
               )}
             </span>
             <span className="num right">
@@ -49,15 +47,11 @@ export function PayNotes({ notes, usualTotal, pay, short, thisPay, adjEdit, setA
               {/* More or less than usual isn't good or bad, so it isn't green or red (those mean fine and short). */}
               {Math.abs(x.extra) > 2000 && <span className="small block muted">{x.extra > 0 ? '+' : '−'}{cash(Math.abs(x.extra), { whole: true })}</span>}
             </span>
-            {adjEdit?.id === x.a.account.id && (
-              <div className="row nowrap gap-6" style={{ gridColumn: '2 / -1', marginTop: 6 }}>
-                <input className="input" inputMode="decimal" autoFocus aria-label={`${x.a.account.name} this pay`} aria-invalid={adjEdit.err || undefined}
-                  value={adjEdit.text} style={{ flex: '1 1 0', minWidth: 0, maxWidth: 130, fontWeight: 600 }}
-                  onChange={(e) => setAdjEdit({ ...adjEdit, text: e.target.value, err: false })}
-                  onKeyDown={(e) => { if (e.key === 'Enter') saveAdj(); if (e.key === 'Escape') setAdjEdit(null); }} />
-                <button className="btn small primary" onClick={saveAdj}>Save</button>
-                <button className="btn small" onClick={() => resetAdj(x.a.account.id)}>Reset ({cash(x.a.usual ?? x.usual, { whole: true })})</button>
-                <button className="icon-btn mini plain" aria-label="Cancel" onClick={() => setAdjEdit(null)}><Icon name="x" size={16} /></button>
+            {adjEdit === x.a.account.id && (
+              <div style={{ gridColumn: '2 / -1', marginTop: 6 }}>
+                <ThisPayEdit name={x.a.account.name} amount={x.a.funded} onSave={(c) => saveAdj(x.a.account.id, c)} onCancel={() => setAdjEdit(null)}>
+                  <button type="button" className="btn small" onClick={() => resetAdj(x.a.account.id)}>Back to auto</button>
+                </ThisPayEdit>
               </div>
             )}
           </div>

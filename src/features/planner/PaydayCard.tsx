@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fmtShort, monthName, ordinal, type ISODate } from '../../core/dates';
 import { cash } from '../../core/money';
 import type { Budget, Cents, EnvelopeSpan } from '../../core/types';
@@ -12,6 +13,8 @@ import type { ViewMode } from '../../state/period';
 import { AccIcon, Modal } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
 import type { AccountTab } from '../accounts/AccountEdit';
+import { setForThisPay } from './logic/thisPay';
+import { ThisPayEdit } from './ThisPayEdit';
 
 // ---------------------------------------------------------------------------------------------
 // One account's card in the Planner's payday split, and the details pop-up it opens: what payday
@@ -39,7 +42,7 @@ export interface PlannerView {
   today: ISODate;
 }
 
-export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEdit }: {
+export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEdit, onSetThisPay }: {
   budget: Budget;
   a: AccountPlan;
   view: PlannerView;
@@ -50,7 +53,10 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   onClose: () => void;
   /** Open the account's settings on a tab (the page closes this card's pop-up first). */
   onEdit: (tab: AccountTab) => void;
+  /** Set what payday sends it this pay only, or with null take that out (back to auto: `logic/thisPay.ts`). */
+  onSetThisPay: (amount: Cents | null) => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const { mode, avg, split, longRun, known, v, leftover, planned, period, today } = view;
   const isPay = a.account.id === budget.settings.payAccountId;
   const auto = isAuto(budget, a.account.id);
@@ -73,6 +79,8 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   const bufferShown = bufferFor ? pot!.buffer : undefined;
   // No buffer: the next payday's bills come out that morning, before pay is in, so ending with less is short then.
   const morningShort = !pot && ends !== undefined && ends >= 0 && a.early ? Math.max(0, a.early - ends) : 0;
+  // Ending below $0 is short by that and those morning bills too, as the notice above the cards says.
+  const endShort = ends !== undefined && ends < 0 ? (a.early ?? 0) - ends : 0;
   // Money put aside on payday (a WOF, tyres) isn't a payment: it's counted on its own.
   const paying = a.dues.filter((d) => !isHeldInAccount(d.item));
   const asideTotal = a.need - paying.reduce((t, d) => t + d.item.amount, 0);
@@ -105,6 +113,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
     : ends < 0
       ? (gasHeld > 0
         ? `Short after bills and ${cash(gasHeld)} budgeted for envelopes (assumed spent)`
+        : a.early ? `Ends ${cash(ends)}, and ${cash(a.early)} comes out on ${fmtShort(period.nextPayday)} before pay is in`
         : 'Estimated balance at the end of this pay period')
     : pot && bufferFor
       ? `${bufferLine(pot)}${gasHeld ? ` (after ${cash(gasHeld)} for envelopes)` : ''}.`
@@ -121,7 +130,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
       {ends !== undefined && (
         <span className={`pill ${ends < 0 || bufferShort !== undefined || morningShort > 0 ? 'bad' : ''}`} title={endTip}>
           {ends < 0
-            ? `${cash(-ends)} short`
+            ? `${cash(endShort)} short`
             : bufferShort !== undefined && bufferFor
               ? `${cash(bufferShort)} short by ${fmtShort(bufferFor.period.start)}`
             : morningShort > 0
@@ -165,6 +174,9 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
     ? `Stored in ${holdAcc.name} until the ${ordinal(debt.statementDay)}`
     : undefined;
   const isGoal = (budget.savings ?? []).some((g) => g.accountId === a.account.id);
+  // This pay's amount, changed here (a debt's payments are set on its own page).
+  const canSet = !avg && !isPay && !isDebt;
+  const close = () => { setEditing(false); onClose(); };
   return (
     <>
     <button className="acc-card" aria-haspopup="dialog"
@@ -179,7 +191,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
     </button>
     {isOpen && (
       <Modal title={<span className="row nowrap min0">{icon}<span className="clip">{a.account.name}</span></span>}
-        sub={`${monthName(period.start)} pay · ${fmtShort(period.start)} – ${fmtShort(period.end)}`} onClose={onClose}>
+        sub={`${monthName(period.start)} pay · ${fmtShort(period.start)} – ${fmtShort(period.end)}`} onClose={close}>
         <div className="stat">
           <div className="between nowrap">
             <span className="small muted">{isPay ? 'Left here after the plan' : longRun ? 'Sent on average' : 'Payday sends'}</span>
@@ -194,6 +206,18 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
             </span>
           )}
           {adjusted && <span className="small">Adjusted this pay · usually {cash(a.usual!)}</span>}
+          {canSet && (
+            <div style={{ marginTop: 8 }}>
+              {editing
+                ? <ThisPayEdit name={a.account.name} amount={a.funded} onSave={(c) => { onSetThisPay(c); setEditing(false); }} onCancel={() => setEditing(false)} />
+                : (
+                  <span className="row wrap gap-8">
+                    <button type="button" className="btn small" onClick={() => setEditing(true)}><Icon name="edit" size={16} /> Change this pay</button>
+                    {setForThisPay(budget, period.start, a.account.id) && <button type="button" className="btn small" onClick={() => onSetThisPay(null)}>Back to auto</button>}
+                  </span>
+                )}
+            </div>
+          )}
           {carry !== 0 && (
             <span className={`small ${carry < 0 ? 'neg' : 'pos'}`}>
               {carry < 0 ? `Includes ${cash(-carry, { whole: true })} the ${monthName(shiftPeriod(period, -1, budget.settings).start)} pay left short` : `${cash(carry, { whole: true })} left from ${monthName(shiftPeriod(period, -1, budget.settings).start)} counted`}

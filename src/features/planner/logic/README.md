@@ -8,7 +8,7 @@ Plain functions behind the Planner (no React).
 - `allocate.ts`: Optimise. `allocationTargets` (where leftover money can go: goals, the weekly allowance, debts, spending), `applyAllocation`, `undoAllocation` (puts back only what Optimise changed), `existingExtras` (extra already added for this pay only), `allowancePerWeek`.
 - `allocate.test.ts`: optimising the leftover, then changing it.
 - `weeks.ts`: the weeks view: `calendarWeeks` (Mon–Sun weeks spanning a pay) and `weeklyCoverage` (weekly costs switched on for it).
-- `thisPay.ts`: amounts for one pay only: `recordPay` (the pay received, from the Pay pop-up), `setThisPay` ("What's different this pay" Change / Reset) and `resetPay` (Reset to defaults), keeping a locked pay's frozen split in step. `thisPay.test.ts`: before and after payday.
+- `thisPay.ts`: amounts for one pay only: `recordPay` (the pay received, from the Pay pop-up), `setThisPay` (Change, and Back to auto with null) and `resetPay` (Reset to defaults), keeping a locked pay's frozen split in step; `setForThisPay` (an amount you set is in play, even one balancing lowered: Back to auto is offered). `thisPay.test.ts`: before and after payday.
 - `modeMemory.ts`: the payday modes "Balance this pay" changed (e.g. Fixed → Steady), remembered per pay in localStorage so "Reset to defaults" can put them back: `rememberModes`, `takeModes`, `modesChangedIn`.
 
 ## Watch out for

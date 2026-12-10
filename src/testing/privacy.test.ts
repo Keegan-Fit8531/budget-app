@@ -91,6 +91,10 @@ describe('nothing from the owner’s real budget is in the repo', () => {
     expect(kinds('rent 39950, $399.50 or 5,123.45')).toEqual(['(an amount)']);
     expect(kinds('lives on kowhai street')).toEqual(['(a private word)']);
     expect(findPrivate({ f: 'one\ntwo 39950' }, terms)).toEqual(['f:2 (an amount)']);
+    // A scrambled passcode: its salt and hash are private; its format and rounds are in the app's code.
+    const locked = privateTerms({ ...fake, settings: { passcode: 'pbkdf2$310000$c2FsdHlTYWx0$aGFzaDEyMzQ1Ng==' } });
+    expect(findPrivate({ f: 'pbkdf2$310000 and 310000 cents' }, locked)).toEqual([]);
+    expect(findPrivate({ f: 'hash aGFzaDEyMzQ1Ng' }, locked)).toEqual(['f:1 (a number or reference)']);
     // Ordinary words, round amounts, small ones, colours, dates, the shop's own spending and the app's address.
     expect(kinds('zed() will pay $200 (20000) or 4999 at The Warehouse, payment on 19 Nov, #1AA89B, 2026-11-19, 1200.00 · https://zed-q.github.io/app')).toEqual([]);
   });
