@@ -14,6 +14,7 @@ import { BankCard } from '../../services/bank/BankCard';
 import { readTheme, saveTheme, type Theme } from '../../ui/theme';
 import type { Budget, RuleBucket } from '../../core/types';
 import { SyncCard } from '../../services/sync/SyncCard';
+import { WeddingCard } from '../../services/wedding/WeddingCard';
 import { ExportMonth } from './ExportMonth';
 import { PaySettings } from '../../shared/PaySettings';
 import { SavedCopies } from './SavedCopies';
@@ -154,6 +155,8 @@ export function SettingsPage() {
       <ReaderCard />
 
       <BankCard />
+
+      <WeddingCard />
 
       <ExportMonth />
 
