@@ -18,6 +18,7 @@ import { WeddingCard } from '../../services/wedding/WeddingCard';
 import { ExportMonth } from './ExportMonth';
 import { PaySettings } from '../../shared/PaySettings';
 import { SavedCopies } from './SavedCopies';
+import { Passcode } from './Passcode';
 import { YourData } from './YourData';
 
 const RULES = [
@@ -151,6 +152,8 @@ export function SettingsPage() {
       </Section>
 
       <SyncCard />
+
+      <Passcode />
 
       <ReaderCard />
 

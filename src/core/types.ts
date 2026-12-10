@@ -289,6 +289,11 @@ export interface Settings {
   /** The account pay lands in; it keeps whatever isn't split out. */
   payAccountId: string;
   rule: { needs: number; wants: number; savings: number; name: string };
+  /**
+   * The passcode asked for when the app opens (`app/LockScreen.tsx`), scrambled by `core/passcode.ts`, never
+   * the digits. Saved with the budget, so it's the same on every device. None: the app opens straight in.
+   */
+  passcode?: string;
 }
 
 export interface Budget {

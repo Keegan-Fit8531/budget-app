@@ -4,7 +4,7 @@ The whole app. `AGENTS.md` at the repo root has the folder map, a "where to look
 code relies on; read it first. Every folder here has its own README listing its files.
 
 ## Files and folders
-- `main.tsx`: the entry point (`index.html` loads it). Applies the theme, wraps `app/App.tsx` in the budget store (`state/store.tsx`) and an error boundary, imports the stylesheet (`ui/styles/index.css`), and registers the service worker (`public/sw.js`) in production.
+- `main.tsx`: the entry point (`index.html` loads it). Applies the theme, wraps `app/App.tsx` in the budget store (`state/store.tsx`), the passcode gate (`app/LockScreen.tsx`) and an error boundary, imports the stylesheet (`ui/styles/index.css`), and registers the service worker (`public/sw.js`) in production.
 - `vite-env.d.ts`: Vite's types (`import.meta.env`, `import.meta.glob`).
 - `app/`: the app shell: routing between pages, navigation, the Add button.
 - `core/`: the saved budget's types, and small helpers for dates, money, colours, ordering and validation.

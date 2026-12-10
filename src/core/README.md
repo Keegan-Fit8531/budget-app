@@ -12,6 +12,8 @@ The data model and the small helpers everything else uses. Nothing here depends 
 - `valid.ts`: `looksLikeBudget`, checked before a backup or the repo's copy replaces the budget. It checks the shape only.
 - `repair.ts`: `repairBudget`, run by `state/upgrade.ts` → `tidy` on every budget loaded: a piece no page can use (a cost with no start date, a balance dated "yesterday", a goal balance that isn't a number) is fixed or set aside, each said in a note (`app/Notices.tsx`); `isDay`.
 - `repair.test.ts`: each kind of damage (including a cost's `breaks` that aren't two dates in order) that used to blank the budget, show an error screen or "$NaN".
+- `passcode.ts`: the passcode the app asks for when it opens, kept scrambled in `settings.passcode` (`pbkdf2$rounds$salt$hash`, never the digits): `scramblePasscode`, `passcodeMatches`, `passcodeError` (4 or more digits), `isSavedPasscode` (`repair.ts` turns off one it can't check, so nobody is locked out).
+- `passcode.test.ts`: only the same digits match; it opens with the rounds it was saved with; a damaged one is turned off.
 - `seed.ts`: `seedBudget`, the blank budget a new install starts with.
 - `core.test.ts`: tests for `parseMoney`, `looksLikeBudget` and `moveAmong`.
 
@@ -20,6 +22,7 @@ The data model and the small helpers everything else uses. Nothing here depends 
 - Renaming a field: keep the old one in `types.ts` marked "Older saves … don't use it" (see `Item.monthEnvelope`), and have `tidy()` move its value to the new one and delete it. Saves in the repo and on other devices still have the old name.
 - When `types.ts` nears 400 lines, move a group of types into its own file the same way (re-exported from `types.ts`).
 - `types.ts` takes two types from elsewhere: `Payslip` (`services/reader/payslip.ts`) and `MonthlyReview` (`features/insights/logic/review.ts`).
+- This repo is public: the owner's passcode is never in it, not even scrambled (4 digits can be worked out from that). They set it in Settings → Passcode; tests use made-up ones.
 - Never store dollars or `Date` objects in the budget: cents and `ISODate` strings only.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).
