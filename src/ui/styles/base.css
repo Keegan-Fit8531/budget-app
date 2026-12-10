@@ -50,7 +50,7 @@ h1, h2, h3, p { margin: 0; }
 .logo { display: flex; align-items: center; gap: 12px; letter-spacing: -0.01em; padding: 0 var(--s-2) var(--s-5); color: var(--side-strong); font-weight: 700; font-size: var(--fs-lg); }
 .logo-mark { display: block; flex: 0 0 auto; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.16)); }
 .nav-link { display: flex; align-items: center; gap: var(--s-3); padding: 10px var(--s-3); border-radius: var(--r-md); color: var(--side-ink); text-decoration: none; font-size: var(--fs-md); }
-.nav-link:hover { background: var(--side-hover); }
+@media (hover: hover) { .nav-link:hover { background: var(--side-hover); } }
 .nav-link.active { background: var(--side-active); color: var(--side-strong); font-weight: 600; }
 .nav-link:focus-visible, .side-add:focus-visible { outline-color: var(--side-strong); }
 .nav-sep { height: 1px; background: var(--side-active); margin: var(--s-3) var(--s-2); }
@@ -66,16 +66,17 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 899px) {
   .sidebar { display: none; }
   .main { padding: var(--s-4) var(--s-4) 112px; gap: var(--s-4); }
-  .mobile-top { display: flex; align-items: center; gap: var(--s-2); margin-bottom: -4px; }
-  .mobile-top .icon-btn { border-color: transparent; background: transparent; color: var(--muted); }
-  .mobile-top .icon-btn.active { background: var(--soft); color: var(--ink); }
+  /* The top bar stays as the page scrolls, so Insights and Settings are a tap away from anywhere; its links
+     look like the bottom bar's. */
+  .mobile-top { display: flex; align-items: center; gap: var(--s-2); position: sticky; top: 0; z-index: 20; background: var(--bg);
+    margin: 0 calc(-1 * var(--s-4)) -4px; padding: var(--s-2) var(--s-4); }
   .bottom-nav {
     display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--card);
     border-top: 1px solid var(--line); justify-content: space-around; align-items: flex-start;
     padding: var(--s-2) var(--s-1) calc(10px + env(safe-area-inset-bottom));
   }
-  .bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 56px; min-height: var(--tap); font-size: var(--fs-micro); color: var(--muted); text-decoration: none; }
-  .bottom-nav a.active { color: var(--brand-2); font-weight: 600; }
+  .bottom-nav a, .mobile-top a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 56px; min-height: var(--tap); font-size: var(--fs-micro); color: var(--muted); text-decoration: none; }
+  .bottom-nav a.active, .mobile-top a.active { color: var(--brand-2); font-weight: 600; }
   .fab { width: 56px; height: 56px; margin-top: -26px; border-radius: 50%; border: 4px solid var(--bg); background: var(--brand); color: var(--on-brand); display: grid; place-items: center; cursor: pointer; }
 }
 

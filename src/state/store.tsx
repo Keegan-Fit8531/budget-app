@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { freezePaySplitFrom, morningFlag, paySplitLocked } from '../engine/balances/freeze';
 import { planSync, pullBudget, pushBudget, readSyncBase, readSyncConfig, SyncError, takePairingFromUrl, writeSyncBase, writeSyncConfig, type SyncConfig } from '../services/sync/sync';
-import { showToast } from '../ui/toast';
 import { todayISO } from '../core/dates';
 import { periodContaining } from '../engine/periods';
 import { autoBalance } from '../engine/rebalance';
@@ -92,6 +91,10 @@ interface Store {
   saveFailed: boolean;
   /** What couldn't be read in a budget just opened (this browser's, the repo's or a backup) and was set aside. */
   loadNotes: string[];
+  /** A sync found the budget changed in two browsers: whose copy was replaced ('here': this browser's), kept in
+   *  Saved copies. `app/Notices.tsx` says so until it's dismissed. */
+  clash: 'here' | 'there' | null;
+  dismissClash: () => void;
   connectSync: (c: SyncConfig) => Promise<void>;
   disconnectSync: () => void;
   syncNow: () => void;
@@ -101,8 +104,6 @@ const Ctx = createContext<Store | null>(null);
 
 const stamp = (b: Budget): Budget => { b.updatedAt = new Date().toISOString(); return b; };
 const newer = (a: Budget, b: Budget) => (a.updatedAt ?? '') > (b.updatedAt ?? '');
-const REPLACED_HERE = 'The budget was changed in another browser too, more recently, so that copy is in use. What this browser had is kept in Settings → Saved copies.';
-const REPLACED_THERE = 'The budget was changed in another browser too, but this browser’s changes are newer, so they’re in use. The other browser’s copy is kept in Settings → Saved copies.';
 
 // Opened from a "connect this device" QR code? Save that connection before anything else runs.
 const pairing = takePairingFromUrl();
@@ -118,6 +119,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     if (notes.length) { setLoadNotes(notes); keepUnreadable(JSON.stringify(b)); }
     return next;
   }, []);
+  const [clash, setClash] = useState<Store['clash']>(null);
   const [sync, setSync] = useState<SyncStatus>(() => pairing && !pairing.ok
     ? { state: 'error', message: pairing.reason }
     : readSyncConfig() ? { state: 'syncing' } : { state: 'off' });
@@ -169,11 +171,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         // Changes this browser had are kept even if a copy was taken earlier today (force).
         const next = takeIn(remote.budget);
         setBudget((cur) => { keepCopy(cur, plan.keepLocal); return next; });
-        if (plan.keepLocal && !connecting) showToast(REPLACED_HERE, 10_000);
+        if (plan.keepLocal && !connecting) setClash('here');
         sha.current = remote.sha;
         savedAt.current = remote.budget.updatedAt;
       } else if (plan.take === 'local') {
-        if (plan.keepRemote && remote) { keepCopy(remote.budget, true); showToast(REPLACED_THERE, 10_000); }
+        if (plan.keepRemote && remote) { keepCopy(remote.budget, true); setClash('there'); }
         sha.current = await pushBudget(c, local, remote?.sha);
         savedAt.current = local.updatedAt;
       } else {
@@ -264,8 +266,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   }, [reconcile]);
   const disconnectSync = useCallback(() => { writeSyncConfig(null); writeSyncBase(null); sha.current = undefined; setSync({ state: 'off' }); }, []);
   const syncNow = useCallback(() => { void reconcile(); }, [reconcile]);
+  const dismissClash = useCallback(() => setClash(null), []);
 
-  return <Ctx.Provider value={{ budget, update, replace, reset, restoreVersion, sync, saveFailed, loadNotes, connectSync, disconnectSync, syncNow }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ budget, update, replace, reset, restoreVersion, sync, saveFailed, loadNotes, clash, dismissClash, connectSync, disconnectSync, syncNow }}>{children}</Ctx.Provider>;
 }
 
 export function useBudget(): Store {

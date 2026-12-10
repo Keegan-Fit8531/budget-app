@@ -8,7 +8,7 @@ import { periodContaining } from '../../engine/periods';
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { Debt, DebtPlan, PlanType } from '../../core/types';
-import { Modal, ModalFoot } from '../../ui/components';
+import { Modal, ModalFoot, useChanged } from '../../ui/components';
 
 export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: Debt; plan?: DebtPlan; prefill?: number; onClose: () => void; embedded?: boolean }) {
   const { budget, update } = useBudget();
@@ -25,6 +25,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
   const [ends, setEnds] = useState(plan?.ends ?? '');
   const [startsOn, setStartsOn] = useState(plan?.startsOn ?? '');
   const [err, setErr] = useState('');
+  const dirty = useChanged({ name, amount, date, type, months, remaining, payment, ends, startsOn });
   const isPerson = debt.kind === 'person' || debt.kind === 'loan';
 
   const orig = parseMoney(amount);
@@ -92,7 +93,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
   const nextPay = preview?.payments.find((p) => p.date >= periodContaining(today, budget.settings).start);
 
   return (
-    <Modal title={plan ? `Edit ${plan.name}` : `${debt.name}: ${isPerson ? 'add amount owed' : 'add purchase'}`} onClose={onClose} inline={embedded}>
+    <Modal title={plan ? `Edit ${plan.name}` : `${debt.name}: ${isPerson ? 'add amount owed' : 'add purchase'}`} onClose={onClose} inline={embedded} dirty={dirty}>
       <label className="field">{isPerson ? 'What it’s for' : 'What you bought'}
         <input autoFocus={!plan} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder={isPerson ? 'Scooter' : 'Couch'} />
       </label>

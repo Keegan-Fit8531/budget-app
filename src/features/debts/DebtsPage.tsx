@@ -1,5 +1,5 @@
 import { SyncPill } from '../../shared/SyncPill';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DebtChart } from './DebtChart';
 import { Icon } from '../../ui/Icon';
 import {
@@ -20,11 +20,12 @@ import { debtSchedules } from './logic/schedule';
 import { upcomingPayPeriod } from '../../engine/periods';
 import { planFor } from '../../engine/plan';
 import { DayPicker, useDayView } from '../../shared/DayPicker';
-import { cash, centsToInput, parseMoney } from '../../core/money';
+import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Cents, Debt, DebtPlan } from '../../core/types';
 import { BalanceEditor, type DebtTab, DebtEditModal } from './DebtEditModal';
 import { DetailTabs } from '../../ui/DetailParts';
+import { DraftInput } from '../../ui/DraftInput';
 import { paymentRows } from './logic/activity';
 import { PaymentModal } from './PaymentModal';
 import { PlanModal } from './PlanModal';
@@ -266,16 +267,11 @@ function AllocationRow({ advice: a, onApply }: { advice: DebtAdvice; onApply: ()
   const { update } = useBudget();
   // The steady amount each pay; extra for this pay only is shown beside it.
   const each = a.extra ? a.usual : a.sending;
-  const [text, setText] = useState(centsToInput(each));
-  const [focused, setFocused] = useState(false);
-  useEffect(() => { if (!focused) setText(centsToInput(each)); }, [each, focused]);
   const diff = each - a.recommended;
 
-  function commit() {
-    setFocused(false);
+  function commit(text: string) {
     const c = parseMoney(text);
-    if (c === null || c < 0) { setText(centsToInput(each)); return; }
-    if (c === each) return;
+    if (c === null || c < 0 || c === each) return; // the box's check keeps a mistake out and says why
     // Typing an amount sets a fixed payday amount for this debt.
     update((b) => {
       const line = b.split.find((l) => l.accountId === a.debt.accountId);
@@ -293,10 +289,8 @@ function AllocationRow({ advice: a, onApply }: { advice: DebtAdvice; onApply: ()
       </div>
       <label className="field" style={{ width: 150 }}>
         <span>Sent each pay</span>
-        <input inputMode="decimal" value={text} aria-label={`${a.debt.name} amount each pay`}
-          onFocus={() => setFocused(true)} onChange={(e) => setText(e.target.value)} onBlur={commit}
-          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-          style={{ fontWeight: 600 }} />
+        <DraftInput inputMode="decimal" value={centsToInput(each)} aria-label={`${a.debt.name} amount each pay`}
+          check={(t) => amountError(parseMoney(t), true)} onCommit={commit} style={{ fontWeight: 600 }} />
       </label>
       {diff !== 0 && (
         <>

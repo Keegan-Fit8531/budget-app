@@ -6,7 +6,7 @@ import { goneThisPay } from '../engine/occurrences';
 import { amountError, cash, centsToInput, parseMoney } from '../core/money';
 import { newId, useBudget } from '../state/store';
 import type { DateRange, EnvelopeSpan, Frequency, Item } from '../core/types';
-import { Modal, ModalFoot } from '../ui/components';
+import { Modal, ModalFoot, useChanged } from '../ui/components';
 import { askConfirm } from '../ui/confirm';
 import { BreaksField, withDraft } from './BreaksField';
 import { PaidBackField, fromDrafts, toDrafts } from './PaidBackField';
@@ -31,7 +31,8 @@ export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item
   const accounts = budget.accounts.filter((a) => !a.archived && a.kind === 'bank');
   const [name, setName] = useState(item?.name ?? '');
   const [amount, setAmount] = useState(item ? centsToInput(item.amount) : '');
-  const [freq, setFreq] = useState<Frequency>(item?.frequency ?? 'once');
+  // A new cost starts as Monthly: most bills are, and one saved as One-off by mistake counts in one pay only.
+  const [freq, setFreq] = useState<Frequency>(item?.frequency ?? 'monthly');
   const [start, setStart] = useState(item?.start ?? todayISO());
   const [end, setEnd] = useState(item?.end ?? '');
   const [acc, setAcc] = useState(item?.accountId ?? accountId ?? budget.settings.payAccountId);
@@ -48,6 +49,8 @@ export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item
   const [breakDraft, setBreakDraft] = useState<DateRange>({ from: '', to: '' });
   const [backs, setBacks] = useState(() => toDrafts(item?.paidBack));
   const [err, setErr] = useState('');
+  // Anything changed: closing it by mistake (Back, Escape, a tap outside) asks first.
+  const dirty = useChanged({ name, amount, freq, start, end, acc, note, inWeeks, skip, aside, envelope, spanPick, maxSaved, under, breaks, breakDraft, backs });
 
   const cents = parseMoney(amount);
   // Money put aside each pay (a WOF, tyres): only for something that repeats.
@@ -120,9 +123,9 @@ export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item
   }
 
   return (
-    <Modal title={item ? 'Edit cost' : 'Add a cost'} onClose={onClose}>
+    <Modal title={item ? 'Edit cost' : 'Add a cost'} onClose={onClose} dirty={dirty}>
       <label className="field">Name
-        <input autoFocus value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Netflix" />
+        <input autoFocus={!item} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Netflix" />
       </label>
 
       <div className="form-grid">
