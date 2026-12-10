@@ -16,6 +16,7 @@ Shared test helpers, and the tests that keep the notes honest and short. A featu
 ## Watch out for
 - Tests never talk to real services: Gemini, GitHub, the bank and the wedding planner are always faked, and all data is made up.
 - Tests run in Node, not a browser: there's no `location`, `history`, `localStorage` or `window` until a test stubs them (`vi.stubGlobal`, as in `services/wedding/weddingConfig.test.ts`).
+  So a test can't load a file that imports `state/store.tsx` (every page, most components): it reads `location` as it loads. Put what you test in its own file (`shared/payLine.ts`).
 - Pass a fixed `today` to the functions you test, so a test gives the same answer every day.
 - File size counts lines, or non-space characters at the code's average a line (45; 63 in CSS), whichever is more: joining lines never makes room, splitting does.
 - CSS imported with `?raw` comes back empty under Vitest, so `structure.test.ts` reads stylesheets from disk; `import.meta.glob` skips folders starting with a dot, so `privacy.test.ts` reads `.github/` and `.claude/` from disk.

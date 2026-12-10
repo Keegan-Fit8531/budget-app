@@ -74,8 +74,8 @@ export function ViewModes() {
 }
 
 /**
- * A pay's name in every page header: "This pay" or "Next pay" (else "January pay"), because the Planner,
- * Savings and Insights open on the next pay and Accounts and Debts on the pay you're in.
+ * A pay's name under the Planner, Savings and Insights titles (which name its month), as they open on the
+ * next pay: "This pay" or "Next pay" (else "January pay"). Accounts and Debts: `shared/DayPicker.tsx` → `payLine`.
  */
 export function payName(p: Period, today: string, next: Period): string {
   return p.start <= today && today <= p.end ? 'This pay' : p.start === next.start ? 'Next pay' : `${monthName(p.start)} pay`;
