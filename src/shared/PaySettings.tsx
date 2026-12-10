@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Disclosure } from '../ui/components';
+import { DraftInput } from '../ui/DraftInput';
 import { fmtDay, ordinal, todayISO } from '../core/dates';
 import { periodContaining, shiftPeriod } from '../engine/periods';
-import { centsToInput, parseMoney } from '../core/money';
+import { amountError, centsToInput, parseMoney } from '../core/money';
 import { useBudget } from '../state/store';
 import type { Budget } from '../core/types';
 
@@ -13,9 +14,6 @@ import type { Budget } from '../core/types';
 export function PaySettings() {
   const { budget, update } = useBudget();
   const s = budget.settings;
-  const [payText, setPayText] = useState(centsToInput(s.expectedPay));
-  // Follows the budget when it changes from elsewhere (a backup restored, a sync), or leaving the box would save the old pay back.
-  useEffect(() => setPayText(centsToInput(s.expectedPay)), [s.expectedPay]);
 
   const p0 = periodContaining(todayISO(), s);
   const upcoming = [0, 1, 2, 3, 4, 5].map((n) => shiftPeriod(p0, n, s));
@@ -72,8 +70,8 @@ export function PaySettings() {
           </div>
         </div>
         <label className="field">Expected pay (NZD)
-          <input inputMode="decimal" value={payText} onChange={(e) => setPayText(e.target.value)}
-            onBlur={() => { const c = parseMoney(payText); if (c !== null && c > 0) { if (c !== s.expectedPay) setS('expectedPay', c); } else setPayText(centsToInput(s.expectedPay)); }} />
+          <DraftInput inputMode="decimal" value={centsToInput(s.expectedPay)} check={(t) => amountError(parseMoney(t))}
+            onCommit={(t) => { const c = parseMoney(t); if (c !== null && c > 0 && c !== s.expectedPay) setS('expectedPay', c); }} />
         </label>
         <label className="field">Pay lands in
           <select value={s.payAccountId} onChange={(e) => setS('payAccountId', e.target.value)}>

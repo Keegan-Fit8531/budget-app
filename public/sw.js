@@ -1,10 +1,13 @@
-// Network first, falling back to cache, so the app opens offline.
+// Network first, falling back to cache, so the app opens offline. On a weak signal, where a request neither
+// answers nor fails, the network gets 3 seconds before the kept copy is used (its answer still refreshes it).
 const CACHE = 'paydays-v1';
+const WAIT_MS = 3000;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   let page = null;
+  let slow = false;
   const got = fetch(e.request).then((res) => {
     // Only a good, whole response is kept for offline: an error page must never replace the app.
     if (res.ok && res.status === 200) {
@@ -14,10 +17,14 @@ self.addEventListener('fetch', (e) => {
     }
     return res;
   });
-  e.respondWith(got.catch(() => caches.match(e.request).then((r) => r || caches.match(self.registration.scope))));
-  // A fresh copy of the page: forget the files older builds used (every build's file names are new), so the
-  // offline copy doesn't grow by a whole build on every update.
-  if (e.request.mode === 'navigate') e.waitUntil(got.then(() => page && page.text().then(prune)).catch(() => {}));
+  const late = new Promise((_, no) => setTimeout(() => { slow = true; no(); }, WAIT_MS));
+  // The kept copy: the page itself stands in only for the page (a script given the page fails to load).
+  // Nothing kept yet (the first open, a new build's file): it waits for the network after all.
+  const kept = () => caches.match(e.request).then((r) => r || (e.request.mode === 'navigate' ? caches.match(self.registration.scope) : r));
+  e.respondWith(Promise.race([got, late]).catch(() => kept().then((r) => r || got)));
+  // A fresh copy of the page, opened: forget the files older builds used (every build's file names are new), so the
+  // offline copy doesn't grow by a whole build on every update. Not when the kept page opened: it still needs its files.
+  if (e.request.mode === 'navigate') e.waitUntil(got.then(() => !slow && page && page.text().then(prune)).catch(() => {}));
 });
 
 // A built file's name: name-hash.ext (Vite's 8-character hash), as the page and the files name each other.

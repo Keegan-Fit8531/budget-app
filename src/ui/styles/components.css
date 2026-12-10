@@ -42,33 +42,40 @@
 
 /* ---------- Buttons ---------- */
 .btn { min-height: var(--tap); padding: 0 var(--s-4); border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); font-size: var(--fs-md); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); text-decoration: none; color: inherit; white-space: nowrap; }
-.btn:hover { border-color: var(--muted); }
+@media (hover: hover) { .btn:hover { border-color: var(--muted); } }
 .btn:disabled { opacity: 0.55; cursor: default; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
-.btn.primary:hover { filter: brightness(1.12); }
+@media (hover: hover) { .btn.primary:hover { filter: brightness(1.12); } }
 .btn.small { min-height: 36px; padding: 0 var(--s-3); font-size: var(--fs-sm); }
 @media (max-width: 899px) { .btn.small { padding: 0 10px; gap: 6px; } }
 .btn.ghost { border-color: transparent; background: transparent; }
-.btn.ghost:hover:not(:disabled) { background: var(--soft); }
+@media (hover: hover) { .btn.ghost:hover:not(:disabled) { background: var(--soft); } }
 .btn.ghost:disabled { opacity: 0.4; }
 .btn.danger { color: var(--bad); }
 .btn.good { color: var(--good); border-color: var(--good); }
 .btn.link { min-height: 0; padding: 0; border: 0; background: none; color: var(--brand-2); font-weight: 600; }
 .icon-btn { width: var(--tap); height: var(--tap); border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; cursor: pointer; flex: 0 0 auto; color: inherit; text-decoration: none; }
-.icon-btn:hover { border-color: var(--muted); }
+@media (hover: hover) { .icon-btn:hover { border-color: var(--muted); } }
 .icon-btn:disabled { opacity: 0.4; cursor: default; }
 .icon-btn.mini { width: 32px; height: 32px; border-radius: var(--r-sm); color: var(--muted); }
 /* The height of a small button, to sit beside one */
 .icon-btn.sm { width: 36px; height: 36px; color: var(--muted); }
 .icon-btn.plain { border-color: transparent; background: transparent; }
-.icon-btn.plain:hover, .icon-btn.plain.on { background: var(--soft); }
+.icon-btn.plain.on { background: var(--soft); }
+@media (hover: hover) { .icon-btn.plain:hover { background: var(--soft); } }
 .icon-btn.brand { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+/* Pressed: a tap shows at once, before the change lands (a re-balance takes over a second on a phone). The
+   overlay works on any button's colour. Hover is only for a pointer that hovers: on a phone a tapped button
+   would keep its hover look, so every :hover rule sits in @media (hover: hover) (testing/structure.test.ts). */
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .seg button:active, .fab:active { box-shadow: inset 0 0 0 100vmax var(--press); transform: scale(0.97); }
+.btn.link:active:not(:disabled) { box-shadow: none; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .btn:active, .icon-btn:active, .seg button:active, .fab:active { transform: none; } }
 
 /* ---------- Segmented control (a choice of views) ---------- */
 .seg { display: inline-flex; background: var(--soft); border-radius: var(--r-md); padding: 3px; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .seg::-webkit-scrollbar { display: none; }
 .seg button { min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
-.seg button:hover { color: var(--ink); }
+@media (hover: hover) { .seg button:hover { color: var(--ink); } }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-seg); }
 .seg.fill { display: flex; }
 .seg.fill button { flex: 1 1 0; padding: 0 6px; }
@@ -129,7 +136,7 @@ button.pill { cursor: pointer; font-family: inherit; }
 .sync-pill.busy { background: color-mix(in srgb, var(--brand-2) 14%, var(--card)); color: var(--brand-2); }
 .sync-icon { display: grid; }
 button.sync-pill { cursor: pointer; }
-button.sync-pill:hover { border-color: currentColor; }
+@media (hover: hover) { button.sync-pill:hover { border-color: currentColor; } }
 button.sync-pill:disabled { cursor: default; }
 .sync-pill.busy .sync-icon { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -152,7 +159,8 @@ button.sync-pill:disabled { cursor: default; }
 .list-row:last-child { border-bottom: 0; }
 .list-row.small { font-size: var(--fs-sm); padding: var(--s-2) 0; }
 button.list-row, a.list-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; text-align: left; color: inherit; text-decoration: none; }
-button.list-row:hover, a.list-row:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); }
+@media (hover: hover) { button.list-row:hover, a.list-row:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); } }
+button.list-row:active, a.list-row:active { box-shadow: inset 0 0 0 100vmax var(--press); }
 .list-row.picked { background: var(--soft); border-radius: var(--r-sm); padding-inline: var(--s-2); border-bottom-color: transparent; }
 /* ui/DetailParts.tsx → DateRow: every list in a card's Details, the same columns and weights. */
 .date-row { align-items: flex-start; }
@@ -166,7 +174,8 @@ button.list-row:hover, a.list-row:hover { background: color-mix(in srgb, var(--s
 .table td { text-align: right; padding: var(--s-2) var(--s-1); border-top: 1px solid var(--line); }
 .table th:first-child, .table td:first-child { text-align: left; }
 .table tr.picked td { background: var(--soft); }
-.table tr[role="button"]:hover td { background: color-mix(in srgb, var(--soft) 60%, transparent); }
+@media (hover: hover) { .table tr[role="button"]:hover td { background: color-mix(in srgb, var(--soft) 60%, transparent); } }
+.table tr[role="button"]:active td { box-shadow: inset 0 0 0 100vmax var(--press); }
 .table-scroll { overflow-x: auto; }
 
 /* ---------- Bars ---------- */
@@ -207,6 +216,8 @@ button.list-row:hover, a.list-row:hover { background: color-mix(in srgb, var(--s
 input[type="date"] { -webkit-appearance: none; appearance: none; display: block; height: auto; min-height: var(--tap); padding-top: 8px; padding-bottom: 8px; line-height: 24px; text-align: left; max-width: 100%; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 24px; line-height: 24px; }
 .field input:focus, .field select:focus, .field textarea:focus, .input:focus { outline: 2px solid var(--brand-2); outline-offset: 1px; }
+/* A box whose content can't be used (`aria-invalid`, set by `DraftInput`'s check and the forms): the reason sits under it in `.error`. */
+.field input[aria-invalid="true"], .input[aria-invalid="true"] { border-color: var(--bad); }
 .field input[type="checkbox"], .check { width: 20px; height: 20px; min-height: 0; accent-color: var(--brand); flex: 0 0 auto; }
 input[type="range"] { accent-color: var(--brand); }
 /* Dropdowns: our own chevron with the same padding as the text on the left (the browser's sits on the edge). */
@@ -219,7 +230,7 @@ select {
   min-height: 36px; padding-left: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md);
   background-color: var(--card); color: var(--ink); font-size: var(--fs-sm); cursor: pointer; max-width: 100%;
 }
-select:hover { border-color: var(--muted); }
+@media (hover: hover) { select:hover { border-color: var(--muted); } }
 select:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 1px; }
 select::-ms-expand { display: none; }
 /* A small dropdown inside a row (a shop's category): a compact chip with a smaller chevron. */

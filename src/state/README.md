@@ -16,7 +16,7 @@ Where the budget lives while the app runs, and the little shared state pages nee
 - `src/personal/migrate.ts` (git-ignored, owner's computer only) is picked up here with `import.meta.glob` and run on load.
 - A connect link (QR code from Settings → Sync) is read before anything else runs (`takePairingFromUrl`).
 - A save from another tab is taken in when it's newer (the `storage` event), or the older tab's next change saves over it.
-- What a load repaired (`loadNotes`) and a save the browser refused (`saveFailed`: storage full, so changes aren't kept) show in `app/Notices.tsx`.
+- What a load repaired (`loadNotes`), a save the browser refused (`saveFailed`: storage full, so changes aren't kept), a sync error and a clash between browsers (`clash`, `dismissClash`) show in `app/Notices.tsx` and stay until dealt with: a toast would be gone before it was read.
 - A budget that can't all be read on opening is kept as it was saved (`UNREADABLE_PREFIX`, downloadable in Settings → Your data) before the repaired one replaces it.
 - Once a pay is locked, the first change after it (each pay, once) puts that pay's split back as this morning's saved copy had it (`restoreSplitFromMorningCopy`), unless the change was to that split by hand (`engine/balances/freeze.ts` → `keepSplitChange`).
 - Editing `store.tsx`, or anything it imports (`upgrade.ts` takes in most of `engine/` and debts logic), while the dev server has a page open makes a new context there (hot reload): "useBudget must be inside BudgetProvider" until you reload. Don't edit while a browser check runs.

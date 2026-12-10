@@ -46,7 +46,8 @@ export function PayNotes({ notes, usualTotal, pay, short, thisPay, adjEdit, setA
             </span>
             <span className="num right">
               <b>{cash(x.a.funded)}</b>
-              {Math.abs(x.extra) > 2000 && <span className={`small block ${x.extra > 0 ? 'neg' : 'pos'}`}>{x.extra > 0 ? '+' : '−'}{cash(Math.abs(x.extra), { whole: true })}</span>}
+              {/* More or less than usual isn't good or bad, so it isn't green or red (those mean fine and short). */}
+              {Math.abs(x.extra) > 2000 && <span className="small block muted">{x.extra > 0 ? '+' : '−'}{cash(Math.abs(x.extra), { whole: true })}</span>}
             </span>
             {adjEdit?.id === x.a.account.id && (
               <div className="row nowrap gap-6" style={{ gridColumn: '2 / -1', marginTop: 6 }}>

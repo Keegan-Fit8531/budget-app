@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { costCategories, removeCostCategory, renameCostCategory } from './logic/goalcosts';
 import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
-import { Modal } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 import { askConfirm } from '../../ui/confirm';
+import { DraftInput } from '../../ui/DraftInput';
 
 /** Rename, add and remove the categories used for savings-goal costs (e.g. wedding). */
 export function CostCategoriesEditor() {
@@ -13,12 +14,10 @@ export function CostCategoriesEditor() {
   const [adding, setAdding] = useState('');
   const [err, setErr] = useState('');
 
+  // The box's check has already turned away a blank name or one that exists.
   function rename(from: string, to: string) {
     const name = to.trim();
-    if (!name || name === from) return;
-    if (cats.includes(name)) { setErr(`"${name}" already exists.`); return; }
-    setErr('');
-    update((b) => { renameCostCategory(b, from, name); return b; });
+    if (name && name !== from) update((b) => { renameCostCategory(b, from, name); return b; });
   }
   function add() {
     const name = adding.trim();
@@ -40,8 +39,11 @@ export function CostCategoriesEditor() {
       <p className="small muted">Used for costs on savings goals, like the wedding, and their pie chart. Renaming updates every cost in that category.</p>
       {cats.map((c) => (
         <div key={c} className="row gap-8">
-          <input aria-label={`Category name: ${c}`} defaultValue={c} key={`${c}-name`}
-            onBlur={(e) => rename(c, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} className="input grow" />
+          {/* A column, so the check's reason sits under the box. */}
+          <div className="field grow">
+            <DraftInput aria-label={`Category name: ${c}`} value={c} className="input" onCommit={(t) => rename(c, t)}
+              check={(t) => { const n = t.trim(); return !n ? 'Enter a name.' : n !== c && cats.includes(n) ? `"${n}" already exists.` : ''; }} />
+          </div>
           <span className="small muted right" style={{ flex: '0 0 64px' }}>{used(c)} cost{used(c) === 1 ? '' : 's'}</span>
           <button className="icon-btn plain" aria-label={`Remove ${c}`} onClick={() => remove(c)}><Icon name="x" size={16} /></button>
         </div>
@@ -62,7 +64,7 @@ export function CostCategoriesModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Cost categories" onClose={onClose}>
       <CostCategoriesEditor />
-      <div className="row end"><button className="btn primary" onClick={onClose}>Done</button></div>
+      <ModalFoot><button className="btn primary" onClick={onClose}>Done</button></ModalFoot>
     </Modal>
   );
 }

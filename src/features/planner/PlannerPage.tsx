@@ -61,6 +61,7 @@ export function PlannerPage() {
   const view: PlannerView = { mode, avg, split, longRun: fig.longRun, known, v, leftover, planned: fig.planned, period, today };
   const undoHere = optUndo?.periodStart === period.start ? optUndo : null;
   const canReset = adjustments.length > 0 || modesChangedIn(period.start);
+  const balanceOffered = !avg && known && !autoHere && needsBalance;
 
   /** Set (or with null, remove) an account's amount for this pay only. */
   function setThisPay(id: string, amount: Cents | null) {
@@ -109,16 +110,18 @@ export function PlannerPage() {
             : mode === 'year' ? 'Left after plan over the next 12 pays'
             : 'Left after your plan'}
           main={known ? parts.main : splitParts.main} cents={known ? parts.cents : splitParts.cents}
-          note={(!known || plan.leftover < 0) && (
-            <span className={!known ? 'pay-band-label' : 'pill bad'} style={{ alignSelf: 'flex-start' }}>
-              {!known ? 'Add your pay to see what’s left.' : `Budgeted ${cash(-plan.leftover)} more than this pay`}
-            </span>
-          )}
+          // Short: the big number says by how much, so this is the one thing to do (or nothing, when the box
+          // below offers Balance this pay). Insights shows where the pay goes against the budgeting rule.
+          note={!known ? <span className="pay-band-label">Add your pay to see what’s left.</span>
+            : plan.leftover < 0 && !balanceOffered && <a href="#/insights" className="btn small" style={{ alignSelf: 'flex-start' }}>See what to cut</a>}
           used={!avg && undoHere && (
-            <p className="pay-band-label">
-              Put to work ({undoHere.label}). <button className="btn link" onClick={() => setOptimiseOpen(true)}>Edit</button>
-              {' · '}<button className="btn link" onClick={undoOptimise}>Undo</button>
-            </p>
+            <div className="stack gap-8">
+              <p className="pay-band-label">Put to work ({undoHere.label}).</p>
+              <span className="row gap-8">
+                <button className="btn small" onClick={() => setOptimiseOpen(true)}>Edit</button>
+                <button className="btn small" onClick={undoOptimise}>Undo</button>
+              </span>
+            </div>
           )}
           share={!avg && known ? leftShare(leftover, v(plan.pay)) : 0}
           budgeted={cash(totalBudgeted)}
@@ -139,7 +142,7 @@ export function PlannerPage() {
           <div className={`${autoHere || plan.leftover < 0 ? 'alert' : 'tip'} small stack gap-8`} role="status">
             <span>
               {autoHere
-                ? <><b>Still {cash(-plan.leftover)} short.</b> Every safe trim has been made; the rest needs a bigger change, like lower rent or bills.</>
+                ? <><b>Every safe trim has been made.</b> The rest needs a bigger change, like lower rent or bills.</>
                 : needsBalance
                   ? <><b>{adjustments.length ? 'Needs re-balancing' : 'Not balanced yet'}.</b> {notBalancedWhy}{shortAccounts.length ? ` ${shortAccounts.map((x) => `${x.name} needs ${cash(x.short)} more`).join(' and ')}.` : ''}</>
                   : passedNote ?? 'Adjusted by hand for this pay.'}

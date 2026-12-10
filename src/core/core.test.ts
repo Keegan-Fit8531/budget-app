@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { money, parseMoney } from './money';
+import { amountError, money, parseMoney } from './money';
 import type { Budget } from './types';
 import { looksLikeBudget } from './valid';
 import { moveAmong } from './order';
@@ -12,6 +12,14 @@ describe('checking what comes in', () => {
     expect(parseMoney('$1,234.56')).toBe(123456);
     expect(parseMoney('-20')).toBe(-2000);
     expect(parseMoney(money(-12050))).toBe(-12050); // an amount as shown ("−$120.50"), pasted back in
+  });
+
+  it('a typed amount that can’t be used says why, and $0 is fine only where it’s an answer', () => {
+    expect(amountError(parseMoney('abc'))).toMatch(/dollars and cents/);
+    expect(amountError(parseMoney('0'))).toMatch(/above \$0/);
+    expect(amountError(parseMoney('0'), true)).toBe('');
+    expect(amountError(parseMoney('-5'), true)).toMatch(/\$0 or more/);
+    expect(amountError(parseMoney('12.50'))).toBe('');
   });
 
   it('a backup or the synced file has to have the shape of a budget', () => {

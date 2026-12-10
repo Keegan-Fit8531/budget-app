@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Dot } from '../../ui/components';
 import { tone } from '../../core/colors';
 import { Icon } from '../../ui/Icon';
@@ -15,8 +15,10 @@ import type { PaySplit } from './logic/split';
 export function RuleCard({ budget, split, unit }: { budget: Budget; split: PaySplit; unit: string }) {
   const { settings, groups } = budget;
   const { pay, byGroup, byBucket, tips } = split;
-  // The piece of a rule bar being looked at (hovered, focused or tapped): its accounts show underneath.
+  // The piece of a rule bar being looked at: its accounts show underneath. A tap or click alone opens and closes it
+  // (opening on focus or hover too made a phone's one tap open and close it at once).
   const [openPart, setOpenPart] = useState<string | null>(null);
+  const detailId = useId();
   const pctOf = (c: number) => (pay ? Math.round((c / pay) * 100) : 0);
   const debtAccounts = new Set((budget.debts ?? []).map((d) => d.accountId));
   return (
@@ -41,22 +43,19 @@ export function RuleCard({ budget, split, unit }: { budget: Budget; split: PaySp
             <div className="bar rule-bar">
               <div className="rule-fill">
                 {parts.map((g) => (
-                  <button key={g.group.id} className="rule-part" aria-expanded={openPart === g.group.id}
+                  <button key={g.group.id} className="rule-part" aria-expanded={openPart === g.group.id} aria-controls={`${detailId}-${b.k}`}
                     aria-label={`${g.group.name}: ${pctOf(g.amount)}% of pay, ${cash(g.amount, { whole: true })}. Show what's in it`}
                     style={{ width: `${Math.min(100, pay ? (g.amount / pay) * 100 : 0)}%`, background: tone(g.group.color), opacity: open && openPart !== g.group.id ? 0.45 : 1 }}
-                    onMouseEnter={() => setOpenPart(g.group.id)} onMouseLeave={() => setOpenPart(null)}
-                    onFocus={() => setOpenPart(g.group.id)} onBlur={() => setOpenPart(null)}
                     onClick={() => setOpenPart(openPart === g.group.id ? null : g.group.id)} />
                 ))}
               </div>
               <span className="target" style={{ left: `${b.target}%` }} aria-hidden="true" />
             </div>
-            {/* Each piece by name, so the bar reads without hovering (and on a phone, where you tap). */}
+            {/* Each piece by name, so the bar reads without opening it. */}
             <div className="row small wrap" style={{ gap: '4px 14px', marginTop: 8 }}>
               {parts.length === 0 && <span className="muted">{groups.filter((g) => g.bucket === b.k).map((g) => g.name).join(', ') || 'No groups'}: nothing {unit}</span>}
               {parts.map((g) => (
-                <button key={g.group.id} className="rule-key" aria-expanded={openPart === g.group.id}
-                  onMouseEnter={() => setOpenPart(g.group.id)} onMouseLeave={() => setOpenPart(null)}
+                <button key={g.group.id} className="rule-key" aria-expanded={openPart === g.group.id} aria-controls={`${detailId}-${b.k}`}
                   onClick={() => setOpenPart(openPart === g.group.id ? null : g.group.id)}>
                   <Dot color={g.group.color} />
                   {g.group.name} <b>{pctOf(g.amount)}%</b> <span className="muted">{cash(g.amount, { whole: true })}</span>
@@ -64,7 +63,7 @@ export function RuleCard({ budget, split, unit }: { budget: Budget; split: PaySp
               ))}
             </div>
             {open && (
-              <div className="rule-detail" role="status">
+              <div className="rule-detail" id={`${detailId}-${b.k}`}>
                 <div className="between nowrap">
                   <b>{open.group.name}</b>
                   <span><b>{pctOf(open.amount)}%</b> <span className="muted">of pay · {cash(open.amount, { whole: true })}</span></span>

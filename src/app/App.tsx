@@ -89,7 +89,9 @@ export default function App() {
           <LogoMark size={28} />
           <span style={{ flex: 1, fontWeight: 700 }}>Paydays</span>
           {SETUP.map((n) => (
-            <a key={n.id} href={`#/${n.id}`} className={`icon-btn ${page === n.id ? 'active' : ''}`} aria-label={n.label} aria-current={page === n.id ? 'page' : undefined}><Icon name={n.icon} /></a>
+            <a key={n.id} href={`#/${n.id}`} className={page === n.id ? 'active' : ''} aria-current={page === n.id ? 'page' : undefined}>
+              <Icon name={n.icon} size={22} />{n.label}
+            </a>
           ))}
         </div>
         <Notices />

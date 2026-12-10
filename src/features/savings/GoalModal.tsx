@@ -5,7 +5,7 @@ import { centsToInput, parseMoney } from '../../core/money';
 import { isKiwiSaver, recordReading } from './logic/kiwisaver';
 import { newId, useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
-import { Modal, ModalFoot } from '../../ui/components';
+import { Modal, ModalFoot, useChanged } from '../../ui/components';
 import { askConfirm } from '../../ui/confirm';
 
 /** Add a goal, or (`embedded`) its Goal tab in GoalEditModal. */
@@ -24,6 +24,7 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
   const [note, setNote] = useState(goal?.note ?? '');
   const [kiwi, setKiwi] = useState(goal ? isKiwiSaver(goal) : false);
   const [err, setErr] = useState('');
+  const dirty = useChanged({ name, accountId, balance, target, targetDate, other, note, kiwi });
 
   function save() {
     if (!name.trim()) return setErr('Enter a name.');
@@ -72,7 +73,7 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
   }
 
   return (
-    <Modal title={goal ? goal.name : 'Add a savings goal'} onClose={onClose} inline={embedded}>
+    <Modal title={goal ? goal.name : 'Add a savings goal'} onClose={onClose} inline={embedded} dirty={dirty}>
       <label className="field">Name
         <input autoFocus={!goal} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Emergency fund" />
       </label>

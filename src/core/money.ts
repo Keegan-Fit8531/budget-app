@@ -29,9 +29,11 @@ export function parseMoney(s: string): Cents | null {
   return Math.round(parseFloat(clean) * 100);
 }
 
-/** What's wrong with a typed amount (`parseMoney`'s result), for the form to say; empty when it's fine. */
-export function amountError(c: Cents | null): string {
-  return c === null ? 'Enter an amount in dollars and cents, like 18.50.' : c <= 0 ? 'Enter an amount above $0.' : '';
+/** What's wrong with a typed amount (`parseMoney`'s result), for the form to say; empty when it's fine. `zeroOk` for a box where $0 is an answer (what payday sends). */
+export function amountError(c: Cents | null, zeroOk = false): string {
+  if (c === null) return 'Enter an amount in dollars and cents, like 18.50.';
+  if (zeroOk) return c < 0 ? 'Enter $0 or more.' : '';
+  return c <= 0 ? 'Enter an amount above $0.' : '';
 }
 
 export function centsToInput(c: Cents): string {
