@@ -4,7 +4,8 @@ import { morningFlag } from '../../../engine/balances/freeze';
 import { periodContaining } from '../../../engine/periods';
 import { planFor } from '../../../engine/plan';
 import { budget } from '../../../testing/fixtures';
-import { recordPay, resetPay, setThisPay } from './thisPay';
+import { autoBalance } from '../../../engine/rebalance';
+import { recordPay, resetPay, setForThisPay, setThisPay } from './thisPay';
 
 // Spare (fixed $100 a pay) is set to $250 for the 19 Nov pay only.
 function spareBudget() {
@@ -59,5 +60,22 @@ describe('the pay received (the Pay pop-up)', () => {
     recordPay(b, p, null, '2026-12-01');
     expect(b.payActuals[p.start]).toBeUndefined();
     expect(planFor(b, p).pay).toBe(b.settings.expectedPay);
+  });
+
+  it('Back to auto is offered for an amount you set, even after balancing lowered it, and takes it out', () => {
+    // A $5,000 pay: Spare's $100 set to $5,200 for this pay can't all be sent, so balancing gives way on it.
+    const b = spareBudget();
+    const p = pay(b);
+    const today = '2026-11-12';
+    autoBalance(b, today);
+    expect(setForThisPay(b, p.start, 'spare')).toBe(false); // nothing set
+    setThisPay(b, p.start, 'spare', 520000);
+    autoBalance(b, today);
+    expect(b.autoBalanced?.[p.start]?.spare).toMatchObject({ prev: 520000 });
+    expect(setForThisPay(b, p.start, 'spare')).toBe(true);
+    setThisPay(b, p.start, 'spare', null);
+    autoBalance(b, today);
+    expect(b.overrides?.[p.start]).toBeUndefined();
+    expect(setForThisPay(b, p.start, 'spare')).toBe(false);
   });
 });

@@ -157,6 +157,9 @@ for (const route of routes) {
     sessionStorage.setItem('crawl', '1');
     localStorage.clear();
     if (s) localStorage.setItem('paydays.budget.v1', s);
+    // A budget with a passcode opens as on a remembered browser (`state/lock.ts`), not on the lock screen.
+    const code = s && JSON.parse(s).settings?.passcode;
+    if (code) localStorage.setItem('paydays.lock.remember', code);
   }, budget);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => note(route, 'page', `PAGE ERROR: ${e.message.split('\n')[0]}`));

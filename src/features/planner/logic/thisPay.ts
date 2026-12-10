@@ -42,6 +42,17 @@ export function setThisPay(b: Budget, start: ISODate, accountId: string, amount:
 }
 
 /**
+ * An amount you set for one pay (Change, or Put it to work's extra) is in play, even one balancing has since
+ * lowered (savings give way when a pay is short): "Back to auto" (`setThisPay(…, null)`) takes it out. An amount
+ * balancing set by itself is already auto.
+ */
+export function setForThisPay(b: Budget, start: ISODate, accountId: string): boolean {
+  const set = b.overrides?.[start]?.[accountId];
+  const auto = b.autoBalanced?.[start]?.[accountId];
+  return set !== undefined && !(auto && auto.to === set && auto.prev === null);
+}
+
+/**
  * Reset a pay to defaults: every account's amount for that pay only goes (as `setThisPay(…, null)` does
  * for one, frozen split included), and the payday amounts balancing changed go back (`modes`, from
  * `modeMemory.ts` → `takeModes`).

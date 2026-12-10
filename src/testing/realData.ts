@@ -55,6 +55,8 @@ export function privateTerms(b: unknown, extraWords: string[] = []): PrivateTerm
   const amounts = new Set<number>();
   walk(root, '', (s) => {
     if (/^#[0-9a-f]{3,8}$/i.test(s)) return; // a colour
+    // The scrambled passcode (`core/passcode.ts`): its salt and hash are private, its format and rounds aren't.
+    s = s.replace(/^pbkdf2\$\d+\$/, '');
     for (const m of s.matchAll(/\d{6,}/g)) refs.add(m[0]);
     for (const m of s.matchAll(/[A-Za-z0-9]{6,}/g)) if (/\d/.test(m[0]) && /[A-Za-z]/.test(m[0])) refs.add(m[0]);
   }, (n, path) => {

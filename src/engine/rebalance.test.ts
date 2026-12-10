@@ -5,7 +5,7 @@ import { freezePaySplit } from './balances/freeze';
 import { depositFor } from './balances/deposits';
 import { estimateBalance } from './balances/estimate';
 import { bills } from './balances/outflows';
-import { budget, foodGasBudget, heldGemBudget } from '../testing/fixtures';
+import { billsBudget, budget, foodGasBudget, heldGemBudget } from '../testing/fixtures';
 
 describe('automatic balancing', () => {
   it('a short pay saves less before it trims Food and gas: envelope money each payday funds is spent, not spare', () => {
@@ -16,6 +16,38 @@ describe('automatic balancing', () => {
     const today = '2026-11-23';
     const r = balancePay(b, shiftPeriod(periodContaining(today, b.settings), 1, b.settings), today);
     expect(r.changes.map((c) => c.accountId)).toEqual(['sv']);
+  });
+
+  it('a short pay takes savings back before Food and gas, even an amount set for that pay (the extra first)', () => {
+    const b = foodGasBudget();
+    b.split.find((l) => l.accountId === 'food')!.mode = 'build';
+    b.accounts.push({ id: 'sv', name: 'Wedding', kind: 'external', color: '#000', groupId: 'savings' });
+    b.split.push({ accountId: 'sv', amount: 300000, mode: 'fixed' });
+    const today = '2026-11-23';
+    const p = shiftPeriod(periodContaining(today, b.settings), 1, b.settings);
+    // Put to work earlier: $1,500 extra to the wedding this pay. The pay can't cover it now.
+    b.overrides = { [p.start]: { sv: 450000 } };
+    autoBalance(b, today);
+    expect(Object.keys(b.autoBalanced?.[p.start] ?? {})).toEqual(['sv']);
+    expect(b.autoBalanced?.[p.start]?.sv).toMatchObject({ prev: 450000 });
+    expect(b.autoBalanced?.[p.start]?.sv.reason).toMatch(/\$4,500\.00 set for this pay/);
+    // What you set comes back by itself once the pay can cover it.
+    b.settings.expectedPay = 900000;
+    autoBalance(b, today);
+    expect(b.overrides?.[p.start]).toEqual({ sv: 450000 });
+  });
+
+  it('a bills account payday tops up isn’t trimmed for what’s left in it: its next send already counts that', () => {
+    // Misc bills (exact) with a capped Haircut put aside, $200 left after this pay's bills; savings make the pay short.
+    const b = billsBudget([{ amount: 30000, start: '2026-01-25' }, { name: 'Haircut', amount: 3000, setAside: true, maxSaved: 6000 }], {}, 50000);
+    b.split.find((l) => l.accountId === 'bills')!.mode = 'exact';
+    b.accounts.push({ id: 'sv', name: 'Savings', kind: 'bank', color: '#000', groupId: 'savings' });
+    b.split.push({ accountId: 'sv', amount: 495000, mode: 'fixed' });
+    const today = '2026-11-23';
+    const p = shiftPeriod(periodContaining(today, b.settings), 1, b.settings);
+    const r = balancePay(b, p, today);
+    expect(r.changes.map((c) => c.accountId)).toEqual(['sv']);
+    expect(r.notSpare.find((n) => n.accountId === 'bills')?.reason).toMatch(/already/);
   });
 
   it('always runs, and says which payday amount it gives an account', () => {

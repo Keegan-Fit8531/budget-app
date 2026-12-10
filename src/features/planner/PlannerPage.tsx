@@ -5,7 +5,7 @@ import { PartsBar } from '../../ui/PartsBar';
 import { AccountEditModal, type AccountTab } from '../accounts/AccountEdit';
 import { WeeksView } from './WeeksView';
 import { PaydayCard, type PlannerView } from './PaydayCard';
-import { PayNotes, type AdjEdit } from './PayNotes';
+import { PayNotes } from './PayNotes';
 import { DueList } from './DueList';
 import { ShortAlert } from './ShortAlert';
 import { PayNav, useViewPeriod, ViewModes } from '../../state/period';
@@ -17,7 +17,7 @@ import { leftShare, payParts, plannerFigures, type LastBalance } from './logic/p
 import { PayBand } from './PayBand';
 import { PayModal } from './PayModal';
 import { todayISO } from '../../core/dates';
-import { cash, moneyParts, parseMoney } from '../../core/money';
+import { cash, moneyParts } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Cents } from '../../core/types';
 
@@ -34,8 +34,8 @@ export function PlannerPage() {
   // Last "Balance this pay": what changed and why, plus what to restore on Undo.
   const [optimiseOpen, setOptimiseOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
-  // An account's amount for this pay only, being changed from "What's different this pay".
-  const [adjEdit, setAdjEdit] = useState<AdjEdit | null>(null);
+  // The account whose amount for this pay only is being changed in "What's different this pay".
+  const [adjEdit, setAdjEdit] = useState<string | null>(null);
   const [optUndo, setOptUndo] = useState<OptimiseUndo | null>(() => readOptimiseUndo());
   // Undo puts back only what Optimise changed, so anything you've edited since stays.
   function undoOptimise() {
@@ -63,16 +63,10 @@ export function PlannerPage() {
   const canReset = adjustments.length > 0 || modesChangedIn(period.start);
   const balanceOffered = !avg && known && !autoHere && needsBalance;
 
-  /** Set (or with null, remove) an account's amount for this pay only. */
+  /** Set (or with null, remove: back to auto) an account's amount for this pay only. */
   function setThisPay(id: string, amount: Cents | null) {
     update((b) => { setPayAmount(b, period.start, id, amount); return b; });
     setAdjEdit(null);
-  }
-  function saveAdj() {
-    if (!adjEdit) return;
-    const c = parseMoney(adjEdit.text);
-    if (c === null || c < 0) { setAdjEdit({ ...adjEdit, err: true }); return; }
-    setThisPay(adjEdit.id, c);
   }
 
   function balanceThisPay() {
@@ -160,7 +154,7 @@ export function PlannerPage() {
         {/* A detail, so it's behind a click; it opens by itself when the pay is short. */}
         {!avg && (notes.length > 0 || usualTotal > plan.pay) && (
           <PayNotes notes={notes} usualTotal={usualTotal} pay={plan.pay} short={plan.leftover < 0} thisPay={thisPay}
-            adjEdit={adjEdit} setAdjEdit={setAdjEdit} saveAdj={saveAdj} resetAdj={(id) => setThisPay(id, null)} />
+            adjEdit={adjEdit} setAdjEdit={setAdjEdit} saveAdj={setThisPay} resetAdj={(id) => setThisPay(id, null)} />
         )}
       </section>
 
@@ -178,6 +172,7 @@ export function PlannerPage() {
             <PaydayCard key={a.account.id} budget={budget} a={a} view={view}
               why={notes.find((n) => n.a.account.id === a.account.id)?.why ?? []}
               isOpen={openCard === a.account.id} onOpen={() => setOpenCard(a.account.id)} onClose={() => setOpenCard(null)}
+              onSetThisPay={(amount) => setThisPay(a.account.id, amount)}
               onEdit={(tab) => { setOpenCard(null); setEditAccount({ id: a.account.id, tab }); }} />
           ))}
         </div>

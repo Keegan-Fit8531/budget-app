@@ -151,6 +151,8 @@ button.sync-pill:disabled { cursor: default; }
 .tip { background: var(--soft); border-radius: var(--r-lg); padding: var(--s-3) var(--s-4); font-size: var(--fs-md); display: flex; gap: 10px; }
 .alert.small, .tip.small { font-size: var(--fs-sm); }
 .alert > svg, .tip > svg { flex: 0 0 auto; margin-top: 1px; }
+/* A notice's dismiss ✕: level with the first line, without making the notice taller than its text (even top and bottom). */
+.alert > .icon-btn.mini, .tip > .icon-btn.mini { margin: -7px -8px -7px 0; }
 .alert a { color: inherit; font-weight: 600; }
 .note { font-size: var(--fs-sm); color: var(--muted); }
 
