@@ -8,7 +8,8 @@ import { fitPlansToBalance } from '../payments';
 // Plans read from a card's own transactions (Gem Visa through the bank connection). Gem moves a
 // purchase of $250 or more onto a 6-month interest-free plan a few days after it posts, and shows that as
 // a pair on the same day: "PLAN TRANSFER OUT" (+$x) and "PLAN TRANSFER IN" (−$x). Every purchase moved in a statement month (21st to 20th), by the transfer's date, not the purchase's, goes on the same plan,
-// all ending the same day: the bank shows only the purchases, so the plan is put together here. What's
+// all ending the same day: the bank shows only the purchases, so the plan is put together here. One not
+// moved yet (pending, or just posted) is counted on the plan it will join (`awaitingPurchases`). What's
 // left on it follows the card's balance (`payments.ts` → `fitPlansToBalance`); a statement or "My plans"
 // screenshot sets it exactly. A special deal (36 or 60 months, bought in store) posts without a
 // plan transfer, so the bank can't say what it is: those plans are yours to set, and are left alone here.
@@ -30,14 +31,35 @@ export function beforeTransfers(debt: Debt, date: ISODate): boolean {
 }
 
 /**
+ * True when plan transfer `x` moved purchase `t`: the same amount, or (Gem moves a month's purchases in one
+ * transfer: a bike and its parts) `t` with other $250+ purchases in the 30 days before it adding up to it.
+ */
+function movedBy(txns: { date: ISODate; amount: Cents; description: string }[], x: { date: ISODate; amount: Cents }, t: { date: ISODate; amount: Cents }): boolean {
+  if (x.amount === t.amount) return true;
+  const others = txns.filter((o) => o !== t && o.amount <= -PLAN_MIN && !TRANSFER.test(o.description) && o.date <= x.date && o.date >= addDays(x.date, -30)).slice(0, 10);
+  for (let mask = 1; mask < 1 << others.length; mask++) {
+    if (others.reduce((sum, o, i) => (mask & (1 << i) ? sum + o.amount : sum), t.amount) === x.amount) return true;
+  }
+  return false;
+}
+
+/** True when Gem has moved purchase `t` (a transaction or pending one, as saved) onto a plan, or it's from before the bank showed transfers. */
+export function movedOnPlan(debt: Debt, t: { date: ISODate; amount: Cents }): boolean {
+  const txns = debt.transactions ?? [];
+  return beforeTransfers(debt, t.date) || txns.some((x) => /plan transfer in/i.test(x.description) && x.date >= t.date && x.date <= addDays(t.date, 30) && movedBy(txns, x, t));
+}
+
+/**
  * The plan here for a purchase: the same amount, bought within a few days, or one set up while it was pending
  * (a special deal) that posted up to a month later under another date and name ("IN STORE PURCHASE" 12 days
- * after "Harvey Norman"): Plan check asked again and the answer made the plan twice.
+ * after "Harvey Norman"): Plan check asked again and the answer made the plan twice. Never one of our month
+ * plans, even holding just this purchase: a Plan check answer would change or delete the whole month's plan.
  */
 export function planForPurchase(debt: Debt, date: ISODate, amount: Cents): DebtPlan | undefined {
   const near = (d: ISODate, days: number) => (t: { date: ISODate; amount: Cents }) => t.amount === -amount && Math.abs(diffDays(t.date, d)) <= days;
-  return debt.plans.find((p) => p.original === amount && near(p.purchaseDate, 5)({ date, amount: -amount }))
-    ?? debt.plans.find((p) => p.original === amount && Math.abs(diffDays(p.purchaseDate, date)) <= 31
+  const plans = debt.plans.filter((p) => !isCyclePlan(p));
+  return plans.find((p) => p.original === amount && near(p.purchaseDate, 5)({ date, amount: -amount }))
+    ?? plans.find((p) => p.original === amount && Math.abs(diffDays(p.purchaseDate, date)) <= 31
       && !(debt.transactions ?? []).some(near(p.purchaseDate, 5)) && !(debt.pending ?? []).some(near(p.purchaseDate, 5)));
 }
 
@@ -78,6 +100,35 @@ const isCyclePlan = (p: DebtPlan) => p.id.startsWith('card-') && p.type === 'int
 
 /** A statement month's plan as Gem names it, read from a "My plans" screenshot ("Purchases from Oct 2026 - Nov 2026"). */
 const isGemMonthPlan = (p: DebtPlan) => p.type === 'interest-free' && !!p.ends && /^purchases\b/i.test(p.name);
+
+/** Gem moves a purchase onto its plan about this many days after it's bought; the move's date picks the plan. */
+const MOVED_AFTER = 3;
+/** A purchase posted this long ago with no plan transfer wasn't put on a 6-month plan (Plan check asks about it). */
+const AWAIT_DAYS = 30;
+
+/**
+ * $250+ purchases Gem hasn't moved onto a plan yet: still pending, or posted in the last 30 days with no plan
+ * transfer. The owner: every one goes on its statement month's 6-month plan, so each is counted on that plan
+ * from the start, as moved 3 days after it was bought (or today, once that's passed), not as "other purchases"
+ * due in full at the next statement. Not one answered in Plan check, or with a plan of its own (a special deal).
+ */
+export function awaitingPurchases(debt: Debt, today: ISODate): CardPlanPurchase[] {
+  const big = (t: { amount: Cents; description: string }) => t.amount <= -PLAN_MIN && !TRANSFER.test(t.description);
+  const posted = (debt.transactions ?? []).filter((t) => big(t) && t.date >= addDays(today, -AWAIT_DAYS));
+  // A pending purchase the bank also shows posted counts once.
+  const pending = (debt.pending ?? []).filter((t) => big(t) && !posted.some((x) => x.amount === t.amount && Math.abs(diffDays(x.date, t.date)) <= 5));
+  const answered = Object.keys(debt.planAnswers ?? {}).map((k) => k.split('|'));
+  const out: CardPlanPurchase[] = [];
+  for (const t of [...posted, ...pending]) {
+    const amount = -t.amount;
+    // An answer can be for the date it was pending under, a few days before it posted.
+    if (movedOnPlan(debt, t) || answered.some(([d, a]) => Number(a) === amount && Math.abs(diffDays(d, t.date)) <= 31)) continue;
+    if (planForPurchase(debt, t.date, amount)) continue;
+    const soonest = addDays(t.date, MOVED_AFTER);
+    out.push({ name: tidy(t.description), date: t.date, moved: soonest > today ? soonest : today, amount });
+  }
+  return out;
+}
 
 /** "Purchases from Oct 2026 – Nov 2026", as Gem names it: the statement month (21st to 20th) a purchase moved onto a plan on `date` joins. */
 export function cycleName(date: ISODate): string {
@@ -126,24 +177,26 @@ export function pendingPlans(debt: Debt, today: ISODate): Set<string> {
 
 /**
  * Keep a Gem card's 6-month plans in line with its plan transfers: one plan per statement month, holding
- * exactly the purchases moved onto it in that month. A month's plan is made once (a paid-off one isn't
- * made again). One you set from a screenshot ("Purchases from …") is used instead, and only grows when a
- * purchase joins it. Returns our plans (`guessed`: what's left on them is a guess) and plans for purchases
- * still pending (`pending`: nothing can have been paid off them).
+ * exactly the purchases moved onto it in that month, and those Gem will move onto it (`awaitingPurchases`).
+ * A month's plan is made once (a paid-off one isn't made again). One you set from a screenshot ("Purchases
+ * from …") is used instead, and only grows when a purchase joins it. Returns our plans (`guessed`: what's
+ * left on them is a guess) and plans for purchases still pending (`pending`: nothing can have been paid off them).
  */
 export function syncCardPlans(debt: Debt, today: ISODate): { guessed: Set<string>; pending: Set<string> } {
   const none = { guessed: new Set<string>(), pending: new Set<string>() };
   if (debt.rules !== 'gem') return none;
   mergeCyclePlans(debt);
   const made = new Set((debt.cardPlans ?? []).filter((k) => !k.includes('|')));
-  const cycles = new Map<ISODate, { first: ISODate; moved: ISODate; total: Cents }>();
-  for (const f of cardPlanPurchases(debt)) {
+  const cycles = new Map<ISODate, { first: ISODate; moved: ISODate; total: Cents; sure: boolean }>();
+  const moved = cardPlanPurchases(debt);
+  for (const f of [...moved, ...awaitingPurchases(debt, today)]) {
     // Gem puts it on the plan for the statement month it was moved in, not the one it was bought in.
     const ends = gemPlanEnds(f.moved, GEM_PLAN_MONTHS);
     if (ends <= today) continue;
-    const c = cycles.get(ends) ?? { first: f.date, moved: f.moved, total: 0 };
+    const c = cycles.get(ends) ?? { first: f.date, moved: f.moved, total: 0, sure: false };
     if (f.date < c.first) c.first = f.date;
     c.total += f.amount;
+    if (moved.includes(f)) c.sure = true;
     cycles.set(ends, c);
   }
   // A plan of ours whose month has no purchases now (it was put in the wrong month before) goes.
@@ -163,7 +216,9 @@ export function syncCardPlans(debt: Debt, today: ISODate): { guessed: Set<string
     if (!ours && made.has(ends)) continue;
     const plan: DebtPlan = ours ?? { id: `card-${ends}`, name: '', type: 'interest-free', months: GEM_PLAN_MONTHS, original: 0, remaining: 0, asOf: today, purchaseDate: c.first, ends };
     if (!ours) debt.plans.push(plan);
-    made.add(ends);
+    // Only once Gem has moved a purchase onto it: if the purchase it was made for is moved in another month,
+    // a purchase moved in this one must still make its plan.
+    if (c.sure) made.add(ends);
     // Ours is the card's purchases in that month, exactly.
     Object.assign(plan, { name: cycleName(c.moved), purchaseDate: c.first, original: c.total });
   }
@@ -217,13 +272,14 @@ function answeredPlans(debt: Debt, today: ISODate): void {
 }
 
 /**
- * Work out what's left on each plan from the card's balance: plans worked out here start full, and what
- * all the plans add up to over the balance comes off them in Gem's order (instalments due, then the
- * interest-free plans that end soonest), before plans you or a statement set, and never off a pending
- * purchase's plan. Used after a Plan check answer; a bank sync does the same through `applyStatement`.
+ * Make the month plans again, then work out what's left on each plan from the card's balance: plans worked
+ * out here start full, and what all the plans add up to over the balance comes off them in Gem's order
+ * (instalments due, then the interest-free plans that end soonest), before plans you or a statement set, and
+ * never off a pending purchase's plan. Used after a Plan check answer (it takes its purchase off its month's
+ * plan at once, not counted twice until the next sync); a bank sync does the same through `applyStatement`.
  */
 export function refitPlans(debt: Debt, today: ISODate): void {
   if (debt.rules !== 'gem') return;
-  const { guessed, pending } = resetGuesses(debt, today);
+  const { guessed, pending } = syncCardPlans(debt, today);
   fitPlansToBalance(debt, today, debt.plans.filter((p) => !guessed.has(p.id) && !pending.has(p.id)).map((p) => p.id), pending);
 }

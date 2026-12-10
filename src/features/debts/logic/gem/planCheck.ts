@@ -1,24 +1,25 @@
 import { addDays, diffDays, fmtShort, type ISODate } from '../../../../core/dates';
 import { cash } from '../../../../core/money';
 import type { Budget, Cents, DebtPlan } from '../../../../core/types';
-import { beforeTransfers, PLAN_MIN, planForPurchase, refitPlans, tidy } from './cardPlans';
+import { movedOnPlan, PLAN_MIN, planForPurchase, refitPlans, tidy } from './cardPlans';
 import { gemPlanEnds, gemPlanType } from './gem';
 
 // ---------------------------------------------------------------------------------------------
 // Plan check: big Gem purchases the bank can't say the plan of. A $250+ purchase Gem moves onto a 6-month
-// plan shows a plan transfer (`cardPlans.ts`); one without (a special deal of 12–60 months, or an older
-// 6-month one) is asked about once: how long its plan is, and what's left on it. Each answer sets up (or
-// corrects) its plan, and can be undone.
+// plan shows a plan transfer (`cardPlans.ts`); one posted without one (a special deal of 12–60 months, or an
+// older 6-month one) is asked about once: how long its plan is. Each answer sets up (or corrects) its plan,
+// and can be undone. One still pending isn't asked: Gem moves it once it posts, and until then it's on its
+// month's 6-month plan (`cardPlans.ts` → `awaitingPurchases`).
 // ---------------------------------------------------------------------------------------------
 
 /** Purchases older than this aren't asked about: any plan on them has finished. */
 const LOOK_BACK_DAYS = 2 * 365;
-/** Gem moves a purchase onto a 6-month plan within a few days: don't ask before then. */
-const POSTED_WAIT = 4, PENDING_WAIT = 2;
+/** Gem moves a purchase onto a 6-month plan within a few days of it posting: don't ask before then. */
+const POSTED_WAIT = 4;
 
 export interface PlanQuestion {
   key: string; debtId: string; debtName: string;
-  date: ISODate; amount: Cents; name: string; pending: boolean;
+  date: ISODate; amount: Cents; name: string;
   /** The plan already here for it, if any (e.g. set up from a screenshot). */
   plan?: DebtPlan;
 }
@@ -28,40 +29,20 @@ const TRANSFER = /plan transfer/i;
 
 const planFor = planForPurchase;
 
-/**
- * True when plan transfer `x` moved purchase `t`: the same amount, or (Gem moves a month's purchases in one
- * transfer: a bike and its parts) `t` with other $250+ purchases in the 30 days before it adding up to it.
- */
-function movedBy(txns: { date: ISODate; amount: Cents; description: string }[], x: { date: ISODate; amount: Cents }, t: { date: ISODate; amount: Cents }): boolean {
-  if (x.amount === t.amount) return true;
-  const others = txns.filter((o) => o !== t && o.amount <= -PLAN_MIN && !TRANSFER.test(o.description) && o.date <= x.date && o.date >= addDays(x.date, -30)).slice(0, 10);
-  for (let mask = 1; mask < 1 << others.length; mask++) {
-    if (others.reduce((sum, o, i) => (mask & (1 << i) ? sum + o.amount : sum), t.amount) === x.amount) return true;
-  }
-  return false;
-}
-
-/** Big Gem purchases with no plan transfer that aren't answered and aren't already a special deal here. */
+/** Big Gem purchases posted with no plan transfer that aren't answered and aren't already a special deal here. */
 export function planQuestions(b: Budget, today: ISODate): PlanQuestion[] {
   const out: PlanQuestion[] = [];
   for (const debt of b.debts ?? []) {
     if (debt.rules !== 'gem') continue;
-    const txns = debt.transactions ?? [];
-    // From before the bank showed plan transfers: on its month's plan (`cardPlans.ts`).
-    const moved = (t: { date: ISODate; amount: Cents }) => beforeTransfers(debt, t.date) || txns.some((x) => /plan transfer in/i.test(x.description) && x.date >= t.date && x.date <= addDays(t.date, 30) && movedBy(txns, x, t));
-    const candidates = [
-      ...txns.filter((t) => diffDays(t.date, today) >= POSTED_WAIT).map((t) => ({ ...t, pending: false })),
-      ...(debt.pending ?? []).filter((t) => diffDays(t.date, today) >= PENDING_WAIT).map((t) => ({ ...t, pending: true })),
-    ];
-    for (const t of candidates) {
+    for (const t of (debt.transactions ?? []).filter((x) => diffDays(x.date, today) >= POSTED_WAIT)) {
       const amount = -t.amount;
-      if (amount < PLAN_MIN || TRANSFER.test(t.description) || t.date < addDays(today, -LOOK_BACK_DAYS) || moved(t)) continue;
+      if (amount < PLAN_MIN || TRANSFER.test(t.description) || t.date < addDays(today, -LOOK_BACK_DAYS) || movedOnPlan(debt, t)) continue;
       const key = keyOf(t.date, amount);
       if (debt.planAnswers?.[key]) continue;
       const plan = planFor(debt, t.date, amount);
       // Already set up as a special deal (12 months or more): nothing to ask.
       if (plan && (plan.months ?? 0) > 6) continue;
-      out.push({ key, debtId: debt.id, debtName: debt.name, date: t.date, amount, name: tidy(t.description), pending: t.pending, ...(plan ? { plan } : {}) });
+      out.push({ key, debtId: debt.id, debtName: debt.name, date: t.date, amount, name: tidy(t.description), ...(plan ? { plan } : {}) });
     }
   }
   return out.sort((x, y) => y.date.localeCompare(x.date));

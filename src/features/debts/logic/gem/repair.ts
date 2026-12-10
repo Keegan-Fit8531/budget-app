@@ -1,6 +1,6 @@
 import { addMonths, diffDays, gemCycleEndOnOrAfter, type ISODate } from '../../../../core/dates';
 import type { Debt } from '../../../../core/types';
-import { refitPlans, syncCardPlans } from './cardPlans';
+import { refitPlans } from './cardPlans';
 
 // ---------------------------------------------------------------------------------------------
 // A one-time repair of a Gem card's saved plans (`state/upgrade.ts` runs it once, by flag):
@@ -33,6 +33,5 @@ export function repairGemPlans(debt: Debt, today: ISODate): void {
   }
   // The twin took what the month plans had left, so they were dropped as paid off: let them be made again.
   debt.cardPlans = twins ? made.filter((k) => k <= today) : made;
-  syncCardPlans(debt, today);
   refitPlans(debt, today);
 }

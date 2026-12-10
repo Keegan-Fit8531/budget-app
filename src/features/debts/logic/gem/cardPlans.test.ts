@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyBank } from '../../../../services/bank/bank';
 import { debtBudget, debt, gemStatement, upload } from '../../../../testing/fixtures';
-import { owed } from '../amounts';
+import { owed, unplanned } from '../amounts';
 
 describe('Gem plans from the card’s own transactions', () => {
   const card = { id: 'c9', name: 'Gem Visa', number: null, type: 'CREDITCARD', institution: 'Latitude', transactions: true };
@@ -41,6 +41,45 @@ describe('Gem plans from the card’s own transactions', () => {
       expect.objectContaining({ name: 'Purchases from Jul 2026 – Aug 2026', original: 50000, ends: '2027-02-20' }),
       expect.objectContaining({ name: 'Purchases from Oct 2026 – Nov 2026', original: 30000, ends: '2027-05-20' }),
     ]);
+  });
+
+  it('a $250+ purchase Gem hasn’t moved yet is on its statement month’s 6-month plan from the start, and counted once when it is', () => {
+    const b = linked();
+    const g = debt(b, 'gem');
+    const ours = () => g.plans.filter((p) => p.id.startsWith('card-'));
+    // Still pending: the bank's balance ($2,100: g1 and g2) leaves it out, but it's owed, and not due in full.
+    const pending = [{ account: 'c9', date: '2026-12-05', description: 'LAMP SHOP AUCKLAND NZ', amount: -600, merchant: null }];
+    applyBank(b, { accounts: [{ ...card, balance: -2100 }], transactions: [], pending }, b.bankLinks!, '2026-12-06');
+    expect(ours()).toEqual([expect.objectContaining({ name: 'Purchases from Nov 2026 – Dec 2026', original: 60000, remaining: 60000, ends: '2027-06-20' })]);
+    expect(unplanned(g)).toBe(0);
+    // It posts, and Gem moves it: the same plan, with it once.
+    const txns = moved('L', '2026-12-07', '2026-12-09', 600);
+    const sync = () => applyBank(b, { accounts: [{ ...card, balance: -2700 }], transactions: txns, pending: [] }, b.bankLinks!, '2026-12-09');
+    sync();
+    expect(ours()).toEqual([expect.objectContaining({ name: 'Purchases from Nov 2026 – Dec 2026', original: 60000, remaining: 60000 })]);
+    expect(unplanned(g)).toBe(0);
+    const once = JSON.stringify(g.plans);
+    sync();
+    expect(JSON.stringify(g.plans)).toBe(once);
+  });
+
+  it('one bought in a statement month’s last days is on the next month’s plan: Gem moves it after the 20th', () => {
+    const b = linked();
+    const g = debt(b, 'gem');
+    const pending = [{ account: 'c9', date: '2026-12-19', description: 'LAMP SHOP AUCKLAND NZ', amount: -300, merchant: null }];
+    applyBank(b, { accounts: [{ ...card, balance: -2100 }], transactions: [], pending }, b.bankLinks!, '2026-12-19');
+    expect(g.plans.filter((p) => p.id.startsWith('card-'))).toEqual([expect.objectContaining({ name: 'Purchases from Dec 2026 – Jan 2027', original: 30000, ends: '2027-07-20' })]);
+  });
+
+  it('one answered "No plan" in Plan check, or posted over 30 days ago with no plan transfer, isn’t put on a 6-month plan', () => {
+    const b = linked();
+    const g = debt(b, 'gem');
+    // A plan transfer in October; a $500 purchase later that month Gem never moved (Plan check asks); a $400 one this week answered "No plan".
+    const txns = [...moved('1', '2026-10-05', '2026-10-08', 300), tx('o', '2026-10-20', 'BIKE SHOP', -500), tx('n', '2026-12-02', 'DESK SHOP', -400)];
+    g.planAnswers = { '2026-12-02|40000': { months: 0, was: null, on: '2026-12-05' } };
+    applyBank(b, { accounts: [{ ...card, balance: -3300 }], transactions: txns }, b.bankLinks!, '2026-12-06');
+    expect(g.plans.filter((p) => p.id.startsWith('card-')).map((p) => [p.name, p.original])).toEqual([['Purchases from Sep 2026 – Oct 2026', 30000]]);
+    expect(unplanned(g)).toBe(90000);
   });
 
   it('a special deal (posted without a plan transfer, still pending) is owed but left as you set it', () => {

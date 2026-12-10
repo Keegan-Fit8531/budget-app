@@ -55,7 +55,7 @@ export function PlanCheckModal({ questions, onClose }: { questions: PlanQuestion
   const answer = (q: PlanQuestion, months: number) => update((b) => { answerPlan(b, q, months, today); return b; });
   const answers = useMemo(() => planAnswers(budget), [budget]);
   return (
-    <Modal title="Plan check" sub="Big purchases not on a 6-month plan: pick each one’s plan. What’s left is worked out from your balance." onClose={onClose}>
+    <Modal title="Plan check" sub="Big purchases Gem hasn’t moved onto a 6-month plan: pick each one’s plan. What’s left is worked out from your balance." onClose={onClose}>
       {(close) => (
         <div className="stack gap-16">
           {!questions.length && !answers.length && (
@@ -68,7 +68,7 @@ export function PlanCheckModal({ questions, onClose }: { questions: PlanQuestion
                   <span className="check-icon"><Icon name="card" size={16} /></span>
                   <div className="stack gap-6 min0">
                     <b>{q.name} · {cash(q.amount)}</b>
-                    <span className="small muted">{q.debtName} · {fmtShort(q.date)} {q.date.slice(0, 4)}{q.pending ? ' · pending' : ''}</span>
+                    <span className="small muted">{q.debtName} · {fmtShort(q.date)} {q.date.slice(0, 4)}</span>
                     {/* One dropdown, not a button per length: the list stays short enough to see Later. */}
                     <select aria-label={`Plan for ${q.name}`} value="" style={{ maxWidth: 220 }} onChange={(e) => { if (e.target.value) answer(q, Number(e.target.value)); }}>
                       <option value="">Choose its plan…</option>
