@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Collapse } from '../ui/components';
-import { addDays, fmtDay, fmtShort, todayISO } from '../core/dates';
+import { addDays, fmtDay, todayISO } from '../core/dates';
 import { periodContaining, shiftPeriod, type Period } from '../engine/periods';
 import { useBudget } from '../state/store';
-import { payName } from '../state/period';
 import { Icon } from '../ui/Icon';
+import { payLine } from './payLine';
 
 export interface DayView {
   /** Pays after this one (0 = the pay you're in now). */
@@ -49,12 +49,11 @@ export function useDayView(key: string, opts: { endOfPay?: boolean } = {}): DayV
 
 /**
  * The top of a page that looks at a pay and a day in it, the same way the Planner does: the page's
- * title with the pay and day under it, and ‹ › to step pays beside it. A different day is picked
+ * title with the pay under it (`payLine`), and ‹ › to step pays beside it. A different day is picked
  * now and then, so its slider sits behind the calendar button (and stays open while one is chosen).
  */
 export function DayPicker({ dv, title, children }: { dv: DayView; title: string; children?: ReactNode }) {
   const { offset, view, day, today, dayIdx, picked, goPay, setDay } = dv;
-  const { settings } = useBudget().budget;
   const setIdx = (i: number) => setDay(addDays(view.start, Math.max(0, Math.min(view.days - 1, i))));
   const moved = offset > 0 || day !== today;
   const [picking, setPicking] = useState(false);
@@ -66,10 +65,8 @@ export function DayPicker({ dv, title, children }: { dv: DayView; title: string;
       <header className="page-head">
         <div className="page-title">
           <h1 className="h1 clip">{title}</h1>
-          {/* One short line: the pay, and the day looked at (or how far into the pay today is). Cards say "Projected" or "Estimated" themselves. */}
-          <p className="small muted clip">
-            {payName(view, today, shiftPeriod(periodContaining(today, settings), 1, settings))} · {day === today ? `day ${dayIdx + 1} of ${view.days}` : fmtShort(day)}
-          </p>
+          {/* Cards say "Projected" or "Estimated" themselves. */}
+          <p className="small muted clip">{payLine(dv)}</p>
         </div>
         {children}
         {/* Same place and order as PayNav's: Today (dimmed while on today), then the calendar, then ‹ ›. */}
