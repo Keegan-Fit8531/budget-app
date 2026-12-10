@@ -1,4 +1,5 @@
 import { toDate, todayISO, toISO } from './dates';
+import { isSavedPasscode } from './passcode';
 import type { Budget, Txn } from './types';
 
 // ---------------------------------------------------------------------------------------------
@@ -26,6 +27,11 @@ export function repairBudget(b: Budget): string[] {
     notes.push('the budgeting rule (it’s 50/30/20 again).');
   }
   if (!isNum(b.settings.expectedPay) || b.settings.expectedPay < 0) b.settings.expectedPay = 0;
+  // One the lock screen can't check would lock the owner out of every browser that hasn't been remembered.
+  if (b.settings.passcode !== undefined && !isSavedPasscode(b.settings.passcode)) {
+    delete b.settings.passcode;
+    notes.push('the passcode (it’s off: set it again in Settings → Passcode).');
+  }
 
   for (const a of b.accounts) if (typeof a.name !== 'string' || !a.name.trim()) { a.name = 'Unnamed account'; notes.push('an account with no name (now “Unnamed account”).'); }
 

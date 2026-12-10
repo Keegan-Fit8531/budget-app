@@ -60,6 +60,7 @@ Each row names the folder or file to start in; its README has the detail.
 | Reading documents (payslips, statements, screenshots) | `services/reader/` |
 | How things look: a new screen, card or pop-up; colours, spacing, a shared component | `ui/DESIGN.md` first, then `ui/styles/tokens.css`, `ui/components.tsx`, `ui/Card.tsx` |
 | Page routing, nav, the Add button | `app/` |
+| The passcode, the lock screen, Remember this browser | `app/LockScreen.tsx`, `state/lock.ts`, `core/passcode.ts` |
 | Saved daily copies, Undo by restoring; how a loaded budget is upgraded | `state/versions.ts`; `state/upgrade.ts` |
 
 ## Checking a change against the real budget
@@ -99,7 +100,7 @@ Tests use made-up amounts, names and shops (`testing/fixtures.ts`: `foodGasBudge
 - **Agents copy the code around them.** Leave a file in the shape you'd want copied: if a page does maths inline, move it to `logic/` as you go.
   A rule with two halves in two files (where an amount is stored, where it's read) keeps both comments true: `grep` the other half when you change one.
 
-`src/testing/structure.test.ts` checks the folder rules (file size, no React in `core/`/`engine/`/`logic/`, a generic `ui/`, `core/` only borrowing types, the pieces `ui/DESIGN.md` marks ✓, no raw colours or font sizes).
+`src/testing/structure.test.ts` checks these rules (`testing/README.md` says which).
 A rule that matters gets a test; a rule only written here drifts. When you find one broken, add a check rather than another sentence.
 
 ## Where new code goes
