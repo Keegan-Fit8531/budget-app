@@ -96,7 +96,7 @@ describe('matching bills to the bank', () => {
       expect(depositFor(b, 'bills', next, '2026-12-08')).toBe(12500 - 5000);
     });
 
-    it("a one-off of part of it at the kindy on another card (a tea towel) doesn't take the week the $50 paid ahead", () => {
+    it("a one-off of part of it at the kindy on another card (something bought there) doesn't take the week the $50 paid ahead", () => {
       const b = bills([kindy], { bills: [paid('2026-11-23', 2500), paid('2026-11-30', 2500), paid('2026-12-08', 5000)], weekly: [paid('2026-12-11', 1250)] }, 20000, '2026-12-11');
       const t = billTracker(b, 'bills', '2026-12-11');
       for (const d of ['2026-12-07', '2026-12-14']) expect(row(t, d)).toMatchObject({ status: 'paid', match: { how: 'direct', shared: true, dates: 2 } });
