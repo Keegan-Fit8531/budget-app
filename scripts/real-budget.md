@@ -5,14 +5,18 @@ Everything here prints the owner's money: read it, never put it in the repo, a c
 `scripts/README.md` lists the tools themselves.
 
 ## Reading it
+- Not next to the repo (a cloud session)? Attach the private `keegan-fit8531/budget-data` repo to the session, then `git clone --depth 1 https://github.com/Keegan-Fit8531/budget-data ../budget-data`.
+  The clone is shallow: `git -C ../budget-data fetch --depth=400 origin main` (a few weeks of saves) before comparing old ones.
 - Match `../budget-data` to GitHub first (`git -C ../budget-data fetch origin main && git -C ../budget-data checkout -B main origin/main`): the app saves to `main`. Not `pull`: the history can be rewritten, so a pull stops ("divergent branches").
   `inspect`'s first line says when that copy was saved: older than the owner's screenshot means the browser has changes the repo hasn't got.
 - Give `--today` as the NZ date: this container's clock is UTC, a day behind NZ until 1pm.
 - A bill "to come" that's already gone was often paid on the EFTPOS card under a cut-off name ("Paypal *Canv"): look in `inspect -- weekly` for it and its make-up transfer.
 - Every save is a commit, so compare saves to see what an upload or tap changed: `git -C ../budget-data show <commit>:budget.json | jq '.debts[] | select(.id=="gem")'`.
   One field across the last saves: `for c in $(git -C ../budget-data log --format=%h -20); do git -C ../budget-data show $c:budget.json | jq -c .billChecks; done`.
+  A figure that moved ("it wasn't there before"): `inspect` each day's last save (`show` it to a file in your scratchpad, then `--file` it with `--today <that day>`) to find the day,
+  then list what changed between the two saves around it, transactions left out: `jq -c 'del(.accountTransactions,.pendingTransactions,.accountHistory,.bankSeen) | paths(scalars) as $p | [$p, getpath($p)]'` on each, then `diff`. An edit in the app changes one item.
 - `inspect -- gem` shows a debt's payday account, not its plans: query them with `jq '.debts[]|select(.id=="gem")|{balance,plans,pending,t:.transactions[-20:]}' ../budget-data/budget.json`, or as the app loads it with `_try.ts` (below).
-- A jump in one pay (a debt's amount in one month) is often a one-pay amount, not the rules: `jq .overrides`, and `jq .autoBalanced` says if balancing set it and why. A card's payment jumping with its owed: compare `.history` with `.pending` (a purchase counted twice); for Gem, a purchase on no plan (under $250, answered "No plan" in Plan check, or posted over 30 days with no transfer) is "Other purchases", due in full at the next statement (`gemPlan(debt, settings).schedules`); a $250+ one not moved yet is on its month's plan (`awaitingPurchases`). The owner resets it in that pay's "What's different this pay". The clone is shallow: `fetch --unshallow` before searching old saves.
+- A jump in one pay (a debt's amount in one month) is often a one-pay amount, not the rules: `jq .overrides`, and `jq .autoBalanced` says if balancing set it and why. A card's payment jumping with its owed: compare `.history` with `.pending` (a purchase counted twice); for Gem, a purchase on no plan (under $250, answered "No plan" in Plan check, or posted over 30 days with no transfer) is "Other purchases", due in full at the next statement (`gemPlan(debt, settings).schedules`); a $250+ one not moved yet is on its month's plan (`awaitingPurchases`). The owner resets it in that pay's "What's different this pay".
 - To see a state the real budget isn't in yet (a card newly linked, a payment made today the bank hasn't sent: ask for the bank app's screenshot), make a changed copy in your scratchpad with `jq` (the line in `.accountTransactions`, the new balance in `.balances` and `.accountHistory`) and pass it with `--file`.
 
 ## Trying a change on it
