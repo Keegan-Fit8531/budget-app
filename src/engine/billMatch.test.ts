@@ -96,6 +96,23 @@ describe('matching bills to the bank', () => {
       expect(depositFor(b, 'bills', next, '2026-12-08')).toBe(12500 - 5000);
     });
 
+    it("a one-off of part of it at the kindy on another card (something bought there) doesn't take the week the $50 paid ahead", () => {
+      const b = bills([kindy], { bills: [paid('2026-11-23', 2500), paid('2026-11-30', 2500), paid('2026-12-08', 5000)], weekly: [paid('2026-12-11', 1250)] }, 20000, '2026-12-11');
+      const t = billTracker(b, 'bills', '2026-12-11');
+      for (const d of ['2026-12-07', '2026-12-14']) expect(row(t, d)).toMatchObject({ status: 'paid', match: { how: 'direct', shared: true, dates: 2 } });
+      // Nothing to move to Weekly allowance for it, and the $50 isn't $25 over.
+      expect(t.toMove).toEqual([]);
+      expect(t.over).toEqual([]);
+      expect(t.spare).toBe(20000);
+    });
+
+    it('a part payment from its own account is left out the same way: it shows as money out, not as the bill', () => {
+      const b = bills([kindy], { bills: [paid('2026-11-23', 2500), paid('2026-11-30', 2500), paid('2026-12-08', 5000), paid('2026-12-11', 1250)] }, 20000, '2026-12-11');
+      const t = billTracker(b, 'bills', '2026-12-11');
+      expect(row(t, '2026-12-14').match).toMatchObject({ shared: true, dates: 2 });
+      expect(t.moves.map((m) => m.txn.amount)).toEqual([-1250]);
+    });
+
     it('a week still unpaid before it is paid first (catching up), then the next', () => {
       const b = bills([kindy], { bills: [paid('2026-11-23', 2500), paid('2026-12-08', 5000)] }, 20000, '2026-12-08');
       const t = billTracker(b, 'bills', '2026-12-08');

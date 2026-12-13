@@ -40,20 +40,25 @@ export function ToMoveNotes({ budget, t }: { budget: Budget; t: BillTracker }) {
 }
 
 /**
- * Bills that came out at more than planned (a phone bill with extra texts): how much more, and that the account is
- * short by it, or that the next payday sends it (an exact account tops up).
+ * Bills that came out at more than planned (a phone bill with extra texts): how much more. With the account `short`,
+ * a red note on the card: it's under by it, and the next payday sends it (an exact account tops up). Otherwise a plain
+ * line behind Details, as what's spare covers it: red only ever means short.
  */
-export function OverNotes({ t, account }: { t: BillTracker; account: Account }) {
+export function OverNotes({ t, account, short }: { t: BillTracker; account: Account; short: boolean }) {
   if (!t.over.length) return null;
   return (
     <>
-      {t.over.map(({ row, paid }) => (
+      {t.over.map(({ row, paid }) => short ? (
         <div className="alert small" role="status" key={`${row.name}-${row.date}`}>
           <Icon name="alert" />
           <span><b>{row.name} came out at {cash(paid)}</b>, {cash(paid - row.amount)} more than planned. {t.catchUp
             ? <>{account.name} is under by it this pay; payday on {fmtShort(t.period.nextPayday)} sends it.</>
             : <>{account.name} is under by it this pay.</>}</span>
         </div>
+      ) : (
+        <p className="small muted" key={`${row.name}-${row.date}`}>
+          {row.name} came out at {cash(paid)}, {cash(paid - row.amount)} more than planned; what's spare covers it.
+        </p>
       ))}
     </>
   );

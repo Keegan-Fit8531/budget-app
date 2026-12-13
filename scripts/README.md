@@ -19,7 +19,7 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 ## Screenshot options
 - The Planner opens on the next pay: `--click '[aria-label="Previous pay period"]'` for the pay you're in.
 - `--click <selector>` taps things first. On Accounts (Bill check) and Debts (Plan check) a pop-up covers the page: add `--click 'text="Later"'` (quoted, exact: `text=Later` hits "for later costs" under it).
-  It can open after a bank sync, later than the clicks: if it's still there, or "Nothing to click" is printed, run it again.
+  It can open late, or again after the first Later: give that click twice (one with nothing to click waits 3s and carries on).
 - Open a card with `--click '.acct:has-text("Rent") >> text=Details'`, and picture only it with `--only '.acct:has-text("Rent")'` (Debts cards are `.acct` too).
   A pop-up itself: `--only '.modal'` (payday settings: `--click '.acct:has-text("Rent") >> [aria-label*=dit]' --click 'text="Payday split"'`); tap an answer with `--click '.ask-row:has-text("…") >> text=12 months'`.
   A cost's pop-up (`shared/ItemModal.tsx`), from the Planner: `--click 'text="Edit"' --click '.modal >> text=<its account>' --click 'button:has-text("<cost>")' --only '.modal >> nth=-1'` (pop-ups stack: `nth=-1` is the top one).
