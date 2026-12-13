@@ -182,6 +182,11 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
 
   // 3. One payment for several dates of a cost (Kindergarten: $60 for two weeks of $30). It pays that many:
   // any still unpaid before it first (catching up), then the next ones (paid ahead, so they aren't to come).
+  // A date step 1 gave to a payment of only part of it is taken too: $60 for two $30 weeks says more than a $15
+  // one-off at the kindy (a tea towel), which is then ordinary spending, not a bill to make up or a $30 overpaid.
+  // Never one bigger than it: that can be a shared bill's whole charge (Netflix's $53.97 for an $18 share).
+  const seenId = new Map(seen.map((s) => [s.txn, s.id]));
+  const partPaid = (x: BillMatch) => !!x.txn && !x.shared && -x.txn.amount < x.outflow.amount && !sameAmount(-x.txn.amount, x.outflow.amount);
   for (const m of res) {
     const t = m.txn, id = m.outflow.itemId;
     if (!t || !id || m.shared || (m.how !== 'direct' && m.how !== 'card') || !nameMatch(m.outflow.name, t)) continue;
@@ -190,10 +195,11 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
     const ahead = (x: BillMatch) => (x.outflow.date > t.date ? 1 : 0);
     const gap = (x: BillMatch) => Math.abs(diffDays(x.outflow.date, t.date));
     const rest = res
-      .filter((x) => !x.how && x.outflow.itemId === id && diffDays(x.outflow.date, t.date) <= AFTER)
+      .filter((x) => (!x.how || partPaid(x)) && x.outflow.itemId === id && diffDays(x.outflow.date, t.date) <= AFTER)
       .sort((x, y) => ahead(x) - ahead(y) || gap(x) - gap(y))
       .slice(0, k - 1);
     if (!rest.length) continue;
+    for (const x of rest) if (x.txn) used.delete(seenId.get(x.txn)!);
     for (const x of [m, ...rest]) Object.assign(x, { how: m.how, txn: t, from: m.from, shared: true, dates: rest.length + 1 });
   }
 

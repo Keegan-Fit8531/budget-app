@@ -108,11 +108,15 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
     : gasHeld > 0 ? `after bills and ${envNames}`
     : steady ? 'this pay after bills'
     : 'this pay after bills';
+  // An exact account that tops up (Misc bills): what's spare stays for the next pay, whose payday sends that much less.
+  // Said on the tile, or a bill moved to the next pay (its money sent already) reads as money to spend.
+  const spareNext = leftLabel === 'Spare' && t.catchUp && leftAmount > 0;
   // The figure tiles are narrow on a phone: a short note there, the full one behind Details.
   const namesShort = names.length <= 18 ? names : 'later costs';
   const tileNote = short ? (gasHeld > 0 ? 'after envelopes' : 'after bills')
     : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
     : morningShort !== undefined ? `for ${nextDay}`
+    : spareNext ? `toward ${nextDay}`
     : overAsideMax ? (rebuilding ? 'not put aside' : 'above the max')
     : aside ? `for ${namesShort}`
     : bufferShown !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
@@ -209,7 +213,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
       )}
       {t.balanceKnown && <ToMoveNotes budget={budget} t={t} />}
       <SharedBillCards budget={budget} t={t} today={today} color={color} />
-      {t.balanceKnown && <OverNotes t={t} account={account} />}
+      {t.balanceKnown && leftLabel === 'Short' && <OverNotes t={t} account={account} short />}
 
       {toggle}
       <Collapse open={open} stacked><FlatDetails.Provider value>
@@ -220,6 +224,8 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
             )}
             {asideNote}
             {overAsideMax && <p className="small muted">Put aside {cash(asideHeld)} for {names} (max {cash(caps!.full)}{rebuilding ? ', building back up since it was spent' : ''}); the rest after bills is spare.</p>}
+            {spareNext && <p className="small muted">Spare stays here for the next pay: payday on {nextDay} sends {cash(t.next.deposit)} on top of it.</p>}
+            {leftLabel !== 'Short' && <OverNotes t={t} account={account} short={false} />}
             {!short && <MovesSummary t={t} />}
             {gemNotes.map((n) => <p className="small muted" key={n.id}>{n.text}</p>)}
           </>}
