@@ -5,7 +5,7 @@ import { addDays, fmtShort, todayISO, weekday, WEEKDAY_NAMES } from '../core/dat
 import { goneThisPay } from '../engine/occurrences';
 import { amountError, cash, centsToInput, parseMoney } from '../core/money';
 import { newId, useBudget } from '../state/store';
-import type { DateRange, EnvelopeSpan, Frequency, Item } from '../core/types';
+import type { Cents, DateRange, EnvelopeSpan, Frequency, Item } from '../core/types';
 import { Modal, ModalFoot, useChanged } from '../ui/components';
 import { askConfirm } from '../ui/confirm';
 import { BreaksField, withDraft } from './BreaksField';
@@ -25,12 +25,18 @@ const SPANS: { v: EnvelopeSpan; label: string }[] = [
   { v: 'month', label: 'Pay (monthly)' },
 ];
 
-/** `checkDate`: opened from the bill check's "hasn't come out", so the date warning shows before it's changed. */
-export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item; accountId?: string; checkDate?: boolean; onClose: () => void }) {
+/**
+ * `checkDate`: opened from the bill check's "hasn't come out", so the date warning shows before it's changed.
+ * `shared`: from its "Yes, it's shared": the whole bill as the amount, and who pays back open with a line for each other
+ * part at the old amount (your share was the plan), to name.
+ */
+export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
+  item?: Item; accountId?: string; checkDate?: boolean; shared?: { amount: Cents; times: number }; onClose: () => void;
+}) {
   const { budget, update } = useBudget();
   const accounts = budget.accounts.filter((a) => !a.archived && a.kind === 'bank');
   const [name, setName] = useState(item?.name ?? '');
-  const [amount, setAmount] = useState(item ? centsToInput(item.amount) : '');
+  const [amount, setAmount] = useState(item ? centsToInput(shared?.amount ?? item.amount) : '');
   // A new cost starts as Monthly: most bills are, and one saved as One-off by mistake counts in one pay only.
   const [freq, setFreq] = useState<Frequency>(item?.frequency ?? 'monthly');
   const [start, setStart] = useState(item?.start ?? todayISO());
@@ -47,7 +53,9 @@ export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item
   const [under, setUnder] = useState(item?.envelopeUnder ? centsToInput(item.envelopeUnder) : '');
   const [breaks, setBreaks] = useState<DateRange[]>(item?.breaks ?? []);
   const [breakDraft, setBreakDraft] = useState<DateRange>({ from: '', to: '' });
-  const [backs, setBacks] = useState(() => toDrafts(item?.paidBack));
+  const [backs, setBacks] = useState(() => (shared && item && !item.paidBack?.length
+    ? Array.from({ length: shared.times - 1 }, () => ({ who: '', amount: centsToInput(item.amount) }))
+    : toDrafts(item?.paidBack)));
   const [err, setErr] = useState('');
   // Anything changed: closing it by mistake (Back, Escape, a tap outside) asks first.
   const dirty = useChanged({ name, amount, freq, start, end, acc, note, inWeeks, skip, aside, envelope, spanPick, maxSaved, under, breaks, breakDraft, backs });
@@ -227,7 +235,7 @@ export function ItemModal({ item, accountId, checkDate, onClose }: { item?: Item
         <BreaksField breaks={breaks} onChange={setBreaks} draft={breakDraft} onDraft={(d) => { setBreakDraft(d); setErr(''); }} end={end} onEnd={setEnd} />
       )}
       {freq !== 'once' && !keep && !envOn && (
-        <PaidBackField drafts={backs} onChange={(d) => { setBacks(d); setErr(''); }} total={cents} />
+        <PaidBackField drafts={backs} onChange={(d) => { setBacks(d); setErr(''); }} total={cents} open={!!shared} />
       )}
 
       <label className="field">{keep || envOn ? 'Kept in' : 'Comes out of'}

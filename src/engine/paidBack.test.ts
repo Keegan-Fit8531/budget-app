@@ -81,6 +81,40 @@ describe('a shared bill paid in full, with others paying back their part', () =>
   });
 });
 
+describe('their money on its way: paid into Weekly allowance, then moved on to Misc bills', () => {
+  // A $105 streaming plan on the 23rd, $35 each from Ana and Ben (the same amount, so only the money can tell them apart).
+  const stream = (weekly: Txn[], bills: Txn[], today: string) => billsBudget(
+    [{ name: 'Streamo', amount: 10500, start: '2026-01-23', paidBack: [{ who: 'Ana', amount: 3500 }, { who: 'Ben', amount: 3500 }] }],
+    { weekly, bills }, 0, today);
+  const where = (b: ReturnType<typeof stream>, from: string, to: string, today: string) =>
+    paidBackDues(b, 'bills', from, to, today).map((d) => (d.seen ? `${d.seen.where} ${d.seen.txn.date}` : 'not seen')).sort();
+
+  it('a week after the bill is still in time: people pay back once they see the charge', () => {
+    const b = stream([inFrom('2026-11-28', 3500, 'A Smith Streamo'), inFrom('2026-11-30', 3500, 'B Jones Streamo')],
+      [billTxns.fromWeekly('2026-11-28', 3500), billTxns.fromWeekly('2026-11-30', 3500)], '2026-12-14');
+    expect(where(b, '2026-11-19', '2026-12-17', '2026-12-14')).toEqual(['here 2026-11-28', 'here 2026-11-30']);
+  });
+
+  it('one payment moved across counts once: the other part is still to come, not "in Weekly allowance"', () => {
+    const b = stream([inFrom('2026-11-28', 3500, 'A Smith Streamo')], [billTxns.fromWeekly('2026-11-28', 3500)], '2026-11-29');
+    expect(where(b, '2026-11-19', '2026-12-17', '2026-11-29')).toEqual(['here 2026-11-28', 'not seen']);
+    expect(billTracker(b, 'bills', '2026-11-29').waiting).toBe(3500);
+  });
+
+  it('named as the bank shows them, each is told apart: Ben paid first, so Ana’s part is the one still to come', () => {
+    const b = stream([inFrom('2026-11-28', 3500, 'B Jones Streamo')], [billTxns.fromWeekly('2026-11-28', 3500)], '2026-11-29');
+    b.items[0].paidBack = [{ who: 'A Smith (Ana)', amount: 3500 }, { who: 'B Jones (Ben)', amount: 3500 }];
+    expect(paidBackDues(b, 'bills', '2026-11-19', '2026-12-17', '2026-11-29').map((d) => [d.who, d.seen?.where])).toEqual([['A Smith (Ana)', undefined], ['B Jones (Ben)', 'here']]);
+  });
+
+  it('moved on after the bill’s window: it’s here, and the next bill doesn’t count it again', () => {
+    const b = stream([inFrom('2026-11-28', 3500, 'A Smith Streamo'), inFrom('2026-12-01', 3500, 'B Jones Streamo')],
+      [billTxns.fromWeekly('2026-11-28', 3500), billTxns.fromWeekly('2026-12-06', 3500)], '2026-12-07');
+    expect(where(b, '2026-11-19', '2026-12-17', '2026-12-07')).toEqual(['here 2026-11-28', 'here 2026-12-06']);
+    expect(where(b, '2026-12-18', '2027-01-18', '2026-12-07')).toEqual(['not seen', 'not seen']);
+  });
+});
+
 describe('a bill that comes out at more than planned (extra texts on the phone bill)', () => {
   it('says how much more, and the next payday sends it', () => {
     const b = phone(0, true);

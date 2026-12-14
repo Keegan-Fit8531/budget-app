@@ -61,8 +61,13 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
       + (max !== undefined ? ` · spare above the max ${cash(Math.max(0, after - max))}` : ''));
   }
   for (const m of t.toMove) out.push(`  to move ${cash(m.amount)} to ${accName(m.to)} for ${m.row.name}`);
+  // A shared bill's parts: whose money the bank shows for it, and where (`engine/paidBack.ts`).
+  for (const d of t.paidBack) {
+    out.push(`  paid back ${fmtShort(d.date)} ${d.item.name}: ${d.who} ${cash(d.amount)} · ${d.seen ? `${d.seen.where === 'here' ? 'here' : `in ${accName(d.seen.accountId)}`}: ${d.seen.txn.description} on ${fmtShort(d.seen.txn.date)}` : 'not seen'}`);
+  }
   const asks = billChecks(b, today).filter((c) => c.accountId === a.id);
-  if (asks.length) out.push('', 'Bill check asks:', ...asks.map((c) => `  ${c.title} (${c.apply ? `${c.apply.label} / ` : ''}${c.skip}) · key ${c.key}`));
+  const answers = (c: (typeof asks)[number]) => [c.edit?.main && c.edit.label, c.apply?.label, c.skip, !c.edit?.main && c.edit?.label].filter(Boolean).join(' / ');
+  if (asks.length) out.push('', 'Bill check asks:', ...asks.map((c) => `  ${c.title} (${answers(c)}) · key ${c.key}`));
 
   const envelopes = accountEnvelopes(b, a.id, today);
   if (envelopes.length) {
