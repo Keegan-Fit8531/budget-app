@@ -10,8 +10,8 @@ import { Modal, ModalFoot } from '../../ui/components';
 import { answeredChecks, billChecks, type Ask, type BillCheck, type CheckKind } from './logic/billCheck';
 
 // The bill check pop-up: after a bank sync, what the bank shows about your bills (a different day or
-// amount, a bill paid on another card to make up for, one not seen at all), each with a change to make
-// or a "no". Opens by itself when a sync turns up something you haven't been shown.
+// amount, several times its plan: shared?, a bill paid on another card to make up for, one not seen at all),
+// each with a change to make or a "no". Opens by itself when a sync turns up something you haven't been shown.
 
 const ICON: Record<CheckKind, string> = { day: 'calendar', amount: 'receipt', move: 'transfer', late: 'alert', held: 'card' };
 
@@ -87,10 +87,9 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
   const { budget, update } = useBudget();
   const today = todayISO();
   const [asking, setAsking] = useState<string>();
-  // "Change its date": a bill that hasn't come out may be set on the wrong day (or year), not unpaid.
-  const [editing, setEditing] = useState<string>();
-  const editItem = budget.items.find((i) => i.id === editing);
-  const dated = (c: BillCheck) => c.kind === 'late' && budget.items.some((i) => i.id === c.itemId);
+  // An answer made in the cost's editor ("Change its date", "Yes, it's shared"): the question goes once the cost changes.
+  const [editing, setEditing] = useState<BillCheck>();
+  const editItem = budget.items.find((i) => i.id === editing?.itemId);
   const answer = (c: BillCheck, change: boolean, ask?: Ask, amount?: number) => update((b) => {
     if (change) c.apply?.run(b);
     if (ask && amount !== undefined) ask.run(b, amount);
@@ -123,12 +122,15 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
                       {(() => {
                         const open = c.asks?.find((_, i) => asking === `${c.key}#${i}`);
                         if (open) return <AskAmount key={asking} ask={open} onSave={(amount) => { answer(c, false, open, amount); setAsking(undefined); }} onCancel={() => setAsking(undefined)} />;
+                        const main = !!c.edit?.main;
+                        const edit = c.edit && <button className={`btn small ${main ? 'primary' : 'ghost'}`} onClick={() => setEditing(c)}>{c.edit.label}</button>;
                         return (
                           <div className="row wrap gap-6">
-                            {c.apply && <button className="btn small primary" onClick={() => answer(c, true)}>{c.apply.label}</button>}
-                            {c.skip && <button className={`btn small${c.apply ? ' ghost' : c.asks ? ' primary' : ''}`} onClick={() => answer(c, false)}>{c.skip}</button>}
+                            {main && edit}
+                            {c.apply && <button className={`btn small${main ? '' : ' primary'}`} onClick={() => answer(c, true)}>{c.apply.label}</button>}
+                            {c.skip && <button className={`btn small${c.apply || main ? ' ghost' : c.asks ? ' primary' : ''}`} onClick={() => answer(c, false)}>{c.skip}</button>}
                             {c.asks?.map((a, i) => <button key={a.label} className="btn small" onClick={() => setAsking(`${c.key}#${i}`)}>{a.label}</button>)}
-                            {dated(c) && <button className="btn small ghost" onClick={() => setEditing(c.itemId)}>Change its date</button>}
+                            {!main && edit}
                           </div>
                         );
                       })()}
@@ -157,7 +159,8 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
           <ModalFoot>
             <button className="btn" onClick={close}>{checks.length ? 'Later' : 'Close'}</button>
           </ModalFoot>
-          {editItem && createPortal(<ItemModal item={editItem} checkDate onClose={() => setEditing(undefined)} />, document.body)}
+          {editing?.edit && editItem && createPortal(
+            <ItemModal item={editItem} checkDate={editing.edit.checkDate} shared={editing.edit.shared} onClose={() => setEditing(undefined)} />, document.body)}
         </div>
       )}
     </Modal>

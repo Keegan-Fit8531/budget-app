@@ -3,16 +3,17 @@ import { cash } from '../../../core/money';
 import { itemDates } from '../../../engine/occurrences';
 import { periodContaining } from '../../../engine/periods';
 import { billTracker } from '../../../engine/balances/billTracker';
-import { bankFed, businessDay, checkKey, matchBills, outflowId, sameAmount, type BillMatch } from '../../../engine/billMatch';
+import { bankFed, businessDay, checkKey, matchBills, outflowId, sameAmount, timesOver, type BillMatch } from '../../../engine/billMatch';
 import type { BillRow } from '../../../engine/balances/billTracker';
-import type { Budget, Cents, Item } from '../../../core/types';
+import type { Budget, Cents, Item, Txn } from '../../../core/types';
 import { setHeld } from '../../debts/logic/held/held';
 import { realStart } from './newBill';
 
 // The bill check: after a bank sync, what the bank shows about your bills that the plan should know.
-// Bills that come out on a different day (Skinny on the 19th, not the 17th) or for a different amount,
-// bills paid on another account's card whose money hasn't been moved back yet, bills not seen at all, and a
-// debt payment held here (Gem Visa in Misc bills) that the bank shows paid from another account: was that it?
+// Bills that come out on a different day (Skinny on the 19th, not the 17th) or for a different amount (or
+// several times it: a shared bill), bills paid on another account's card whose money hasn't been moved back yet,
+// bills not seen at all, and a debt payment held here (Gem Visa in Misc bills) that the bank shows paid from
+// another account: was that it?
 
 export type CheckKind = 'day' | 'amount' | 'move' | 'late' | 'held';
 
@@ -32,9 +33,17 @@ export interface BillCheck {
   skip?: string;
   /** Answers that need an amount (what was or will be sent), each with its starting figure. */
   asks?: Ask[];
+  /**
+   * Opens the cost's editor instead of answering here: "Change its date" for a bill not seen (`checkDate`), or
+   * "Yes, it's shared" (`shared`: the whole bill as its amount, and a line for each other part). `main`: the likely answer, first.
+   */
+  edit?: { label: string; main?: boolean; checkDate?: boolean; shared?: WholeBill };
 }
 
 export interface Ask { label: string; prompt: string; initial: Cents; run: (b: Budget, amount: Cents) => void }
+
+/** What a bill has come out at, a whole number of times its plan. */
+export interface WholeBill { amount: Cents; times: number }
 
 
 /** How far back to look for a bill's usual day and amount. */
@@ -67,6 +76,22 @@ export function usualAmount(item: Pick<Item, 'amount'>, ms: BillMatch[]): Cents 
   const last = paidMatches(ms).filter((m) => !m.shared).slice(-2).map((m) => -m.txn!.amount);
   if (last.length < 2 || !sameAmount(last[0], last[1]) || Math.abs(last[1] - item.amount) < 100) return undefined;
   return Math.min(last[1], item.amount) / Math.max(last[1], item.amount) >= 0.75 ? last[1] : undefined;
+}
+
+/**
+ * A bill whose last two payments, each for one date, were the same whole number of times its plan (a $45 streaming
+ * bill each month, planned at your $15 share): you pay the whole of a shared bill and others pay you back, or it's
+ * gone up. Not several dates paid at once (Kindergarten's $60 for two $30 weeks): per date, that's the plan.
+ */
+export function wholeBill(item: Pick<Item, 'amount' | 'paidBack'>, ms: BillMatch[]): WholeBill | undefined {
+  if (item.paidBack?.length) return undefined;
+  // Each payment once, as what it paid per date. Not one paid with other bills (Tower: car + contents).
+  const per = new Map<Txn, Cents>();
+  for (const m of paidMatches(ms)) if (!m.shared || m.dates) per.set(m.txn!, Math.round(-m.txn!.amount / (m.dates ?? 1)));
+  const last = [...per].sort(([x], [y]) => x.date.localeCompare(y.date)).slice(-2).map(([, c]) => c);
+  if (last.length < 2 || !sameAmount(last[0], last[1])) return undefined;
+  const times = timesOver(last[1], item.amount);
+  return times >= 2 ? { amount: last[1], times } : undefined;
 }
 
 const dayWord = (item: Item, date: ISODate) => (item.frequency === 'monthly' ? `the ${ordinal(Number(date.slice(8, 10)))}` : `${WEEKDAY_NAMES[weekday(date)]}s`);
@@ -132,6 +157,20 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
           title: `${item.name} is now ${cash(amount)}`,
           detail: `It's planned at ${cash(item.amount)}, but the last two payments were ${cash(amount)}.`,
           apply: { label: `Change to ${cash(amount)}`, run: (d) => { const it = d.items.find((i) => i.id === item.id); if (it) it.amount = amount; } },
+          skip: `Keep ${cash(item.amount)}`,
+        });
+      }
+
+      // Until it's answered, its payments read as several dates paid at once, so the next one shows paid ahead.
+      const whole = wholeBill(item, ms);
+      if (whole) {
+        const key = checkKey('shared', item.id, whole.amount);
+        if (!answered(key)) out.push({
+          key, kind: 'amount', accountId: acc.id, itemId: item.id, seen,
+          title: `Is ${item.name} shared?`,
+          detail: `It's planned at ${cash(item.amount)}, but the last two came out at ${cash(whole.amount)}, ${whole.times} times as much. If you pay the whole bill and others pay you back their part, say who: their money then counts as coming in for it.`,
+          edit: { label: 'Yes, it’s shared', main: true, shared: whole },
+          apply: { label: `No, it’s now ${cash(whole.amount)}`, run: (d) => { const it = d.items.find((i) => i.id === item.id); if (it) it.amount = whole.amount; } },
           skip: `Keep ${cash(item.amount)}`,
         });
       }
@@ -205,6 +244,8 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
         title: `${r.name} hasn't come out`,
         detail: `${cash(r.amount)} was due ${fmtShort(r.date)}, but no account shows it yet, so it's still counted as to come out of ${acc.name}. If it's been paid some other way, say so; if it isn't due yet, change its date.`,
         skip: 'It’s been paid',
+        // It may be set on the wrong day (or year), not unpaid.
+        ...(b.items.some((i) => i.id === id) ? { edit: { label: 'Change its date', checkDate: true } } : {}),
       });
     }
   }
@@ -253,11 +294,12 @@ export function answeredChecks(b: Budget, today: ISODate = todayISO()): Answered
         title: kind === 'paid' ? `${named(id)} ${fmtShort(v)}: you said it's been paid` : `${named(id)} ${fmtShort(v)}: kept in ${where?.name ?? 'its account'}`,
         undo: drop([key]),
       });
-    } else if (kind === 'day' || kind === 'amount') {
-      out.push({ key, on, accountId: item?.accountId, title: `${named(id)}: ${kind === 'day' ? 'which day it comes out' : 'its amount'}`, undo: drop([key]) });
+    } else if (kind === 'day' || kind === 'amount' || kind === 'shared') {
+      const what = kind === 'day' ? 'which day it comes out' : kind === 'amount' ? 'its amount' : "whether it's shared";
+      out.push({ key, on, accountId: item?.accountId, title: `${named(id)}: ${what}`, undo: drop([key]) });
     }
   }
   // Newest first; this pay's money (held, paid, moved) before a bill's day or amount.
-  const late = (k: string) => (/^(day|amount)\|/.test(k) ? 1 : 0);
+  const late = (k: string) => (/^(day|amount|shared)\|/.test(k) ? 1 : 0);
   return out.sort((x, y) => y.on.localeCompare(x.on) || late(x.key) - late(y.key)).map((a) => ({ key: a.key, accountId: a.accountId, title: a.title, undo: a.undo }));
 }

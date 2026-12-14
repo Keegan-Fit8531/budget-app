@@ -28,17 +28,18 @@ export function fromDrafts(drafts: PaidBackDraft[], total: Cents): PaidBack[] | 
 /**
  * Who pays you back part of a shared cost each time (a flatmate's plan on a shared phone bill): the amount is the whole
  * bill, and their money counts as coming into the account for it (`engine/paidBack.ts`). Used by `ItemModal.tsx`.
+ * `open`: starts open, the first name box ready to type in (the bill check's "Yes, it's shared").
  */
-export function PaidBackField({ drafts, onChange, total }: { drafts: PaidBackDraft[]; onChange: (next: PaidBackDraft[]) => void; total: Cents | null }) {
+export function PaidBackField({ drafts, onChange, total, open }: { drafts: PaidBackDraft[]; onChange: (next: PaidBackDraft[]) => void; total: Cents | null; open?: boolean }) {
   const set = (i: number, d: Partial<PaidBackDraft>) => onChange(drafts.map((x, j) => (j === i ? { ...x, ...d } : x)));
   const back = drafts.reduce((t, d) => t + (parseMoney(d.amount) ?? 0), 0);
   return (
-    <Disclosure title="Others pay back part of it" meta={drafts.filter((d) => d.who.trim()).length || undefined}>
+    <Disclosure title="Others pay back part of it" meta={drafts.filter((d) => d.who.trim()).length || undefined} defaultOpen={open}>
       <div className="stack gap-8">
-        <p className="small muted">For a shared bill you pay in full, like a phone bill with others’ plans on it. Their money counts as coming into this account for it, so payday sends only your share and their money isn’t spare.</p>
+        <p className="small muted">For a shared bill you pay in full, like a phone bill with others’ plans on it. Their money counts as coming into this account for it, so payday sends only your share and their money isn’t spare. Name each person as the bank shows their payment, so two paying the same amount are told apart.</p>
         {drafts.map((d, i) => (
           <div key={i} className="row gap-8 nowrap">
-            <input aria-label="Who" className="input grow" value={d.who} placeholder="Name" onChange={(e) => set(i, { who: e.target.value })} />
+            <input aria-label="Who" className="input grow" value={d.who} placeholder="Name" autoFocus={open && i === 0 && !d.who} onChange={(e) => set(i, { who: e.target.value })} />
             <input aria-label={`What ${d.who || 'they'} pay back`} className="input" inputMode="decimal" style={{ width: 96 }} value={d.amount} placeholder="0.00" onChange={(e) => set(i, { amount: e.target.value })} />
             <button className="icon-btn" aria-label={`Remove ${d.who || 'this line'}`} onClick={() => onChange(drafts.filter((_, j) => j !== i))}><Icon name="x" /></button>
           </div>

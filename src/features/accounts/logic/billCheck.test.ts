@@ -61,11 +61,41 @@ describe('bill check', () => {
     expect(billChecks(b, '2026-11-22').some((c) => c.kind === 'amount')).toBe(false);
   });
 
+  it('a bill that keeps coming out at three times its plan: ask if it’s shared (set up in its editor) or has gone up', () => {
+    // Planned at a $15 share of a $45 streaming bill, charged on the Weekly allowance card and made up from Misc bills.
+    const stream = (d: string) => out(d, 4500, 'Streamo Card number: 4111');
+    const b = bills([{ name: 'Streamo', amount: 1500, start: '2026-01-10' }],
+      { weekly: [stream('2026-10-10'), stream('2026-11-10')], bills: [toWeekly('2026-10-10', 4500), toWeekly('2026-11-10', 4500)] });
+    const asked = billChecks(b, '2026-11-22');
+    expect(asked.map((c) => c.title)).toEqual(['Is Streamo shared?']);
+    expect(asked[0].edit).toEqual({ label: 'Yes, it’s shared', main: true, shared: { amount: 4500, times: 3 } });
+    // Set up as shared in its editor (the whole $45; two others pay back $15 each): nothing more to ask.
+    const shared = structuredClone(b);
+    Object.assign(shared.items[0], { amount: 4500, paidBack: [{ who: 'Ana', amount: 1500 }, { who: 'Ben', amount: 1500 }] });
+    expect(billChecks(shared, '2026-11-22')).toEqual([]);
+    // Or it's gone up: the new amount, not asked again (and Undo can ask it again).
+    const upped = structuredClone(b);
+    asked[0].apply!.run(upped);
+    upped.billChecks = { [asked[0].key]: '2026-11-22' };
+    expect(upped.items[0].amount).toBe(4500);
+    expect(billChecks(upped, '2026-11-22')).toEqual([]);
+    expect(answeredChecks(upped, '2026-11-22').map((a) => a.title)).toEqual(["Streamo: whether it's shared"]);
+  });
+
+  it('several dates paid at once (two kindy weeks in one payment) isn’t asked about: per week, that’s the plan', () => {
+    const kindy = (d: string) => out(d, 6000, 'Kindergarten Fees');
+    const b = bills([{ name: 'Kindergarten', amount: 3000, frequency: 'weekly', start: '2026-01-05' }],
+      { bills: [kindy('2026-10-12'), kindy('2026-10-26'), kindy('2026-11-09')] });
+    expect(billChecks(b, '2026-11-22').filter((c) => c.title.includes('shared'))).toEqual([]);
+  });
+
   it("a bill not seen 3 days after it was due: ask if it's been paid", () => {
     const b = bills([{ name: 'Canva', amount: 2000, start: '2026-01-19' }], {});
     const late = billChecks(b, '2026-11-22');
     expect(late.map((c) => c.kind)).toEqual(['late']);
     expect(late[0].key).toBe('paid|i0|2026-11-19');
+    // It may be set on the wrong day, not unpaid: its editor opens with the date warning.
+    expect(late[0].edit).toEqual({ label: 'Change its date', checkDate: true });
   });
 
   it('a bill on another card not made up yet: ask to move the money', () => {
