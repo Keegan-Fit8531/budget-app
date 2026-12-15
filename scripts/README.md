@@ -21,7 +21,8 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 - `--click <selector>` taps things first. On Accounts (Bill check) and Debts (Plan check) a pop-up covers the page: add `--click 'text="Later"'` (quoted, exact: `text=Later` hits "for later costs" under it).
   It can open late, or again after the first Later: give that click twice (one with nothing to click waits 3s and carries on).
 - Open a card with `--click '.acct:has-text("Rent") >> text=Details'`, and picture only it with `--only '.acct:has-text("Rent")'` (Debts cards are `.acct` too).
-  A pop-up itself: `--only '.modal'` (payday settings: `--click '.acct:has-text("Rent") >> [aria-label*=dit]' --click 'text="Payday split"'`); tap an answer with `--click '.ask-row:has-text("…") >> text=12 months'`.
+  A pop-up itself: `--only '.modal'` (payday settings: `--click '.acct:has-text("Rent") >> [aria-label*=dit]' --click '.modal >> text="Payday split"'`: without `.modal >>` it taps the page's own Payday split button behind it); tap an answer with `--click '.ask-row:has-text("…") >> text=12 months'`.
+  A pop-up's list longer than the screen: `--hover` a row in it (`'.modal .list-row:has-text("…")'`) scrolls it into view. A Planner calendar chip's tip: `--hover '.wk-chip[aria-label^="…"]'` (a click opens it and shuts it again).
   A cost's pop-up (`shared/ItemModal.tsx`), from the Planner: `--click 'text="Edit"' --click '.modal >> text=<its account>' --click 'button:has-text("<cost>")' --only '.modal >> nth=-1'` (pop-ups stack: `nth=-1` is the top one).
 - No bank connection, nothing written back; for what it can't do (drag, type), a throwaway Playwright script: see the header of `screenshot.mjs`.
 

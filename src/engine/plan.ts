@@ -1,8 +1,8 @@
 import { ordinal, todayISO, type ISODate } from '../core/dates';
 import { balanceOn } from './balances/estimate';
 import { depositFor } from './balances/deposits';
-import { exactNeed, keepsBuffer, modeOf, morningBills, outflows } from './balances/outflows';
-import { yourShare } from './paidBack';
+import { exactNeed, keepsBuffer, modeOf, morningBills } from './balances/outflows';
+import { paidBackTotal, yourShare } from './paidBack';
 import { freezePaySplit } from './balances/freeze';
 import { topsUp } from './balances/topUps';
 import { accountHasPlans, debtPaymentsIn, heldDebtPaymentsIn, isHoldDisplayAccount } from '../features/debts/logic/funding';
@@ -15,13 +15,20 @@ import { convert } from './frequency';
 
 // ---------- Period plan ----------
 
-export interface Due { item: Item; date: ISODate }
+export interface Due {
+  item: Item; date: ISODate;
+  /** Others' part of a shared bill (`Item.paidBack`): the account pays the whole `item.amount`, the plan counts your share (`dueShare`). */
+  back?: Cents;
+}
+
+/** What a payment due costs you: the bill, or your share of a shared one. Every list and total of a pay's costs uses it. */
+export const dueShare = (d: Due): Cents => d.item.amount - (d.back ?? 0);
 
 export interface AccountPlan {
   account: Account;
   /** What payday sends in this period. */
   funded: Cents;
-  /** What the account's items take out during this period. */
+  /** What this period's costs need: the sum of `dueShare`, so a shared bill counts at your share. */
   need: Cents;
   /** funded − need (positive = spare). Null when the account has no items (e.g. an external payment). */
   diff: Cents | null;
@@ -69,7 +76,8 @@ export function planFor(b: Budget, period: Period, today: ISODate = todayISO()):
     const dues: Due[] = [];
     const breakdown = items.filter((i) => !isHeldInAccount(i)).map((item) => {
       const dates = itemDates(item, period.start, period.end, b.settings);
-      dates.forEach((date) => dues.push({ item, date }));
+      const back = paidBackTotal(item);
+      dates.forEach((date) => dues.push(back ? { item, date, back } : { item, date }));
       return { item, count: dates.length };
     }).filter((x) => x.count > 0);
     // Debt plan payments and savings goals linked to this account count as its costs too.
@@ -125,9 +133,9 @@ export function planFor(b: Budget, period: Period, today: ISODate = todayISO()):
     // The pay's list of payments leaves out what's only put aside or held in a month envelope, and a held
     // debt's own copy of its payments (Gem Visa's plans): they're listed once, from the account holding them.
     if (!isHoldDisplayAccount(b, account.id)) allDues.push(...dues.filter((d) => !isHeldInAccount(d.item)));
-    // Less what others pay back for a shared bill (a flatmate's part of a shared phone bill): it comes in, so payday needn't send it.
-    const back = outflows(b, account.id, period.start, period.end).filter((o) => o.paidBack).reduce((s, o) => s + o.amount, 0);
-    const need = dues.reduce((s, d) => s + d.item.amount, 0) + back;
+    // A shared bill counts at your share (others pay the rest), even when their money came in before this pay: it's in
+    // the balance then, so payday sends less by it (`outflows`). The whole bill here would show their money as yours, "already there".
+    const need = dues.reduce((s, d) => s + dueShare(d), 0);
     // …then what payday sends: the same amount the balance projections use (one source of truth).
     const funded = account.id === payId ? 0 : depositFor(b, account.id, period, today);
     const hasCosts = items.length > 0 || accountHasPlans(b, account.id) || accountHasGoals(b, account.id)

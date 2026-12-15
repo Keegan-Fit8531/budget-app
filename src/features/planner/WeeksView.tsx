@@ -10,12 +10,16 @@ import { isSetAside } from '../../engine/setAside';
 import { itemDates } from '../../engine/occurrences';
 import { shiftPeriod } from '../../engine/periods';
 import { cash } from '../../core/money';
-import type { Budget } from '../../core/types';
+import type { Budget, Item } from '../../core/types';
+import { paidBackTotal, yourShare } from '../../engine/paidBack';
 import { calendarWeeks, weeklyCoverage } from './logic/weeks';
 import { tone } from '../../core/colors';
 import { Disclosure, Dot } from '../../ui/components';
 
 const DAY_HEAD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** A shared bill's chip is your share, as the payday split counts it; its tip names the whole bill. */
+const shareOf = (i: Item) => (paidBackTotal(i) ? ` · your share of ${cash(i.amount)}` : '');
 
 /** The pay period as a calendar, with the weekly costs you've chosen to show. */
 export function WeeksView({ budget, period, plan }: { budget: Budget; period: Period; plan: PeriodPlan }) {
@@ -34,7 +38,7 @@ export function WeeksView({ budget, period, plan }: { budget: Budget; period: Pe
   const byDate = new Map<ISODate, Chip[]>();
   const add = (d: ISODate, c: Chip) => byDate.set(d, [...(byDate.get(d) ?? []), c]);
   for (const c of cover) {
-    const base = { color: c.account?.color ?? '', amount: c.item.amount, name: c.item.name, account: c.account?.name ?? '', what: 'Weekly', note: c.item.note, main: true };
+    const base = { color: c.account?.color ?? '', amount: yourShare(c.item), name: c.item.name, account: c.account?.name ?? '', what: `Weekly${shareOf(c.item)}`, note: c.item.note, main: true };
     for (const d of c.dates) add(d, { ...base, key: `${c.item.id}-${d}` });
     for (const d of c.skipped) add(d, { ...base, key: `${c.item.id}-${d}-s`, skipped: true });
   }
@@ -44,7 +48,7 @@ export function WeeksView({ budget, period, plan }: { budget: Budget; period: Pe
     // Money put aside (a WOF, tyres) isn't paid out on a date, so it isn't on the calendar.
     for (const item of budget.items.filter((i) => i.accountId === a.id && !isSetAside(i) && !(i.frequency === 'weekly' && i.showInWeeks))) {
       for (const d of itemDates(item, period.start, period.end, budget.settings)) {
-        add(d, { key: `${item.id}-${d}`, color: a.color, amount: item.amount, name: item.name, account: a.name, what: FREQ[item.frequency] ?? item.frequency, note: item.note, main: false });
+        add(d, { key: `${item.id}-${d}`, color: a.color, amount: yourShare(item), name: item.name, account: a.name, what: `${FREQ[item.frequency] ?? item.frequency}${shareOf(item)}`, note: item.note, main: false });
       }
     }
     // Debt payments (e.g. Afterpay instalments, Gem), one per debt per day.
@@ -87,7 +91,7 @@ export function WeeksView({ budget, period, plan }: { budget: Budget; period: Pe
     const prevPay = `the ${monthName(shiftPeriod(period, -1, budget.settings).start)} pay`;
     // Every weekly cost from this account (e.g. food + gas), not just the ones shown on the calendar.
     const all = budget.items.filter((i) => i.accountId === acc.id && i.frequency === 'weekly' && !isSetAside(i));
-    const what = (all.length ? all : items).map((i) => `${i.name} ${cash(i.amount, { whole: true })}`).join(' + ');
+    const what = (all.length ? all : items).map((i) => `${i.name} ${cash(yourShare(i), { whole: true })}`).join(' + ');
     const message = mode === 'exact'
       ? { text: `Sends all ${count}: ${cash(ap.need)}`, tone: 'muted' }
       : buffered

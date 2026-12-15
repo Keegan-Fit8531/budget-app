@@ -3,7 +3,7 @@
 Plain functions behind Settings (no React).
 
 ## Files
-- `export.ts`: export a pay as a spreadsheet (.xlsx): `exportablePeriods` (which pays can be exported), `periodLabel` ("November 2026 pay"), `exportFileName`, `monthSheets` (a summary, what payday sends each account, every payment due), `downloadMonth` (loads the spreadsheet writer, `write-excel-file`, only when used).
+- `export.ts`: export a pay as a spreadsheet (.xlsx): `exportablePeriods` (which pays can be exported), `periodLabel` ("November 2026 pay"), `exportFileName`, `monthSheets` (a summary, what payday sends each account, every payment due: a shared bill at your share), `downloadMonth` (loads the spreadsheet writer, `write-excel-file`, only when used).
 - `export.test.ts`: which pays can be exported, and that the sheets' numbers add up.
 
 ## Watch out for

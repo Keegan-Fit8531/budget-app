@@ -1,7 +1,7 @@
 import type { Row, Sheet } from 'write-excel-file/browser';
 import { fmtDay, monthName, toDate, todayISO, type ISODate } from '../../../core/dates';
 import { budgetPeriod, periodContaining, shiftPeriod, upcomingPayPeriod, type Period } from '../../../engine/periods';
-import { planFor } from '../../../engine/plan';
+import { dueShare, planFor } from '../../../engine/plan';
 import type { Budget, Cents, RuleBucket } from '../../../core/types';
 
 // ---------- Which months can be exported ----------
@@ -71,7 +71,7 @@ export function monthSheets(b: Budget, period: Period, today: ISODate = todayISO
     [text('Pay'), cash(plan.pay), text(paySource)],
     [text('Total sent to accounts'), cash(plan.totalSplit)],
     [text('Left in pay account', true), cash(plan.leftover, true)],
-    [text('Payments due this pay'), cash(plan.dues.reduce((t, d) => t + d.item.amount, 0))],
+    [text('Payments due this pay'), cash(plan.dues.reduce((t, d) => t + dueShare(d), 0))],
   ];
   if (slip) {
     const lines: [string, Cents | undefined][] = [
@@ -113,9 +113,10 @@ export function monthSheets(b: Budget, period: Period, today: ISODate = todayISO
   const accountOf = new Map(b.accounts.map((a) => [a.id, a]));
   for (const d of plan.dues) {
     const acc = accountOf.get(d.item.accountId);
-    payments.push([day(d.date), text(d.item.name), text(acc?.name ?? ''), text(acc ? groupOf(acc.groupId)?.name ?? '' : ''), cash(d.item.amount)]);
+    // A shared bill is your share, as "Costs this pay" counts it.
+    payments.push([day(d.date), text(d.back ? `${d.item.name} (your share)` : d.item.name), text(acc?.name ?? ''), text(acc ? groupOf(acc.groupId)?.name ?? '' : ''), cash(dueShare(d))]);
   }
-  payments.push([text('Total', true), null, null, null, cash(plan.dues.reduce((t, d) => t + d.item.amount, 0), true)]);
+  payments.push([text('Total', true), null, null, null, cash(plan.dues.reduce((t, d) => t + dueShare(d), 0), true)]);
 
   return [
     { sheet: 'Summary', data: summary, columns: [{ width: 28 }, { width: 18 }, { width: 30 }, { width: 14 }] },

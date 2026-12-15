@@ -4,7 +4,7 @@ import { balanceOn } from './balances/estimate';
 import { bills, exactNeed } from './balances/outflows';
 import { depositFor } from './balances/deposits';
 import { paidBackDues, yourShare } from './paidBack';
-import { planFor } from './plan';
+import { dueShare, planFor } from './plan';
 import { periodContaining, shiftPeriod } from './periods';
 import { repairBudget } from '../core/repair';
 import { billTxns, billsBudget } from '../testing/fixtures';
@@ -36,6 +36,18 @@ describe('a shared bill paid in full, with others paying back their part', () =>
     expect(exactNeed(b, 'bills', p)).toBe(13000);
     expect(exactNeed(b, 'bills', shiftPeriod(p, 1, b.settings))).toBe(13000);
     expect(planFor(b, p).accounts.find((a) => a.account.id === 'bills')!.need).toBe(13000);
+  });
+
+  it('their money in before the bill’s pay starts: the plan still counts your share, not the whole bill', () => {
+    // The bill on the 20th: their 1 Dec money is for 20 Dec's bill, in the 18 Dec pay. It's in Misc bills ($70) by
+    // then, so payday sends $130, and the plan's costs say $130 too, not $200 with their $70 "already there".
+    const b = phone(7000, true);
+    b.items[0].start = '2026-01-20';
+    b.accountTransactions!.bills.push(billTxns.out('2026-11-20', 20000, 'Telco Direct Debit'));
+    const dec = periodContaining('2026-12-20', b.settings);
+    const pays = [dec, shiftPeriod(dec, 1, b.settings)].map((p) => planFor(b, p).accounts.find((a) => a.account.id === 'bills')!);
+    expect(pays.map((a) => [a.funded, a.need])).toEqual([[13000, 13000], [13000, 13000]]);
+    expect(pays[0].dues.map((d) => [d.item.name, d.item.amount, d.back, dueShare(d)])).toEqual([['Telco', 20000, 7000, 13000]]);
   });
 
   it('their money is never spare: moved in, it pays the bill; not moved yet, it’s waiting', () => {
