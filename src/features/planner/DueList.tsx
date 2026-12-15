@@ -1,12 +1,13 @@
 import { addDays, fmtDay, type ISODate } from '../../core/dates';
 import { cash } from '../../core/money';
 import type { Account } from '../../core/types';
-import type { Due } from '../../engine/plan';
+import { dueShare, type Due } from '../../engine/plan';
 import { Dot } from '../../ui/components';
 
 // ---------------------------------------------------------------------------------------------
 // The Planner's list of payments due: before the next pay (in the pay you're in), or in the pay
-// being viewed. One heading per day with that day's total; the first 8, then Show all.
+// being viewed. One heading per day with that day's total; the first 8, then Show all. A shared bill
+// is your share, as the payday split counts it.
 // ---------------------------------------------------------------------------------------------
 
 /** Payments in date order, grouped by day. */
@@ -39,7 +40,7 @@ export function DueList({ accounts, upcoming, showAll, onToggle, isCurrent, toda
         <div key={date} className="due-day">
           <div className="due-day-head">
             <span>{date === today ? 'Today' : date === addDays(today, 1) ? 'Tomorrow' : fmtDay(date)}</span>
-            {list.length > 1 && <span className="num">{cash(list.reduce((t, d) => t + d.item.amount, 0))}</span>}
+            {list.length > 1 && <span className="num">{cash(list.reduce((t, d) => t + dueShare(d), 0))}</span>}
           </div>
           {list.map((d, i) => {
             const acc = accounts.find((a) => a.id === d.item.accountId);
@@ -49,8 +50,9 @@ export function DueList({ accounts, upcoming, showAll, onToggle, isCurrent, toda
                 <span className="grow">
                   {d.item.name}
                   {acc && acc.name !== d.item.name && <span className="small muted"> · {acc.name}</span>}
+                  {d.back ? <span className="small muted"> · your share</span> : null}
                 </span>
-                <b className="num">{cash(d.item.amount)}</b>
+                <b className="num">{cash(dueShare(d))}</b>
               </div>
             );
           })}

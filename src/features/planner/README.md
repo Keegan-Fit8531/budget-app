@@ -20,6 +20,7 @@ after the plan, the pay itself, where it goes, the payday split card by card, an
 - A new figure on the page goes in `logic/plannerFigures.ts` with a test, not in `PlannerPage.tsx`.
 - Amounts follow the view mode (`state/period.tsx`): this period, or per week / fortnight (this pay split by its days), or month / year (the next 12 pays averaged). Use `view.v()` for a pay's figure in the view's terms.
 - The pay account (where pay lands) isn't in the split: what's left there is the big number.
+- A shared bill (others pay back part: `Item.paidBack`) is your share in every amount here, with "your share of" the whole bill beside it: use `engine/plan.ts` → `dueShare` for a due, `yourShare` for a cost. With `item.amount` (the whole bill), a card's costs add up to more than its total.
 - Once payday has passed, a change isn't sent by payday any more, so the Planner says to make it as a transfer.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).

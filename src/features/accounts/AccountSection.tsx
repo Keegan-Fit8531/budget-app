@@ -11,6 +11,7 @@ import { topsUp } from '../../engine/balances/topUps';
 import { debtPerPay } from '../debts/logic/amounts';
 import { averageNeed } from '../../engine/plan';
 import { convert } from '../../engine/frequency';
+import { paidBackTotal, yourShare } from '../../engine/paidBack';
 import { envelopeBudget, envelopeSpan, isEnvelope, isSetAside, setAsidePerPay } from '../../engine/setAside';
 import { itemDates } from '../../engine/occurrences';
 import { periodContaining, shiftPeriod } from '../../engine/periods';
@@ -288,6 +289,7 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                             {FREQ_LABEL[i.frequency]}{next ? ` · next ${fmtShort(next)}` : ' · finished'}
                             {i.breaks?.length ? ` · not in ${i.breaks.length} break${i.breaks.length === 1 ? '' : 's'}`
                               : i.frequency !== 'once' && i.frequency !== 'monthly' ? ` · ${cash(convert(i.amount, i.frequency, 'month'))}/mo avg` : ''}
+                            {paidBackTotal(i) ? ` · your share ${cash(yourShare(i))}` : ''}
                           </>}
                         {i.note ? ` · ${i.note}` : ''}
                       </span>

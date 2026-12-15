@@ -7,7 +7,8 @@ import { BUFFER_PAYS, bufferLine, potBuffer } from '../../engine/balances/buffer
 import { leftoverBeforeBudget, topsUp } from '../../engine/balances/topUps';
 import { envelopeSpentBy } from '../../engine/balances/estimate';
 import { firstBudgetPay, shiftPeriod, type Period } from '../../engine/periods';
-import { isAuto, type AccountPlan } from '../../engine/plan';
+import { dueShare, isAuto, type AccountPlan } from '../../engine/plan';
+import { yourShare } from '../../engine/paidBack';
 import { envelopeBudget, envelopeSpan, isEnvelope, isHeldInAccount, isSetAside } from '../../engine/setAside';
 import type { ViewMode } from '../../state/period';
 import { AccIcon, Modal } from '../../ui/components';
@@ -83,19 +84,19 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   const endShort = ends !== undefined && ends < 0 ? (a.early ?? 0) - ends : 0;
   // Money put aside on payday (a WOF, tyres) isn't a payment: it's counted on its own.
   const paying = a.dues.filter((d) => !isHeldInAccount(d.item));
-  const asideTotal = a.need - paying.reduce((t, d) => t + d.item.amount, 0);
+  const asideTotal = a.need - paying.reduce((t, d) => t + dueShare(d), 0);
   const asidePart = asideTotal > 0 ? `${cash(asideTotal)} put aside` : '';
   const billBreakdown = a.breakdown.filter((x) => !isHeldInAccount(x.item));
   // "5 × $275" when every cost repeats the same number of times (e.g. weekly food + gas), else a count.
   const sameCount = billBreakdown.length > 0 && billBreakdown.every((x) => x.count === billBreakdown[0].count);
   const times = [sameCount && billBreakdown[0].count > 1
-    ? `${billBreakdown[0].count} × ${cash(billBreakdown.reduce((s, x) => s + x.item.amount, 0))}`
+    ? `${billBreakdown[0].count} × ${cash(billBreakdown.reduce((s, x) => s + yourShare(x.item), 0))}`
     : paying.length || !asidePart ? `${paying.length} payment${paying.length === 1 ? '' : 's'} due` : '', asidePart].filter(Boolean).join(' + ');
   const detail = auto
     ? (longRun ? (steadyMode ? 'Level amount' : 'Average')
       : !steadyMode && topsUp(budget, a.account.id)
         ? (a.funded < a.need ? `${cash(a.need, { whole: true })} of bills − ${cash(a.need - a.funded, { whole: true })} already there`
-          : asidePart ? times : `${a.dues.length} bills, nothing left over`)
+          : asidePart ? times : `${a.dues.length} bill${a.dues.length === 1 ? '' : 's'}, nothing left over`)
         : times)
     : isPay
     ? (known ? 'Pay lands here · what’s left' : 'Pay lands here · shows once pay is in')
@@ -145,8 +146,9 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   const amount = <>{isPay && !known ? '—' : cash(funded)}{split && !(isPay && !known) && <small className="muted small" style={{ fontWeight: 500 }}> /{mode === 'week' ? 'wk' : 'fn'}</small>}</>;
   const amountClass = funded < 0 && (known || !isPay) ? 'neg' : '';
   const icon = <AccIcon color={a.account.color} name={a.account.kind === 'external' ? 'send' : isPay ? 'wallet' : 'bank'} />;
-  // Each cost this pay (e.g. food, car gas, scooter gas, or every bill in Misc bills).
-  const byName = new Map<string, { name: string; amount: Cents; dates: string[]; aside: boolean; envelope?: boolean; note?: string; maxSaved?: Cents; envelopeBudget?: Cents; span?: EnvelopeSpan }>();
+  // Each cost this pay (e.g. food, car gas, scooter gas, or every bill in Misc bills). A shared bill is your share
+  // (`dueShare`), so the rows add up to the total above them; `whole` is the bill itself, for its line.
+  const byName = new Map<string, { name: string; amount: Cents; whole?: Cents; dates: string[]; aside: boolean; envelope?: boolean; note?: string; maxSaved?: Cents; envelopeBudget?: Cents; span?: EnvelopeSpan }>();
   if (!longRun) for (const d of a.dues) {
     const held = isHeldInAccount(d.item);
     // An envelope's due is this pay's funding (`env-<id>`); its span budget comes from the cost itself.
@@ -157,7 +159,8 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
       envelopeBudget: env ? envelopeBudget(env) : undefined,
       span: env ? envelopeSpan(env) : undefined,
     };
-    r.amount += d.item.amount; r.dates.push(d.date);
+    r.amount += dueShare(d); r.dates.push(d.date);
+    if (d.back) r.whole = (r.whole ?? 0) + d.item.amount;
     if (!r.note && d.item.note) r.note = d.item.note;
     if (!r.maxSaved && d.item.maxSaved && d.item.maxSaved > 0) r.maxSaved = d.item.maxSaved;
     byName.set(`${held}|${d.item.name}`, r);
@@ -254,6 +257,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
                           : same ? `${r.dates.length} × ${cash(each, { whole: each % 100 === 0 })}` : r.dates.length === 1 ? fmtShort(r.dates[0]) : `${r.dates.length} payments`}
                         {/* Week / Fortnight: say what the whole pay is, since the amount on the right is per week */}
                         {split ? `${same ? ' =' : ' ·'} ${cash(r.amount)} this pay` : ''}
+                        {r.whole ? ` · your share of ${cash(r.whole)}` : ''}
                         {r.note ? ` · ${r.note}` : ''}
                       </span>
                     </span>

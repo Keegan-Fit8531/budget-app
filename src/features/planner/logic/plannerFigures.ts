@@ -2,6 +2,7 @@ import { fmtShort, monthName } from '../../../core/dates';
 import { cash } from '../../../core/money';
 import type { Budget, Cents } from '../../../core/types';
 import { convert, type View } from '../../../engine/frequency';
+import { yourShare } from '../../../engine/paidBack';
 import type { Period } from '../../../engine/periods';
 import { averageSplit, planFor, plannedAverage, sendsTotal, splitShown, type AccountPlan, type PeriodPlan } from '../../../engine/plan';
 import { autoPays, balancePay, type BalanceResult } from '../../../engine/rebalance';
@@ -58,7 +59,7 @@ export function payNotes(b: Budget, plan: PeriodPlan, usualOf: (id: string) => C
       for (const x of a.breakdown) {
         if (!realItems.has(x.item.id)) continue;
         const f = x.item.frequency;
-        if (f === 'yearly' || f === 'once') why.push(`${x.item.name} (${f === 'yearly' ? 'yearly' : 'one-off'}, ${cash(x.item.amount * x.count)}) falls in this pay`);
+        if (f === 'yearly' || f === 'once') why.push(`${x.item.name} (${f === 'yearly' ? 'yearly' : 'one-off'}, ${cash(yourShare(x.item) * x.count)}) falls in this pay`);
         else if (f === 'weekly' && x.count >= 5) why.push(`${x.count} weeks of ${x.item.name} instead of 4`);
         else if (f === 'fortnightly' && x.count >= 3) why.push(`${x.count} lots of ${x.item.name} instead of 2`);
       }
