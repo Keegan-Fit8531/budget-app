@@ -15,7 +15,8 @@ export type StandingLabel = 'Short' | 'Spare' | 'Put aside' | 'Buffer' | 'Ends';
  * Where an account stands in the pay you're in: the live tracker (`billTracker`) with what it holds back for envelopes,
  * money put aside, a Steady account's Buffer, the next payday's morning bills and others' money for a later bill.
  * `label` and `amount` are its third tile on Accounts (Spare $40, Short $95, Buffer $300); the Planner's
- * "So far this pay" adds up the same figures (`features/planner/logic/soFar.ts`), so the two pages agree.
+ * "So far this pay" adds up the same figures (`features/planner/logic/soFar.ts`), so the two pages agree. An account that
+ * tops up: Spare is the next pay's "already there" (`features/planner/logic/plannerFigures.ts` → `alreadyThere`).
  */
 export interface Standing {
   t: BillTracker;

@@ -88,11 +88,11 @@ export function paydayCards(b: Budget, plan: PeriodPlan): AccountPlan[] {
 }
 
 /**
- * Your own money in an account that tops up (Misc bills) on its payday, before pay is in: Accounts' Spare, plus what the pay
- * before kept for that morning's bills (in this pay's `need`). Payday sends the pay's costs (`need`: a shared bill at your
- * share) and the next payday's morning bills (`early`) less it: "$180 of bills + $50 on 19 Jan − $60 already there". Leave
- * `early` out and this falls short of Spare by it. Below $0: short then, and payday makes it up. From `usual`, so changing
- * this pay's amount doesn't move it.
+ * Your own money in an account that tops up (Misc bills) on its payday, before pay is in: Accounts' Spare (`accountStanding`),
+ * plus what the pay before kept for that morning's bills (in this pay's `need`). Payday sends the pay's costs (`need`: a shared
+ * bill at your share) and the next payday's morning bills (`early`) less it: "$180 of bills + $50 on 19 Jan − $60 already
+ * there". Leave `early` out and this falls short of Spare by it. Below $0: short then, and payday makes it up. From `usual`,
+ * so changing this pay's amount doesn't move it.
  */
 export const alreadyThere = (a: AccountPlan): Cents => a.need + (a.early ?? 0) - (a.usual ?? a.funded);
 
