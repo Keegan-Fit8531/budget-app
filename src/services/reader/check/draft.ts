@@ -1,7 +1,7 @@
 import { type ISODate } from '../../../core/dates';
 import type { Payslip } from '../payslip';
 import type { CsvRead } from '../../bank/csv';
-import type { BalanceEntry, Cents, DebtPlan, KiwiReading, StatementDue, Txn } from '../../../core/types';
+import type { BalanceEntry, Cents, DebtPlan, Item, KiwiReading, StatementDue, Txn } from '../../../core/types';
 import type { DocKind, ReaderSource } from '../types';
 
 // ---------------------------------------------------------------------------------------------
@@ -76,6 +76,18 @@ export interface Draft {
   kiwisaver: DraftKiwiSaver;
   transactions: DraftTransactions;
   balances: DraftBalances;
+  charge: DraftCharge;
+}
+
+/** An order still to come out of the bank (an Apple order): the one-off cost it becomes. */
+export interface DraftCharge {
+  payee: string;
+  orderId: string;
+  total: DraftFig;
+  /** The account it comes out of ('' until chosen): where the bank last showed the payee. */
+  accountId: string;
+  items: { description: string; date: string; amount: string }[];
+  newId: string;
 }
 
 /** A bank's list of accounts and their balances: each line, and which of your accounts it's for. */
@@ -134,6 +146,8 @@ export type Proposal =
   | { kind: 'afterpay'; debtId: string; updates: OrderUpdate[]; paidOff: string[]; newPlans: DebtPlan[]; merged?: string[] }
   | { kind: 'kiwisaver'; goalId: string; newGoal?: { accountId: string; note?: string }; readings: KiwiReading[] }
   | { kind: 'balances'; asOf: ISODate; set: { accountId: string; amount: Cents; number?: string }[]; eventId: string }
+  /** A one-off cost to add, or to put in place of `replaces` (the same order read again, with more on it). */
+  | { kind: 'charge'; item: Item; replaces?: string }
   | {
     kind: 'transactions'; target: { type: 'debt' | 'account'; id: string }; ending?: string; add: Txn[];
     /** What's owed or in the account, as at a date, if it changes. */

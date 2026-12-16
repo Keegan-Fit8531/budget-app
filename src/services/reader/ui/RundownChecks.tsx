@@ -2,6 +2,7 @@ import { fmtShort, fmtSpan } from '../../../core/dates';
 import { cash, centsToInput } from '../../../core/money';
 import { balanceTargets } from '../check/balances';
 import { csvBalance, csvTargets } from '../check/transactions';
+import { payeeAccount } from '../check/charge';
 import { NEW_GOAL, NOT_MINE, type Draft } from '../check/draft';
 import { CATEGORY_LABEL, shopMap, summarize } from '../../../features/insights/logic/spending';
 import { isKiwiSaver } from '../../../features/savings/logic/kiwisaver';
@@ -155,6 +156,37 @@ export function TransactionsCheck({ draft, edit }: { draft: Draft; edit: (fn: (d
             ? `${suggested.working} That’s as at ${fmtShort(suggested.asOf)}: check it against your app.`
             : t.amount !== null && t.amount.trim() ? 'As at today, as you typed it.' : 'Leave it empty to keep what’s saved.'}</span>
         </label>
+      )}
+    </>
+  );
+}
+
+/** An order still to come out of the bank (an Apple order): the name it comes out as, its total, and the account it comes out of. */
+export function ChargeCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: Draft) => void) => void }) {
+  const { budget } = useBudget();
+  const c = draft.charge;
+  const accounts = budget.accounts.filter((a) => a.kind === 'bank' && !a.archived);
+  return (
+    <>
+      <div className="form-grid">
+        <label className="field">Comes out as
+          <input value={c.payee} placeholder="Apple" onChange={(e) => edit((d) => { d.charge.payee = e.target.value; if (!c.accountId) d.charge.accountId = payeeAccount(budget, e.target.value); })} />
+          <span className="xs muted">The name the bank shows, so it’s known when it comes out.</span>
+        </label>
+        <Money label="Total" fig={c.total} placeholder="40.95" onChange={(v) => edit((d) => { d.charge.total.value = v; })} />
+      </div>
+      <label className="field">Comes out of
+        <select value={c.accountId} onChange={(e) => edit((d) => { d.charge.accountId = e.target.value; })}>
+          {!c.accountId && <option value="">Choose…</option>}
+          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </label>
+      {c.items.length > 0 && (
+        <Disclosure title={c.orderId ? `Order ${c.orderId}` : 'On the order'} meta={c.items.length}>
+          <ul className="notes-list">
+            {c.items.map((x, i) => <li key={i}>{x.description || 'Purchase'} · {x.amount}{x.date ? ` · ${fmtShort(x.date)}` : ''}</li>)}
+          </ul>
+        </Disclosure>
       )}
     </>
   );

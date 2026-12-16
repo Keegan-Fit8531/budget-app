@@ -1,7 +1,7 @@
 # services/reader/
 
 Reading documents: payslips, card and loan statements (PDF or photo), Afterpay and card-app screenshots,
-KiwiSaver statements, bank account statements, and screenshots of a bank's balances. Read by Google's Gemini
+KiwiSaver statements, bank account statements, screenshots of a bank's balances, and orders still to come out (Apple's Order Details: a one-off cost, `check/charge.ts`). Read by Google's Gemini
 with the owner's own key, or on the device when Gemini can't be used. Nothing changes until you've checked a
 rundown and pressed Confirm.
 
@@ -18,7 +18,7 @@ rundown and pressed Confirm.
 - `prompt.ts`: what Gemini is told (`instructions`), the fixed form it answers in (`RESPONSE_SCHEMA`), and `buildContext` (the debts' and plans' names and ids; for Afterpay orders, which print nothing to match on, their dates and amounts too).
 - `gemini.ts`: the Gemini API with plain `fetch` (`call`; the key goes in a header, never the URL), `parseReply`, `geminiProvider`, long documents in parts (`PAGES_AT_ONCE`, `REQUESTS_AT_ONCE`, `mergeReads`, `splitRow`).
 - `pdftext.ts`: a PDF's text page by page with its columns kept by spacing (`readPdfPages`, `layoutPage`, `hasText`).
-- `types.ts`: the reader's form: `Extraction` and its parts (`RawPayslip`, `RawStatement`, `RawAfterpay`, `RawKiwiSaver`, `RawBalances`), `DocKind`, `Provider`, `ReadContext`.
+- `types.ts`: the reader's form: `Extraction` and its parts (`RawPayslip`, `RawStatement`, `RawAfterpay`, `RawKiwiSaver`, `RawBalances`, `RawCharge`), `DocKind`, `Provider`, `ReadContext`.
 - `errors.ts`: every way a read can fail, each with its own message (`ReaderError`, `ReaderErrorKind`, `classifyHttpError`, `blockedError`, `errorMessage`); `DEVICE_FALLBACK` lists the ones where reading on the device is offered.
 - `local.ts`: the on-device reader (`readOnDevice`, `toExtraction`): fills in the same form, so it goes through the same checks.
 - `documents.ts`: on-device reading itself: PDF text or text recognised in a photo (Tesseract OCR, copied to `public/ocr/` by `scripts/copy-ocr.mjs`), `classifyText`, `parseStatementText`, `parseDate`, `matchDebt`, and recording a payslip or statement (`recordPayslip`; `recordStatement` is only used by tests: statements go through `apply.ts` → `applyStatement`).
@@ -39,6 +39,6 @@ rundown and pressed Confirm.
 - A statement's balance is used as it is. `applyStatement` then takes off plans shown finished ($0) and brings plans that still add up to more than the balance down to it (`fitPlansToBalance`: plans the statement didn't list first), so you never have to fix the plans by hand.
 - Reading a document twice must not double anything (transactions are de-duplicated in `check/transactions.ts` → `newTransactions`).
 - Google retires models: change `DEFAULT_MODEL` in `config.ts` only.
-- To try a prompt against the real Gemini in a cloud session (the proxy adds the key): a throwaway `*.test.ts` that stubs `localStorage` with a `paydays.ai` entry holding a dummy key, run with `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx vitest run <it>`; delete it after. Tests have no `localStorage`: `vi.stubGlobal` it (`timetable.test.ts`).
+- To try a prompt against the real Gemini in a cloud session (the proxy adds the key, if the environment has one saved: `bad_key` means it hasn't; send a made-up image, never the owner's): a throwaway `*.test.ts` that stubs `localStorage` with a `paydays.ai` entry holding a dummy key, run with `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt npx vitest run <it>`; delete it after. Tests have no `localStorage`: `vi.stubGlobal` it (`timetable.test.ts`).
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).

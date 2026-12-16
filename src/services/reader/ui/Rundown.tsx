@@ -9,7 +9,7 @@ import { purchaseRows, resolvePlanRow, review } from '../check/review';
 import { toCents } from '../check/figures';
 import { useBudget } from '../../../state/store';
 import { Icon } from '../../../ui/Icon';
-import { BalancesCheck, KiwiSaverCheck, TransactionsCheck } from './RundownChecks';
+import { BalancesCheck, ChargeCheck, KiwiSaverCheck, TransactionsCheck } from './RundownChecks';
 import { Disclosure, ModalFoot } from '../../../ui/components';
 
 /** An amount box: what was read, with the document's own label for it. */
@@ -55,11 +55,11 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
     <>
       <span className="pill" style={{ alignSelf: 'flex-start' }}>{sourceLabel}</span>
       {draft.kind !== 'transactions' && (
-        // Five kinds: a dropdown, so the one picked is always in view (a .seg scrolled it out of sight on a phone).
+        // Several kinds: a dropdown, so the one picked is always in view (a .seg scrolled it out of sight on a phone).
         <label className="field">What this is
           <select value={draft.kind} onChange={(e) => edit((d) => { d.kind = e.target.value as typeof d.kind; })}>
-            {(['payslip', 'statement', 'balances', 'kiwisaver', 'afterpay'] as const).map((k) => (
-              <option key={k} value={k}>{k === 'payslip' ? 'Payslip' : k === 'statement' ? 'Card or loan statement' : k === 'balances' ? 'Bank balances' : k === 'kiwisaver' ? 'KiwiSaver' : 'Afterpay'}</option>
+            {(['payslip', 'statement', 'balances', 'kiwisaver', 'afterpay', 'charge'] as const).map((k) => (
+              <option key={k} value={k}>{k === 'payslip' ? 'Payslip' : k === 'statement' ? 'Card or loan statement' : k === 'balances' ? 'Bank balances' : k === 'kiwisaver' ? 'KiwiSaver' : k === 'afterpay' ? 'Afterpay' : 'Order still to come out (Apple)'}</option>
             ))}
           </select>
         </label>
@@ -147,6 +147,7 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
 
       {draft.kind === 'kiwisaver' && <KiwiSaverCheck draft={draft} edit={edit} />}
       {draft.kind === 'balances' && <BalancesCheck draft={draft} edit={edit} />}
+      {draft.kind === 'charge' && <ChargeCheck draft={draft} edit={edit} />}
 
       {draft.kind === 'afterpay' && ap && (
         <>

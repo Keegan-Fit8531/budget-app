@@ -36,7 +36,7 @@ export function buildContext(b: Budget, today: ISODate): ReadContext {
 
 export function instructions(today: ISODate): string {
   return [
-    'You read one New Zealand financial document for a personal budgeting app: a payslip, a credit card or loan statement, a screenshot of a card\'s app (what is owed now and recent purchases), a bank account statement (or a screen listing a bank account\'s transactions), a KiwiSaver statement or app screen, a list of bank accounts with their balances, or a screenshot of the Afterpay app. You fill in the JSON form and nothing else.',
+    'You read one New Zealand financial document for a personal budgeting app: a payslip, a credit card or loan statement, a screenshot of a card\'s app (what is owed now and recent purchases), a bank account statement (or a screen listing a bank account\'s transactions), a KiwiSaver statement or app screen, a list of bank accounts with their balances, a screenshot of the Afterpay app, or an order still to be charged (Apple\'s Order Details). You fill in the JSON form and nothing else.',
     '',
     'Rules:',
     '- Fill in every field of the form. Use null for anything the document doesn\'t show (and for the sections that aren\'t this kind of document), and an empty list when there are none.',
@@ -44,7 +44,7 @@ export function instructions(today: ISODate): string {
     '- Amounts: digits and a decimal point only, like "1240.50". If the document shows an amount as in credit (CR, a minus sign, "in credit"), add " CR" after it.',
     `- Dates: YYYY-MM-DD. New Zealand documents write the day first: 03/11/2026 is 3 November 2026. If a date has no year, use the year that puts it closest to today, ${today}.`,
     '- For each figure, put the words printed next to it on the document in "label".',
-    '- kind: "payslip" for a payslip, "statement" for a credit card or loan statement or a card app screen (it shows what is owed, usually with a credit limit), "account" for a bank account statement or list of a bank account\'s transactions (an everyday, cheque, debit card or savings account: money in and out with a running balance, nothing owed), "afterpay" for Afterpay orders or instalments, "kiwisaver" for a KiwiSaver statement, breakdown or app screen (a retirement fund balance, often split into funds, with contributions and returns; a payslip\'s KiwiSaver deduction is still a "payslip"), "balances" for a list of several bank accounts each with its balance and no transactions (internet banking or a bank app\'s "Current and savings" or "Accounts" page), "unknown" if you are not sure. A bank account is never a "statement".',
+    '- kind: "payslip" for a payslip, "statement" for a credit card or loan statement or a card app screen (it shows what is owed, usually with a credit limit), "account" for a bank account statement or list of a bank account\'s transactions (an everyday, cheque, debit card or savings account: money in and out with a running balance, nothing owed), "afterpay" for Afterpay orders or instalments, "kiwisaver" for a KiwiSaver statement, breakdown or app screen (a retirement fund balance, often split into funds, with contributions and returns; a payslip\'s KiwiSaver deduction is still a "payslip"), "balances" for a list of several bank accounts each with its balance and no transactions (internet banking or a bank app\'s "Current and savings" or "Accounts" page), "charge" for an order or receipt still to come out of the bank (Apple\'s Order Details or purchase history: App Store apps and in-app purchases, often marked Pending; a Google Play order), "unknown" if you are not sure. A bank account is never a "statement", and an order with no balance owed or credit limit is a "charge", not a "statement".',
     '- A list of bank accounts ("balances"): bank is the bank\'s name, from its logo, wording or layout, or else the account numbers\' first two digits (01 or 06 ANZ, 02 BNZ, 03 Westpac, 12 ASB, 38 Kiwibank, 15 TSB). asOf is the date the balances are shown as at, or null if none is shown. accounts: every account listed, in order, with its name exactly as printed, its number as printed (e.g. "12-3456-0654321-53"), balance (the main balance figure) and available (the "Available" figure, if shown). Leave out credit cards and loans listed with them. One account\'s list of transactions is an "account", not "balances".',
     '- A bank account ("account"): put every transaction in account.rows, in the order printed, each as one line "date|description|amount|balance", like "2026-06-10|Pizza Hut Ho|-8.49|342.51". date: YYYY-MM-DD (a date printed without a year takes the year of the statement period around it). description: who it was paid to or from and what it was (e.g. "Pak N Save R", "ACME LTD SALARY"), without card numbers or "Orig date" lines. amount: money out (withdrawals, debits, purchases, payments) with a minus sign, like "-45.20"; money in (deposits, credits) without, like "150.00". balance: the balance printed after it, or nothing if none is printed ("2026-06-10|Pizza Hut Ho|-8.49|"). Leave out opening balances, balances brought forward, and page or statement totals. closingBalance and closingDate: the last balance shown (after the last transaction), and its date.',
     '- A card app screen (Gem, Q Mastercard or a bank app) is a "statement" with appScreen true: balance is what is owed now (the current balance, not the last statement\'s), available is the available credit, statementDate is null unless the screen shows the date the balance is as at, and every purchase it lists goes in purchases — including ones marked Pending (set pending true for those). Leave out payments and refunds. For a statement PDF, appScreen is false and purchases is empty.',
@@ -55,6 +55,7 @@ export function instructions(today: ISODate): string {
     '- Afterpay: one order per shop purchase, matched to a plan by shop name and purchase date. List every instalment you can see and mark the paid ones with "paid": true. Afterpay’s “Upcoming payments” screen (Due in 15/30/60 days, a table of merchants still due) is also "afterpay": set listsAllDue true, and list only the rows still due (each merchant with its amount due, due date, and "Payment no." as the instalment label, e.g. "4 of 4"). Paid-off orders are not on that screen — leave them out. total may be null when only the amount due is shown. A screenshot of one order’s details (not the full upcoming list) has listsAllDue false.',
     '- KiwiSaver: provider is the scheme\'s name (e.g. "Kernel KiwiSaver Plan"). date is the day the balance is as at (the closing date, or "Balance, 13 November"); since is the start of the period the figures cover (the opening value\'s date, or the first date on a chart of all time). balance is the closing value or balance; opening the opening value. employee, employer, government, voluntary and withdrawals are those contributions for the period (Government Contribution is the government\'s, Employee Contributions yours). earnings is "Investment Earnings or Losses (before tax)" (with " CR" or a minus sign if a loss), tax the PIE tax. returns is a returns figure shown on its own, e.g. "Returns (all time)" (the dollar amount, not the %). funds: every fund it\'s invested in with its dollar value (not its weighting or units). Leave out a total "Contributions" line (it is the sum of the others).',
     '- Payslip: payDay is the date the pay goes into the bank; net is the pay that reaches the bank account.',
+    '- An order still to be charged ("charge"): payee is who will take the money, as a bank statement shows it: "Apple" for the App Store, iTunes and in-app purchases (whatever the app or developer), "Google" for Google Play. orderId is the order ID or number as printed. total is the Total printed (null if none). items: every purchase listed, each with its name as printed, its date and its price.',
   ].join('\n');
 }
 
@@ -79,7 +80,7 @@ const list = (items: Record<string, unknown>) => ({ type: 'array', items });
 
 /** The fixed form, as JSON Schema (the subset Gemini's structured output supports). */
 export const RESPONSE_SCHEMA = form({
-  kind: { type: 'string', enum: ['payslip', 'statement', 'account', 'balances', 'afterpay', 'kiwisaver', 'unknown'] },
+  kind: { type: 'string', enum: ['payslip', 'statement', 'account', 'balances', 'afterpay', 'kiwisaver', 'charge', 'unknown'] },
   payslip: form({ payDay: date, net: amt, gross: amt, taxableGross: amt, paye: amt, studentLoan: amt, kiwisaver: amt, employerKiwisaver: amt }, true),
   statement: form({
     debtId: id,
@@ -140,6 +141,12 @@ export const RESPONSE_SCHEMA = form({
         paid: { type: 'boolean' },
       })),
     })),
+  }, true),
+  charge: form({
+    payee: text('Who takes the money, as the bank shows it: "Apple" for the App Store.'),
+    orderId: text('The order ID as printed.'),
+    total: amt,
+    items: list(form({ description: text('The purchase, as printed.'), date, amount: amt })),
   }, true),
   notes: text('Anything unclear, in a few words.'),
 });

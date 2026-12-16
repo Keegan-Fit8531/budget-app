@@ -38,6 +38,11 @@ function applyProposalInner(b: Budget, p: Proposal, today: ISODate): Budget {
   if (p.kind === 'transactions') { applyTransactions(b, p, today); return b; }
   if (p.kind === 'kiwisaver') { applyKiwiSaver(b, p); return b; }
   if (p.kind === 'balances') { applyBalances(b, p); return b; }
+  if (p.kind === 'charge') {
+    const i = b.items.findIndex((x) => x.id === p.replaces);
+    if (i >= 0) b.items[i] = p.item; else b.items.push(p.item);
+    return b;
+  }
   if (p.kind === 'statement') {
     if (p.newDebt) addDebt(b, p.debtId, p.newDebt.name);
     // A card app's current balance (today's) leaves out purchases still pending, as the bank's does: those
@@ -266,6 +271,11 @@ export function preview(before: Budget, p: Proposal, today: ISODate): Preview {
       const z = now.plans.find((x) => x.id === np.id);
       lines.push(`New plan: ${np.name}, ${cash(z?.remaining ?? np.remaining)} left, interest-free until ${fmtShort(np.ends!)}`);
     }
+  } else if (p.kind === 'charge') {
+    const was = before.items.find((i) => i.id === p.replaces);
+    const acc = after.accounts.find((a) => a.id === p.item.accountId)?.name ?? 'its account';
+    lines.push(`${p.item.name}: ${was ? `${cash(was.amount)} → ` : ''}${cash(p.item.amount)} still to come out of ${acc}, a one-off cost until the bank shows it.`);
+    explain.push(`${acc} can spare that much less now, and if it hasn’t come out by payday, payday sends it.`);
   } else if (p.kind === 'balances') {
     for (const x of p.set) {
       const name = after.accounts.find((a) => a.id === x.accountId)?.name ?? 'An account';
