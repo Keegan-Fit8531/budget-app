@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Account, Budget } from '../../../core/types';
-import { periodContaining } from '../../../engine/periods';
+import { periodContaining, shiftPeriod } from '../../../engine/periods';
 import { planFor, type AccountPlan, type PeriodPlan } from '../../../engine/plan';
 import type { BalanceResult } from '../../../engine/rebalance';
-import { budget, heldGemBudget } from '../../../testing/fixtures';
-import { chartSlices, leftShare, payParts, paydayCards, payNotes, plannerFigures, shortAccounts, viewScale } from './plannerFigures';
+import { billTracker } from '../../../engine/balances/billTracker';
+import { budget, billTxns, billsBudget as miscBills, heldGemBudget } from '../../../testing/fixtures';
+import { keptAhead } from '../../accounts/logic/sharedBills';
+import { alreadyThere, chartSlices, leftShare, payParts, paydayCards, payNotes, plannerFigures, shortAccounts, topUpSum, viewScale } from './plannerFigures';
 
 // Before the pay of 19 Nov starts, so nothing about it is frozen yet.
 const today = '2026-11-10';
@@ -167,6 +169,37 @@ describe('shortAccounts', () => {
     expect(short()).toContain('gem'); // a dollar short still shows
     b.debts![0].bankPayments[0].amount = need;
     expect(short()).not.toContain('gem');
+  });
+});
+
+describe('alreadyThere', () => {
+  it('is Accounts’ Spare: the next payday’s morning bill is in the sum, and others’ money for a bill isn’t yours', () => {
+    // Misc bills (exact) pays Internet $50 on the 19th and a $200 phone bill on the 20th, of which Ana pays back $40
+    // and Ben $30. Ana's $40 is already in Misc bills beside $60 of your own; Ben's is still in Weekly allowance.
+    const now = '2026-12-03';
+    const b = miscBills([
+      { name: 'Internet', amount: 5000, start: '2026-01-19' },
+      { name: 'Phone', amount: 20000, start: '2026-12-20', paidBack: [{ who: 'Ana', amount: 4000 }, { who: 'Ben', amount: 3000 }] },
+    ], {
+      bills: [billTxns.out('2026-11-19', 5000, 'Internet'), billTxns.fromWeekly('2026-12-01', 4000)],
+      weekly: [{ date: '2026-12-01', amount: 4000, description: 'A Smith Phone' }, { date: '2026-12-01', amount: 3000, description: 'B Jones Phone' }],
+    }, 10000, now);
+    b.split.find((l) => l.accountId === 'bills')!.mode = 'exact';
+    const t = billTracker(b, 'bills', now);
+    const a = planFor(b, t.next.period, now).accounts.find((x) => x.account.id === 'bills')!;
+    // The 18 Dec pay: $180 of bills (the phone at your $130) + $50 on 19 Jan, before that pay is in, − $60 already there.
+    expect([t.next.period.start, a.need, a.early, a.funded]).toEqual(['2026-12-18', 18000, 5000, 17000]);
+    expect(alreadyThere(a)).toBe(6000);
+    expect(alreadyThere(a)).toBe(t.spare - keptAhead(t.ahead, t.spare).kept);
+    expect(topUpSum(a, t.next.period)).toBe('$180 of bills + $50 on 19 Jan − $60 already there');
+    expect(alreadyThere({ ...a, funded: 25000, usual: a.funded })).toBe(6000); // this pay's amount changed by hand
+    // The pay after: its own payday's Internet (19 Jan) is in its costs, paid with what the 18 Dec pay kept for it.
+    const p = shiftPeriod(t.next.period, 1, b.settings);
+    const jan = planFor(b, p, now).accounts.find((x) => x.account.id === 'bills')!;
+    expect([jan.need, jan.early, jan.funded, alreadyThere(jan)]).toEqual([18000, 5000, 18000, 5000]);
+    // Short on payday, payday makes it up; with nothing there or to come early, it's just the bills.
+    expect(topUpSum({ ...jan, early: 0, funded: 20000 }, p)).toBe('$180 of bills + $20 short on 19 Jan');
+    expect(topUpSum({ ...jan, early: undefined, funded: 18000 }, p)).toBeUndefined();
   });
 });
 

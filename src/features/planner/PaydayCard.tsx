@@ -15,6 +15,7 @@ import { AccIcon, Modal } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
 import type { AccountTab } from '../accounts/AccountEdit';
 import { setForThisPay } from './logic/thisPay';
+import { topUpSum } from './logic/plannerFigures';
 import { ThisPayEdit } from './ThisPayEdit';
 
 // ---------------------------------------------------------------------------------------------
@@ -82,6 +83,9 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   const morningShort = !pot && ends !== undefined && ends >= 0 && a.early ? Math.max(0, a.early - ends) : 0;
   // Ending below $0 is short by that and those morning bills too, as the notice above the cards says.
   const endShort = ends !== undefined && ends < 0 ? (a.early ?? 0) - ends : 0;
+  // "Ends" is after those morning bills (`AccountPlan.diff`): this pay pays them, so they aren't money to spare.
+  const early = a.early ?? 0;
+  const morning = early > 0 ? `, once ${cash(early)} comes out on ${fmtShort(period.nextPayday)} before pay is in` : '';
   // Money put aside on payday (a WOF, tyres) isn't a payment: it's counted on its own.
   const paying = a.dues.filter((d) => !isHeldInAccount(d.item));
   const asideTotal = a.need - paying.reduce((t, d) => t + dueShare(d), 0);
@@ -92,11 +96,12 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   const times = [sameCount && billBreakdown[0].count > 1
     ? `${billBreakdown[0].count} × ${cash(billBreakdown.reduce((s, x) => s + yourShare(x.item), 0))}`
     : paying.length || !asidePart ? `${paying.length} payment${paying.length === 1 ? '' : 's'} due` : '', asidePart].filter(Boolean).join(' + ');
+  // An account that tops up: this pay's costs + the next payday's morning bills − what's already there (`topUpSum`).
+  const topUp = auto && !longRun && !steadyMode && topsUp(budget, a.account.id);
   const detail = auto
     ? (longRun ? (steadyMode ? 'Level amount' : 'Average')
-      : !steadyMode && topsUp(budget, a.account.id)
-        ? (a.funded < a.need ? `${cash(a.need, { whole: true })} of bills − ${cash(a.need - a.funded, { whole: true })} already there`
-          : asidePart ? times : `${a.dues.length} bill${a.dues.length === 1 ? '' : 's'}, nothing left over`)
+      : topUp
+        ? topUpSum(a, period) ?? (asidePart ? times : `${a.dues.length} bill${a.dues.length === 1 ? '' : 's'}, nothing left over`)
         : times)
     : isPay
     ? (known ? 'Pay lands here · what’s left' : 'Pay lands here · shows once pay is in')
@@ -119,9 +124,9 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
     : pot && bufferFor
       ? `${bufferLine(pot)}${gasHeld ? ` (after ${cash(gasHeld)} for envelopes)` : ''}.`
     : morningShort > 0 ? `Ends ${cash(ends)}, but ${cash(a.early!)} comes out on ${fmtShort(period.nextPayday)} before pay is in`
-      : gasHeld > 0 ? `Ends about ${cash(ends)} after ${cash(gasHeld)} for envelopes (assumed spent)`
-      : steadyMode ? `Estimated balance at the end of this pay (a level amount evens out 4- and 5-week pays)`
-      : 'Estimated balance at the end of this pay period';
+      : gasHeld > 0 ? `Ends about ${cash(ends - early)} after ${cash(gasHeld)} for envelopes (assumed spent)${morning}`
+      : steadyMode ? `Estimated balance at the end of this pay${morning} (a level amount evens out 4- and 5-week pays)`
+      : `Estimated balance at the end of this pay${morning}`;
   const pill = (
     <>
       {diff !== null && diff !== 0 && (
@@ -138,7 +143,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
               ? `${cash(morningShort)} short by ${fmtShort(period.nextPayday)}`
             : bufferShown !== undefined
               ? `Buffer ${cash(bufferShown)}`
-              : `Ends ${cash(ends)}`}
+              : `Ends ${cash(ends - early)}`}
         </span>
       )}
     </>
@@ -202,6 +207,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
           </div>
           <b className={`fig ${amountClass}`}>{amount}</b>
           <span className="small muted">{detail}</span>
+          {topUp && early > 0 && <span className="small muted">{cash(early)} comes out on {fmtShort(period.nextPayday)}, before that pay is in, so this pay covers it.</span>}
           {holdNote && debt && (
             <span className="small">
               Held in <b>{holdAcc!.name}</b> until the {ordinal(debt.statementDay!)}
