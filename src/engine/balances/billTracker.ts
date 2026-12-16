@@ -4,7 +4,7 @@ import type { Budget, Cents } from '../../core/types';
 import { type Outflow, beforeDeposit, bills } from './outflows';
 import { depositFor, depositSansBalance } from './deposits';
 import { topsUp } from './topUps';
-import { balanceToday, billKey, outByBalance } from './estimate';
+import { balanceToday, billKey, outByBalance, unseenOneOffs } from './estimate';
 import { bankFed, checkKey, matchBills, otherMoves, outflowId, sameAmount, type BillMatch } from '../billMatch';
 import type { Account, Txn } from '../../core/types';
 import { asideBought, autoTracked } from '../asideBought';
@@ -193,7 +193,9 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
       r.status = r.days === 0 ? 'today' : 'due';
       r.late = r.days < 0;
     });
-    rows = splitPartPaid(rows);
+    // One-off costs from earlier pays the bank hasn't shown yet (an Apple charge days later): still to come, first.
+    const carried = unseenOneOffs(b, accountId, period.start, today).map((o): BillRow => ({ ...o, days: diffDays(today, o.date), status: 'due', late: true }));
+    rows = [...carried, ...splitPartPaid(rows)];
   }
   // Bank already shows today's bill(s) out: treat them as paid so $800 after a $200 transfer isn't
   // "short $200" against five weeks still listed as to come. (With the bank connected, only for bills

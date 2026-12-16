@@ -46,6 +46,11 @@ export function bankFed(b: Budget, accountId: string): boolean {
 
 /** How far around a bill's date its payment can show up: banks post late, and a few take it early. */
 const BEFORE = 4, AFTER = 10;
+/**
+ * A one-off cost's payment can show up this long after its date, if it's named for it: Apple bills app purchases
+ * as one charge days or weeks later. Until then it's still to come in later pays (`balances/estimate.ts` → `unseenOneOffs`).
+ */
+export const ONE_OFF_WAIT = 42;
 /** How far either side of a card payment the transfer that made up for it can be. */
 const COVER_DAYS = 7;
 
@@ -128,7 +133,10 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
   // Two calls, so this window's bills are exactly what `bills(from, to)` gives (same order, same amounts).
   const earlier = billsIn(b, accountId, start, addDays(from, -1));
   const bills = [...earlier, ...billsIn(b, accountId, from, to)];
-  const until = addDays(to, AFTER) < today ? addDays(to, AFTER) : today;
+  const once = new Set(b.items.filter((i) => i.frequency === 'once').map((i) => i.id));
+  const wait = (o: Outflow) => (o.itemId && once.has(o.itemId) ? ONE_OFF_WAIT : AFTER);
+  const last = addDays(to, Math.max(AFTER, ...bills.map(wait)));
+  const until = last < today ? last : today;
   let n = 0;
   const seen: Seen[] = [];
   for (const a of b.accounts) {
@@ -149,16 +157,17 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
       // You said a payment from another account wasn't this one (Gem paid extra from Weekly allowance).
       if (s.accountId !== accountId && o.debtId && b.billChecks?.[checkKey('unpaid', o.debtId, o.date)]) continue;
       const gap = diffDays(o.date, t.date);
-      if (gap < -BEFORE || gap > AFTER) continue;
+      if (gap < -BEFORE || gap > wait(o)) continue;
       const nm = nameMatch(o.name, t);
       const paid = -t.amount;
       const r = Math.min(paid, o.amount) / Math.max(paid, o.amount);
       const here = s.accountId === accountId;
       // Named for it and near its amount, or a whole number of it (several dates at once: step 3).
       const named = nm > 0 && (r >= 0.25 || (!!o.itemId && timesOver(paid, o.amount) > 1));
-      const ok = named || (here && sameAmount(paid, o.amount));
+      // Only a payment named for it this late (a one-off): any other of the same amount weeks later isn't it.
+      const ok = named || (here && gap <= AFTER && sameAmount(paid, o.amount));
       if (!ok) continue;
-      pairs.push({ i, s, score: nm + 1.5 * r + 0.5 * (1 - Math.abs(gap) / 14) + (here ? 0.25 : 0) });
+      pairs.push({ i, s, score: nm + 1.5 * r + 0.5 * Math.max(0, 1 - Math.abs(gap) / 14) + (here ? 0.25 : 0) });
     }
   });
   pairs.sort((x, y) => y.score - x.score);

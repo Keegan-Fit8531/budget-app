@@ -4,7 +4,7 @@ import type { Budget, Cents } from '../../core/types';
 import { depositFor, depositPending } from './deposits';
 import { bills, outflows, type Outflow } from './outflows';
 import { txnsIn } from '../envelopeMatch';
-import { bankFed, checkKey, matchBills, outflowId } from '../billMatch';
+import { ONE_OFF_WAIT, bankFed, checkKey, matchBills, outflowId } from '../billMatch';
 import { leftoverBeforeBudget } from './topUps';
 import { envelopeHeld } from '../envelope';
 import { envelopeOn, isEnvelope } from '../setAside';
@@ -60,9 +60,25 @@ export function unpaidByBalanceDay(b: Budget, accountId: string, asOf: ISODate, 
   const start = periodContaining(asOf, b.settings).start;
   const matches = matchBills(b, accountId, start, asOf, today);
   const out = outByBalance(b, accountId, today);
-  return bills(b, accountId, start, asOf)
-    .filter((o, i) => !matches[i]?.how && !b.billChecks?.[checkKey('paid', outflowId(o), o.date)] && !out.has(billKey(o)))
-    .reduce((t, o) => t + o.amount, 0);
+  return sum(bills(b, accountId, start, asOf)
+    .filter((o, i) => !matches[i]?.how && !b.billChecks?.[checkKey('paid', outflowId(o), o.date)] && !out.has(billKey(o))))
+    + sum(unseenOneOffs(b, accountId, start, today));
+}
+
+/**
+ * One-off costs dated before a pay (`start`, its first day) that the bank hasn't shown yet (bank-connected accounts):
+ * owed, but the money's still in the account (Apple bills app purchases as one charge days or weeks later). They
+ * carry into this pay, still to come (the tracker lists them, projections take them off), until a payment named for
+ * them shows up (up to `ONE_OFF_WAIT` days after their date) or you say it's been paid. Dropped at the pay's end,
+ * their money would count as spare in the next pay.
+ */
+export function unseenOneOffs(b: Budget, accountId: string, start: ISODate, today: ISODate): Outflow[] {
+  if (!bankFed(b, accountId) || !b.items.some((i) => i.frequency === 'once' && i.accountId === accountId)) return [];
+  const from = addDays(start, -ONE_OFF_WAIT), to = addDays(start, -1);
+  const once = new Set(b.items.filter((i) => i.frequency === 'once').map((i) => i.id));
+  const matches = matchBills(b, accountId, from, to, today);
+  return bills(b, accountId, from, to).filter((o, i) => !!o.itemId && once.has(o.itemId) && !matches[i]?.how
+    && !b.billChecks?.[checkKey('paid', outflowId(o), o.date)]);
 }
 
 export const billKey = (o: Outflow): string => `${outflowId(o)}|${o.date}`;

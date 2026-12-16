@@ -230,6 +230,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
       {envOn && span !== 'month' && start ? <p className="small muted">Each {span} runs {WEEKDAY_NAMES[weekday(start)]} to {span === 'fortnight' ? 'the ' : ''}{WEEKDAY_NAMES[weekday(addDays(start, -1))]}{span === 'fortnight' ? ' after next' : ''}, counting from this date. Leftover when it ends is spare to spend on yourself.</p> : null}
       {!keep && !envOn && (freq === 'weekly' || freq === 'fortnightly') ? <p className="small muted">Repeats on the same weekday as the first date.</p> : null}
       {!keep && !envOn && freq === 'monthly' ? <p className="small muted">Repeats on the same day each month (or the last day in shorter months).</p> : null}
+      {freq === 'once' ? <p className="small muted">With the bank connected, it stays to come until a payment named for it shows up, even weeks later (an Apple order): name it as the bank does.</p> : null}
 
       {freq !== 'once' && !keep && !envOn && (
         <BreaksField breaks={breaks} onChange={setBreaks} draft={breakDraft} onDraft={(d) => { setBreakDraft(d); setErr(''); }} end={end} onEnd={setEnd} />
