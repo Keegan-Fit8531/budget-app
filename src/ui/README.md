@@ -18,7 +18,7 @@ words, colour and size. The pieces below are what it's built from.
 - `Icon.tsx`: `Icon`, the app's line icons by name.
 - `Ring.tsx`: `Ring`, one share of a whole as a ring with a label inside (the Planner's % of pay left); colours passed in as tokens.
 - `Donut.tsx`: charts: `Donut`, `Legend` (largest first), `BarList`.
-- `PartsBar.tsx`: `PartsBar`, one bar split into parts (`thin` for envelopes); point, tap or slide along it for a floating tip with the part's name and amount (picked by how far along, 12px above and below count too, so thin parts are easy to hit). Use it for any bar of amounts. `keyed` adds a one-line key underneath, adding up parts that share a `key` and leaving out `noKey` ones; it shows only with two or more entries.
+- `PartsBar.tsx`: `PartsBar`, one bar split into parts (`thin` for envelopes); point, tap or slide along it for a floating tip with the part's name and amount (picked by how far along, 12px above and below count too, so thin parts are easy to hit). The tip is one line: a long label and note run off a phone's card (a payer named as the bank shows them). Use it for any bar of amounts. `keyed` adds a one-line key underneath, adding up parts that share a `key` and leaving out `noKey` ones; it shows only with two or more entries.
 - `LogoMark.tsx`: the Paydays logo.
 - `ErrorBoundary.tsx`: shows a message instead of a blank screen when a page fails (`isStaleBuild` spots an old cached build and offers a reload).
 - `toast.ts`: `showToast`, a short note at the bottom of the screen that goes by itself.
