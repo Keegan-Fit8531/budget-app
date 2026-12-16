@@ -14,6 +14,7 @@ import { toCents, validDate, sameName, ordersOnly } from './figures';
 import { reviewStatement, reviewAfterpay } from './statement';
 import { reviewTransactions } from './transactions';
 import { reviewBalances } from './balances';
+import { reviewCharge } from './charge';
 
 // ---------- Checking ----------
 
@@ -95,7 +96,8 @@ export function review(d: Draft, b: Budget, today: ISODate): Review {
   if (d.kind === 'transactions') return reviewTransactions(d, b, today);
   if (d.kind === 'kiwisaver') return reviewKiwiSaver(d, b, today);
   if (d.kind === 'balances') return reviewBalances(d, b, today);
-  return { proposal: null, ignored: [], issues: [{ level: 'block', text: 'Couldn’t tell what this document is. Choose Payslip, Card or loan, Bank balances, KiwiSaver or Afterpay above.' }] };
+  if (d.kind === 'charge') return reviewCharge(d, b, today);
+  return { proposal: null, ignored: [], issues: [{ level: 'block', text: 'Couldn’t tell what this document is. Choose Payslip, Card or loan, Bank balances, KiwiSaver, Afterpay or Order above.' }] };
 }
 
 function reviewKiwiSaver(d: Draft, b: Budget, today: ISODate): Review {

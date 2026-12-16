@@ -7,8 +7,8 @@ import type { ISODate } from '../../core/dates';
 // the budget; the app checks every field (check/) and applies it itself (apply.ts).
 // ---------------------------------------------------------------------------------------------
 
-/** `transactions` is a bank or card export (CSV), read on this device. */
-export type DocKind = 'payslip' | 'statement' | 'afterpay' | 'kiwisaver' | 'transactions' | 'balances' | 'unknown';
+/** `transactions` is a bank or card export (CSV), read on this device. `charge`: an order still to come out of the bank. */
+export type DocKind = 'payslip' | 'statement' | 'afterpay' | 'kiwisaver' | 'transactions' | 'balances' | 'charge' | 'unknown';
 
 /** A figure as printed, e.g. { amount: "1240.50", label: "Closing balance" }. */
 export interface Fig { amount: string; label?: string }
@@ -105,6 +105,19 @@ export interface RawBalances {
   accounts?: { name?: string; number?: string; balance?: Fig; available?: Fig }[];
 }
 
+/**
+ * An order that hasn't come out of the bank yet: Apple's Order Details (App Store and in-app purchases, billed
+ * later as one charge), a Google Play order. Becomes a one-off cost that stays to come until the bank shows it.
+ */
+export interface RawCharge {
+  /** Who takes the money, as the bank will show it: "Apple" for the App Store. */
+  payee?: string;
+  orderId?: string;
+  /** The total as printed (the app adds up `items` when there isn't one). */
+  total?: Fig;
+  items?: { description?: string; date?: string; amount?: Fig }[];
+}
+
 export interface Extraction {
   kind: DocKind;
   payslip?: RawPayslip;
@@ -112,6 +125,7 @@ export interface Extraction {
   afterpay?: RawAfterpay;
   kiwisaver?: RawKiwiSaver;
   balances?: RawBalances;
+  charge?: RawCharge;
   transactions?: CsvRead;
   notes?: string;
 }

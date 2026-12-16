@@ -7,6 +7,7 @@ import { fig, statementDebts, isStudentLoan, afterpayDebt } from './figures';
 import { NEW_GOAL, type Draft } from './draft';
 import { balancesDraft } from './balances';
 import { matchEnding } from './transactions';
+import { chargeDraft } from './charge';
 
 // ---------- The reader's answer → a draft ----------
 
@@ -111,6 +112,7 @@ export function toDraft(ex: Extraction, b: Budget, source: ReaderSource, makeId:
       };
     })(),
     balances: balancesDraft(ex.balances, b, makeId, today),
+    charge: chargeDraft(ex.charge, b, makeId),
     transactions: (() => {
       const read = ex.transactions ?? { rows: [], card: false, skipped: 0 };
       const target = read.ending ? matchEnding(b, read.ending) : '';

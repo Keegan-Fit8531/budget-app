@@ -43,7 +43,7 @@ export async function call(opts: ProviderOptions, body: unknown, fetchImpl: type
 }
 
 /** The kinds the form can come back as ("account" is a bank account, turned into "transactions"). */
-const KINDS = ['payslip', 'statement', 'account', 'balances', 'afterpay', 'kiwisaver', 'unknown'];
+const KINDS = ['payslip', 'statement', 'account', 'balances', 'afterpay', 'kiwisaver', 'charge', 'unknown'];
 
 type RawRow = { date?: string; description?: string; amount?: string; balance?: string };
 interface RawAccount {
@@ -154,6 +154,10 @@ export function mergeReads(list: Extraction[]): Extraction {
     const funds = same.flatMap((x) => x.kiwisaver?.funds ?? []);
     k.funds = funds.filter((f, i) => funds.findIndex((g) => (g.name ?? '').toLowerCase() === (f.name ?? '').toLowerCase()) === i);
     return withNotes({ kind, kiwisaver: k });
+  }
+  if (kind === 'charge') {
+    const first = same.find((x) => x.charge)?.charge ?? {};
+    return withNotes({ kind, charge: { ...first, items: same.flatMap((x) => x.charge?.items ?? []) } });
   }
   if (kind === 'statement') {
     // A statement's figures are on its first page or two; its plans can run on.

@@ -33,7 +33,7 @@ export function ReaderCard() {
     <Section title="Reading documents" forceOpen={!!msg && !msg.ok}
       summary={conf ? 'With Google’s Gemini' : 'Off: add a Google key to read documents'}>
       <p className="small muted">
-        Payslips, statements and Afterpay screenshots you upload are sent to Google’s Gemini to read, then shown to you to check before anything changes.
+        Payslips, statements, Afterpay screenshots and app store orders you upload are sent to Google’s Gemini to read, then shown to you to check before anything changes.
         With prepaid credit (paid use), Google doesn’t use them to train its models. The key is kept in this browser only: it isn’t in your budget, the repo or the app’s code.
       </p>
 
