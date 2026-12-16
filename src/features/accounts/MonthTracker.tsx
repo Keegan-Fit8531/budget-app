@@ -7,7 +7,8 @@ import { debtAdvice } from '../debts/logic/advice';
 import { accountEnvelopes, envelopeHeld, transferKey } from '../../engine/envelope';
 import { EnvelopeDetails, EnvelopeSummary } from './EnvelopeCards';
 import { MovesSummary, OtherMoves, OverNotes, ToMoveNotes, paidHow } from './BankSeen';
-import { SharedBillCards, withPaidBack } from './PaidBackCards';
+import { SharedBillCards, aheadParts, withPaidBack } from './PaidBackCards';
+import { keptAhead } from './logic/sharedBills';
 import { asideMaxes, asideSplit, hasSetAsides, isHeldInAccount } from '../../engine/setAside';
 import { AsideSpendsDetail, AsideSummary, asideColor } from './AsideCards';
 import { asideSpends } from './logic/asideSpends';
@@ -68,7 +69,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // pay's (a Steady account's Buffer counts them itself). Counted as spare, a payday's internet bill read as money to move out.
   const earlyRows = steady ? [] : t.next.early;
   const early = earlyRows.reduce((s, r) => s + r.amount, 0);
-  const spareAmt = Math.max(0, afterReserved - early);
+  // Others' money here for a later pay's shared bill is theirs for it, not spare (a Steady account's Buffer counts it itself).
+  const keep = keptAhead(steady ? [] : t.ahead, afterReserved - early);
+  const spareAmt = Math.max(0, afterReserved - early - keep.kept);
   const overAsideMax = maxAside !== undefined && spareAmt > maxAside;
   const asideHeld = maxAside !== undefined ? Math.min(spareAmt, maxAside) : spareAmt;
   const short = afterReserved < 0;
@@ -111,6 +114,11 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // An exact account that tops up (Misc bills): what's spare stays for the next pay, whose payday sends that much less.
   // Said on the tile, or a bill moved to the next pay (its money sent already) reads as money to spend.
   const spareNext = leftLabel === 'Spare' && t.catchUp && leftAmount > 0;
+  // Behind Details: what stays for the next pay (spare, others' money kept for a later bill) and what payday sends on top.
+  const kept = keep.kept ? `${cash(keep.kept)} paid back for ${[...new Set(keep.dues.map((d) => d.item.name))].join(' and ')}` : '';
+  const stays = [spareNext && 'Spare', t.catchUp && kept && `${spareNext ? 'the' : 'The'} ${kept}`].filter(Boolean);
+  const staysNote = stays.length ? `${stays.join(' and ')} ${stays.length > 1 ? 'stay' : 'stays'} here for the next pay: payday on ${nextDay}`
+    + ` sends ${cash(t.next.deposit)} on top of ${stays.length > 1 ? 'them' : 'it'}.` : undefined;
   // The figure tiles are narrow on a phone: a short note there, the full one behind Details.
   const namesShort = names.length <= 18 ? names : 'later costs';
   const tileNote = short ? (gasHeld > 0 ? 'after envelopes' : 'after bills')
@@ -146,6 +154,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
       note: x.item.maxSaved ? (x.amount >= x.item.maxSaved ? 'full' : `max ${cash(x.item.maxSaved)}`) : undefined,
     })),
     ...earlyRows.map((r) => ({ label: r.name, value: r.amount, color, key: 'Bills', note: `${fmtShort(r.date)}, before pay is in` })),
+    ...aheadParts(keep.dues, keep.kept),
     { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : leftLabel, value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
   ];
   if (short || morningShort !== undefined) trimEnd(bar, leftAmount);
@@ -224,7 +233,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
             )}
             {asideNote}
             {overAsideMax && <p className="small muted">Put aside {cash(asideHeld)} for {names} (max {cash(caps!.full)}{rebuilding ? ', building back up since it was spent' : ''}); the rest after bills is spare.</p>}
-            {spareNext && <p className="small muted">Spare stays here for the next pay: payday on {nextDay} sends {cash(t.next.deposit)} on top of it.</p>}
+            {staysNote && <p className="small muted">{staysNote}</p>}
             {leftLabel !== 'Short' && <OverNotes t={t} account={account} short={false} />}
             {!short && <MovesSummary t={t} />}
             {gemNotes.map((n) => <p className="small muted" key={n.id}>{n.text}</p>)}

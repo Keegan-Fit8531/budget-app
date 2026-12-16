@@ -108,7 +108,7 @@ export interface BillTracker {
   balanceSource: 'entered' | 'estimated';
   /** False when the balance isn't entered and this pay was split before the budget started — so it can't be estimated. */
   balanceKnown: boolean;
-  /** Bills paid on another account's card this pay, whose money is still here to move across. */
+  /** Bills (and capped put-asides: a haircut) paid on another account's card this pay, whose money is still here to move across. */
   toMove: ToMove[];
   /** Money you moved in or out yourself this pay (not payday, not a bill): why it has more or less than planned. */
   moves: { txn: Txn; other?: Account }[];
@@ -120,12 +120,18 @@ export interface BillTracker {
   paidBack: PaidBackDue[];
   waiting: Cents;
   /**
+   * A later pay's shared bills that someone's money is in this account for already (next month's phone bill, paid back
+   * early): each person's part, seen or not. What's here is in `spare`, but it's theirs for that bill, so the page keeps
+   * it apart (`features/accounts/logic/sharedBills.ts` → `keptAhead`).
+   */
+  ahead: PaidBackDue[];
+  /**
    * Bills the bank shows paid from this account at more than planned this pay (a phone bill's direct debit with
    * extra texts): each with what came out. Not one paid on another account's card: what's made up for it is moved by hand. `catchUp`: the account tops up (exact), so the next payday sends the difference.
    */
   over: { row: BillRow; paid: Cents }[];
   catchUp: boolean;
-  /** Balance less what's still to come out and what's to move across, plus others' money still to come in. */
+  /** Balance less what's still to come out and what's to move across, plus others' money still to come in (`ahead`'s is in it). */
   spare: Cents;
   /**
    * The next payday's deposit and the bills it's for (the following period). `early`: those on the payday itself,
@@ -224,13 +230,16 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
   let left = balance - owed + waiting;
   for (const r of rows) if (r.status !== 'paid') { r.covered = left >= r.amount; left -= r.amount; }
   const nextPeriod = shiftPeriod(period, 1, s);
+  // Later bills whose money can have come by now (`BEFORE_BILL`), with someone's money here.
+  const later = paidBackDues(b, accountId, nextPeriod.start, addDays(today, BEFORE_BILL), today);
+  const ahead = later.filter((d) => later.some((x) => x.item === d.item && x.date === d.date && arrivedHere(x)));
   return {
     period, day: Math.round((Date.parse(today) - Date.parse(period.start)) / 86400000) + 1,
     rows, paid, toCome, deposit, balance, balanceSource: entered === undefined ? 'estimated' : 'entered',
     balanceKnown: entered !== undefined || !s.budgetStart || period.start >= s.budgetStart,
     toMove,
     moves: fed ? otherMoves(b, accountId, period.start, period.end, period.start, deposit, today).filter((m) => !backTxns.has(m.txn)) : [],
-    paidBack: back, waiting,
+    paidBack: back, waiting, ahead,
     over: rows.filter((r) => r.status === 'paid' && r.match?.txn && !r.match.shared && r.match.how === 'direct'
       && -r.match.txn.amount > r.amount && !sameAmount(-r.match.txn.amount, r.amount)).map((row) => ({ row, paid: -row.match!.txn!.amount })),
     catchUp: topsUp(b, accountId),

@@ -34,6 +34,16 @@ export function withPaidBack(r: BillRow, part: Part, dues: PaidBackDue[], today:
   ];
 }
 
+/** Others' money here for a later pay's shared bill (`keptAhead`), as the tracker bar's parts: one each, cut to what's kept. */
+export function aheadParts(dues: PaidBackDue[], kept: number): Part[] {
+  let left = kept;
+  return dues.map((d): Part => {
+    const value = Math.min(d.amount, left);
+    left -= value;
+    return { label: `${d.who} for ${d.item.name}`, value, ...theirs('here'), note: `in ${fmtShort(d.seen!.txn.date)}` };
+  });
+}
+
 /** Where one person's money for a bill is: "in Misc bills 1 Dec", "in Weekly allowance 1 Dec", "missing", "expected by 5 Jan". */
 function where(b: Budget, d: PaidBackDue, state: PaidBackState): string {
   if (d.seen) return `in ${accName(b, d.seen.accountId)} ${fmtShort(d.seen.txn.date)}`;
@@ -41,13 +51,14 @@ function where(b: Budget, d: PaidBackDue, state: PaidBackState): string {
 }
 
 /**
- * Each shared bill this pay, on the card: the whole bill, a thin bar of your share and each person's part, a line
- * each, and under it a flag for money that isn't in the account (came into another account: move it; not seen
- * with the bill a week away or past: missing).
+ * Each shared bill this pay, and a later one someone's money is here for already (`t.ahead`), on the card: the whole
+ * bill, a thin bar of your share and each person's part, a line each, and under it a flag for money that isn't in the
+ * account (came into another account: move it; not seen with the bill a week away or past: missing).
  */
 export function SharedBillCards({ budget, t, today, color }: { budget: Budget; t: BillTracker; today: ISODate; color: string }) {
-  const bills = sharedBills(t.paidBack, today);
-  const account = accName(budget, t.paidBack[0]?.item.accountId ?? '');
+  const dues = [...t.paidBack, ...t.ahead];
+  const bills = sharedBills(dues, today);
+  const account = accName(budget, dues[0]?.item.accountId ?? '');
   return (
     <>
       {bills.map((s) => (

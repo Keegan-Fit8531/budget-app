@@ -7,8 +7,8 @@ import { ownTransfer } from './transfers';
 // ---------------------------------------------------------------------------------------------
 // A shared cost (a phone bill with others' plans on it): its `amount` is the whole bill, and people pay you back their part
 // (`Item.paidBack`: Ana $40, Ben $30). Their money counts as coming into the cost's account for each
-// bill, so payday sends only your share. In before the pay its bill falls in, it's in the balance: the tracker
-// counts it toward that payday (Spare), which sends less by it, and the pay's costs still say your share (`plan.ts` → `dueShare`).
+// bill, so payday sends only your share. In before the pay its bill falls in, it's in the balance, so that payday sends less
+// by it; it's still theirs: the Accounts card keeps it out of Spare (`billTracker`'s `ahead`), and the pay's costs say your share (`plan.ts` → `dueShare`).
 // ---------------------------------------------------------------------------------------------
 
 /** How far before a bill someone's money can arrive for it, and after (people often pay back a week after they see the charge). */

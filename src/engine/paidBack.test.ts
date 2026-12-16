@@ -78,6 +78,26 @@ describe('a shared bill paid in full, with others paying back their part', () =>
     expect(balanceOn(b, 'bills', '2026-12-10', TODAY)).toBe(0);
   });
 
+  it('their money in early for the next pay’s bill is listed with it (`ahead`); payday sends the rest', () => {
+    // The bill on the 20th, first on 20 Dec (the 18 Dec pay). Ana's $40 came 1 Dec and is here with $60 of yours;
+    // Ben's $30 is still in Weekly allowance. The 18 Dec payday sends $200 − $100 here − Ben's $30 to come = $70.
+    const on20th = (moved = true) => {
+      const b = phone(10000);
+      b.items[0].start = '2026-12-20';
+      if (!moved) b.accountTransactions!.bills = [];
+      return b;
+    };
+    const b = on20th();
+    const t = billTracker(b, 'bills', TODAY);
+    expect(t.paidBack).toEqual([]);
+    expect(t.ahead.map((d) => [d.date, d.who, d.seen?.where])).toEqual([['2026-12-20', 'Ana', 'here'], ['2026-12-20', 'Ben', 'elsewhere']]);
+    expect(t.spare).toBe(10000);
+    expect(depositFor(b, 'bills', t.next.period, TODAY)).toBe(7000);
+    // Nobody's money here: nothing ahead. Three weeks or more before the bill: not looked for yet.
+    expect(billTracker(on20th(false), 'bills', TODAY).ahead).toEqual([]);
+    expect(billTracker(on20th(), 'bills', '2026-11-25').ahead).toEqual([]);
+  });
+
   it('a bank line counts for one bill only, and bills far ahead aren’t looked for', () => {
     const b = phone(17000);
     const dues = paidBackDues(b, 'bills', '2026-11-01', '2027-03-31', TODAY);

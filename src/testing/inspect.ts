@@ -12,6 +12,7 @@ import { periodContaining, shiftPeriod } from '../engine/periods';
 import { asideMaxSaved, asideSplit, hasSetAsides } from '../engine/setAside';
 import { categorizeTxn, shopMap } from '../features/insights/logic/spending';
 import { billChecks } from '../features/accounts/logic/billCheck';
+import { keptAhead } from '../features/accounts/logic/sharedBills';
 
 // A plain-text look at a budget the way the Accounts page sees it: what's in an account, what's spoken
 // for, each envelope and what counted against it, the next pays. For checking a change against the real
@@ -26,8 +27,9 @@ export function inspectAll(b: Budget, today: ISODate = todayISO()): string[] {
   for (const a of b.accounts.filter((x) => x.kind === 'bank' && !x.archived)) {
     const t = billTracker(b, a.id, today);
     const held = envelopeHeld(b, a.id, today);
+    const { kept } = keptAhead(t.ahead, t.spare - held);
     out.push(`${a.name} (${a.id}) · ${accountMode(b, a.id)} · allocated ${cash(t.deposit)} · ${t.balanceKnown ? `${cash(t.balance)} ${t.balanceSource}` : 'balance unknown'}`
-      + ` · to come ${cash(t.toCome)} · spare ${cash(t.spare - held)}${held ? ` (after ${cash(held)} in envelopes)` : ''}`);
+      + ` · to come ${cash(t.toCome)} · spare ${cash(t.spare - held - kept)}${held ? ` (after ${cash(held)} in envelopes)` : ''}${kept ? ` (after ${cash(kept)} paid back for a later bill)` : ''}`);
   }
   return out;
 }
@@ -39,10 +41,13 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
   const mine = shopMap(b);
   const t = billTracker(b, a.id, today);
   const held = envelopeHeld(b, a.id, today);
+  // Others' money here for a later pay's shared bill: theirs for it, so the page's Spare leaves it out (`keptAhead`).
+  const ahead = keptAhead(t.ahead, t.spare - held);
   const out = [
     `${a.name} (${a.id}${a.number ? `, ${a.number}` : ''}) · payday mode ${accountMode(b, a.id)} · today ${today} · this copy saved ${b.updatedAt ?? 'at an unknown time'}`,
     `Pay ${span(t.period.start, t.period.end)} · payday sent ${cash(t.deposit)}`,
-    `Balance ${t.balanceKnown ? `${cash(t.balance)} (${t.balanceSource})` : 'unknown'} · bills paid ${cash(t.paid)}, to come ${cash(t.toCome)} · spare after bills ${cash(t.spare)}`,
+    `Balance ${t.balanceKnown ? `${cash(t.balance)} (${t.balanceSource})` : 'unknown'} · bills paid ${cash(t.paid)}, to come ${cash(t.toCome)} · spare after bills ${cash(t.spare - ahead.kept)}`
+      + (ahead.kept ? ` (and ${cash(ahead.kept)} paid back for a later bill)` : ''),
   ];
   const accName = (id?: string) => b.accounts.find((x) => x.id === id)?.name ?? id ?? '?';
   // Each bill and debt payment this pay, and what the bank showed paid it (the key to most "why is it paid?" questions).
@@ -55,15 +60,16 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
   }
   if (hasSetAsides(b, a.id)) {
     // Money put aside (Haircut, WOF): what's after bills and envelopes, each up to its max; the rest is spare.
-    const after = Math.max(0, t.spare - held), max = asideMaxSaved(b, a.id, today);
+    const after = Math.max(0, t.spare - held - ahead.kept), max = asideMaxSaved(b, a.id, today);
     const kept = max !== undefined ? Math.min(after, max) : after;
     out.push(`  put aside ${asideSplit(b, a.id, kept, today).map((x) => `${x.item.name} ${cash(x.amount)}${x.item.maxSaved ? ` of max ${cash(x.item.maxSaved)}` : ''}`).join(', ') || 'nothing'}`
       + (max !== undefined ? ` · spare above the max ${cash(Math.max(0, after - max))}` : ''));
   }
   for (const m of t.toMove) out.push(`  to move ${cash(m.amount)} to ${accName(m.to)} for ${m.row.name}`);
-  // A shared bill's parts: whose money the bank shows for it, and where (`engine/paidBack.ts`).
-  for (const d of t.paidBack) {
-    out.push(`  paid back ${fmtShort(d.date)} ${d.item.name}: ${d.who} ${cash(d.amount)} · ${d.seen ? `${d.seen.where === 'here' ? 'here' : `in ${accName(d.seen.accountId)}`}: ${d.seen.txn.description} on ${fmtShort(d.seen.txn.date)}` : 'not seen'}`);
+  // A shared bill's parts: whose money the bank shows for it, and where (`engine/paidBack.ts`); a later pay's ("next pay") too
+  // when someone's money for it is here already.
+  for (const d of [...t.paidBack, ...t.ahead]) {
+    out.push(`  paid back ${fmtShort(d.date)}${d.date > t.period.end ? ' (next pay)' : ''} ${d.item.name}: ${d.who} ${cash(d.amount)} · ${d.seen ? `${d.seen.where === 'here' ? 'here' : `in ${accName(d.seen.accountId)}`}: ${d.seen.txn.description} on ${fmtShort(d.seen.txn.date)}` : 'not seen'}`);
   }
   const asks = billChecks(b, today).filter((c) => c.accountId === a.id);
   const answers = (c: (typeof asks)[number]) => [c.edit?.main && c.edit.label, c.apply?.label, c.skip, !c.edit?.main && c.edit?.label].filter(Boolean).join(' / ');
