@@ -19,7 +19,7 @@ Plain functions for accounts (no React).
 - `matchBills` is cached per budget object: in a test, change a `structuredClone` of the budget (as the store does), not the one you already checked, or you get the old answer.
 - A payment from another account only matches a bill when it's at least a quarter of the bill's size or less than 4× it (`r >= 0.25` in `engine/billMatch.ts`): a test with a $550 payment for a $101 bill won't match.
 - `asideSpends.ts` never counts money out without an answer (unlike envelope transfers): the real car fund has had wedding and card payments go out of it too.
-- A one-off cost changes the entered balance itself, so every projection drops by that much from then on.
+- A one-off cost here (`recordCost`: money already spent) changes the entered balance itself, so every projection drops by that much from then on. A cost set to One-off (`Item.frequency: 'once'`) is different: a bill still to come (`engine/balances/estimate.ts` → `unseenOneOffs`).
 - The bank connection and document reader also write balances and history (`services/bank/bank.ts`, `services/reader/apply.ts`) using these functions.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).
