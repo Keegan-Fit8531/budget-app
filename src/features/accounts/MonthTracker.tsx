@@ -1,18 +1,15 @@
 import type { ReactNode } from 'react';
-import { keepsBuffer } from '../../engine/balances/outflows';
-import { billTracker } from '../../engine/balances/billTracker';
-import { BUFFER_PAYS, bufferLine, potBuffer } from '../../engine/balances/buffer';
+import { bufferLine } from '../../engine/balances/buffer';
 import { fmtShort, ordinal, todayISO } from '../../core/dates';
 import { debtAdvice } from '../debts/logic/advice';
-import { accountEnvelopes, envelopeHeld, transferKey } from '../../engine/envelope';
+import { accountEnvelopes, transferKey } from '../../engine/envelope';
 import { EnvelopeDetails, EnvelopeSummary } from './EnvelopeCards';
 import { MovesSummary, OtherMoves, OverNotes, ToMoveNotes, paidHow } from './BankSeen';
 import { SharedBillCards, aheadParts, withPaidBack } from './PaidBackCards';
-import { keptAhead } from './logic/sharedBills';
-import { asideMaxes, asideSplit, hasSetAsides, isHeldInAccount } from '../../engine/setAside';
+import { accountStanding } from './logic/standing';
+import { asideSplit, isHeldInAccount } from '../../engine/setAside';
 import { AsideSpendsDetail, AsideSummary, asideColor } from './AsideCards';
 import { asideSpends } from './logic/asideSpends';
-import { asideNames } from '../../engine/rebalance';
 import { PALETTE, sameColor, tone } from '../../core/colors';
 import { cash } from '../../core/money';
 import type { Account, Budget } from '../../core/types';
@@ -44,58 +41,17 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   /** The card's other lists, as tabs after This pay: the next 6 pays (under Next pay), history, transactions. */
   more?: { next?: ReactNode; history?: ReactNode; bank?: ReactNode };
 }) {
-  const t = billTracker(budget, account.id, today);
+  // Where it stands (paid, to come, Spare / Short / Buffer / Put aside): `logic/standing.ts`, which the Planner adds up too.
+  const st = accountStanding(budget, account.id, today);
+  const { t, gasHeld, moveOut, aside, steady, names, maxAside, caps, rebuilding, earlyRows, early, keep, spareAmt,
+    overAsideMax, asideHeld, short, pot, bufferFor, bufferShort, bufferShown, morningShort, spareNext, tileNote } = st;
+  const leftAmount = st.amount, leftLabel = st.label;
   const toCome = t.rows.filter((r) => r.status !== 'paid');
   const paid = t.rows.filter((r) => r.status === 'paid');
   const total = t.paid + t.toCome;
   const envelopes = accountEnvelopes(budget, account.id, today);
-  // Unspent envelope budget (Gas left this pay, Food left this week) is assumed spent — reserved until it resets.
-  const gasHeld = envelopeHeld(budget, account.id, today);
-  // After bills and reserved gas: negative = short for this pay + this pay's gas.
-  const afterReserved = t.spare - gasHeld;
-  // Bills paid on another account's card: their money is still here, waiting to be moved across.
-  const moveOut = t.toMove.reduce((s, m) => s + m.amount, 0);
-  // A steady account (e.g. rent) builds a buffer for pays with an extra week; what's left isn't spare.
-  // Money put aside here (a car fund: WOF, tyres) builds up until it's needed; it isn't spare either —
-  // unless every set-aside has a max (Haircut $60) and the account is already over it.
-  const aside = hasSetAsides(budget, account.id);
   const paysBills = budget.items.some((i) => i.accountId === account.id && !isHeldInAccount(i));
-  const steady = !aside && keepsBuffer(budget, account.id);
-  const names = aside ? asideNames(budget, account.id) : '';
-  // Below its max after money was spent on it (Haircut $0 the day it's paid): building back up, a pay at a time.
-  const caps = aside ? asideMaxes(budget, account.id, today) : undefined;
-  const maxAside = caps?.now, rebuilding = !!caps && caps.now < caps.full;
-  // The next payday's bills come out that morning, before its pay is in, so what's left pays them first, like this
-  // pay's (a Steady account's Buffer counts them itself). Counted as spare, a payday's internet bill read as money to move out.
-  const earlyRows = steady ? [] : t.next.early;
-  const early = earlyRows.reduce((s, r) => s + r.amount, 0);
-  // Others' money here for a later pay's shared bill is theirs for it, not spare (a Steady account's Buffer counts it itself).
-  const keep = keptAhead(steady ? [] : t.ahead, afterReserved - early);
-  const spareAmt = Math.max(0, afterReserved - early - keep.kept);
-  const overAsideMax = maxAside !== undefined && spareAmt > maxAside;
-  const asideHeld = maxAside !== undefined ? Math.min(spareAmt, maxAside) : spareAmt;
-  const short = afterReserved < 0;
-  // Steady: "Buffer" is what later pays need of what's left after this pay's bills (and gas), as a running
-  // balance (`engine/balances/buffer.ts`). More than is left: short by that much, for a later pay.
-  const pot = steady && !short ? potBuffer(budget, account.id, t.period, spareAmt, BUFFER_PAYS, today) : undefined;
-  const bufferFor = pot && pot.buffer > 0 ? pot.lowest : undefined;
-  const bufferShort = pot && pot.free < 0 ? -pot.free : undefined;
-  const bufferShown = bufferFor && bufferShort === undefined ? pot!.buffer : undefined;
-  const morningShort = !short && afterReserved < early ? early - afterReserved : undefined;
   const nextDay = fmtShort(t.next.period.start);
-  const leftAmount = short ? Math.abs(afterReserved)
-    : bufferShort !== undefined ? bufferShort
-    : morningShort !== undefined ? morningShort
-    : overAsideMax ? spareAmt - maxAside!
-    : aside && maxAside !== undefined ? asideHeld
-    : bufferShown !== undefined ? bufferShown
-    : spareAmt;
-  const leftLabel = short || bufferShort !== undefined || morningShort !== undefined ? 'Short'
-    : overAsideMax ? 'Spare'
-    : aside ? 'Put aside'
-    : bufferShown !== undefined ? 'Buffer'
-    : steady ? 'Ends'
-    : 'Spare';
   const envNames = envelopes.map((e) => e.item.name).join(' and ');
   // Only envelopes here (no bills, nothing to move): their lines say it all, so no bar or figures.
   const envOnly = envelopes.length > 0 && total === 0 && moveOut === 0;
@@ -111,27 +67,13 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
     : gasHeld > 0 ? `after bills and ${envNames}`
     : steady ? 'this pay after bills'
     : 'this pay after bills';
-  // An exact account that tops up (Misc bills): what's spare stays for the next pay, whose payday sends that much less.
-  // Said on the tile, or a bill moved to the next pay (its money sent already) reads as money to spend.
-  const spareNext = leftLabel === 'Spare' && t.catchUp && leftAmount > 0;
   // Behind Details: what stays for the next pay (spare, others' money kept for a later bill) and what payday sends on top.
   const kept = keep.kept ? `${cash(keep.kept)} paid back for ${[...new Set(keep.dues.map((d) => d.item.name))].join(' and ')}` : '';
   const stays = [spareNext && 'Spare', t.catchUp && kept && `${spareNext ? 'the' : 'The'} ${kept}`].filter(Boolean);
   const staysNote = stays.length ? `${stays.join(' and ')} ${stays.length > 1 ? 'stay' : 'stays'} here for the next pay: payday on ${nextDay}`
     + ` sends ${cash(t.next.deposit)} on top of ${stays.length > 1 ? 'them' : 'it'}.` : undefined;
-  // The figure tiles are narrow on a phone: a short note there, the full one behind Details.
-  const namesShort = names.length <= 18 ? names : 'later costs';
-  const tileNote = short ? (gasHeld > 0 ? 'after envelopes' : 'after bills')
-    : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
-    : morningShort !== undefined ? `for ${nextDay}`
-    : spareNext ? `toward ${nextDay}`
-    : overAsideMax ? (rebuilding ? 'not put aside' : 'above the max')
-    : aside ? `for ${namesShort}`
-    : bufferShown !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
-    : gasHeld > 0 ? 'after envelopes'
-    : 'after bills';
   // What the put-aside money is for, in full, when the tile couldn't say it all.
-  const asideNote = aside && (namesShort !== names || maxAside !== undefined) && !overAsideMax
+  const asideNote = aside && (names.length > 18 || maxAside !== undefined) && !overAsideMax
     ? <p className="small muted">Put aside for {names}{maxAside !== undefined ? `, up to ${cash(maxAside)}` : ''}.</p>
     : null;
   const color = tone(account.color);

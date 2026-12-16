@@ -16,7 +16,10 @@ import { modesChangedIn, rememberModes, takeModes } from './logic/modeMemory';
 import { leftShare, payParts, plannerFigures, type LastBalance } from './logic/plannerFigures';
 import { PayBand } from './PayBand';
 import { PayModal } from './PayModal';
-import { todayISO } from '../../core/dates';
+import { SoFarDetail, soFarBand } from './SoFar';
+import { paySoFar } from './logic/soFar';
+import { Disclosure } from '../../ui/components';
+import { fmtShort, todayISO } from '../../core/dates';
 import { cash, moneyParts } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Cents } from '../../core/types';
@@ -62,6 +65,14 @@ export function PlannerPage() {
   const undoHere = optUndo?.periodStart === period.start ? optUndo : null;
   const canReset = adjustments.length > 0 || modesChangedIn(period.start);
   const balanceOffered = !avg && known && !autoHere && needsBalance;
+  // The pay you're in, once payday has split it: the top card says where you stand now (logic/soFar.ts), with payday's plan behind a tap.
+  const now = useMemo(() => (!avg && isCurrent && fig.paydayEnded ? paySoFar(budget, today) : null), [avg, isCurrent, fig.paydayEnded, budget, today]);
+  const band = now ? soFarBand(now) : null;
+  // Payday's split cards can't take a change now, so only one you made yourself is spoken about (to make as a transfer).
+  const showBalance = !avg && known && (now ? byHand.length > 0 : autoHere ? plan.leftover < 0 : needsBalance || byHand.length > 0);
+  // Balance this pay changes what payday sends, so it's not offered once payday has sent it: the moves in So far cover what's short.
+  const askBalance = needsBalance && !now;
+  const share = !avg && known ? leftShare(leftover, v(plan.pay)) : 0;
 
   /** Set (or with null, remove: back to auto) an account's amount for this pay only. */
   function setThisPay(id: string, amount: Cents | null) {
@@ -88,27 +99,38 @@ export function PlannerPage() {
     if (optUndo?.periodStart === period.start) { clearOptimiseUndo(); setOptUndo(null); }
   }
 
-
+  // One bar of the groups; Insights has them against the budgeting rule, and by account.
+  const whereBar = (
+    <div className="stack gap-8">
+      <div className="between">
+        <span className="small muted">{split ? `Where this pay goes, per ${mode}` : mode === 'month' ? 'Where pay goes, per month' : mode === 'year' ? 'Where pay goes over a year' : 'Where this pay goes'}</span>
+        <a href="#/insights" className="btn small ghost">Insights</a>
+      </div>
+      <PartsBar parts={payParts(slices, known ? leftover : 0)} label="Where this pay goes, by group, and what's left" keyed />
+    </div>
+  );
 
   return (
     <>
       <PayNav><ViewModes /></PayNav>
 
       {/* One card: the payday band (what's left and its share of the pay; the pay, its edit button and what's budgeted),
-          then where the pay goes, anything to do and What's different (PayBand.tsx, pages.css → Planner). */}
+          then where the pay goes, anything to do and What's different (PayBand.tsx, pages.css → Planner).
+          The pay you're in, after payday: what's spare now and the days left instead, then So far (SoFar.tsx). */}
       <section className="card stack gap-16 planner-hero">
         <PayBand
-          label={!known ? 'Total budgeted' : split
+          label={band ? band.label : !known ? 'Total budgeted' : split
             ? `Left after plan, per ${mode} · this pay's ${period.days} days are ${(period.days / spanDays).toFixed(1)} ${mode}s`
             : mode === 'month' ? 'Left after plan, per month (average of the next 12 pays)'
             : mode === 'year' ? 'Left after plan over the next 12 pays'
             : 'Left after your plan'}
-          main={known ? parts.main : splitParts.main} cents={known ? parts.cents : splitParts.cents}
+          main={band ? band.main : known ? parts.main : splitParts.main} cents={band ? band.cents : known ? parts.cents : splitParts.cents}
           // Short: the big number says by how much, so this is the one thing to do (or nothing, when the box
           // below offers Balance this pay). Insights shows where the pay goes against the budgeting rule.
-          note={!known ? <span className="pay-band-label">Add your pay to see what’s left.</span>
+          note={now ? <span className="pay-band-label">After what’s still to come before payday</span>
+            : !known ? <span className="pay-band-label">Add your pay to see what’s left.</span>
             : plan.leftover < 0 && !balanceOffered && <a href="#/insights" className="btn small" style={{ alignSelf: 'flex-start' }}>See what to cut</a>}
-          used={!avg && undoHere && (
+          used={!avg && !now && undoHere && (
             <div className="stack gap-8">
               <p className="pay-band-label">Put to work ({undoHere.label}).</p>
               <span className="row gap-8">
@@ -117,37 +139,39 @@ export function PlannerPage() {
               </span>
             </div>
           )}
-          share={!avg && known ? leftShare(leftover, v(plan.pay)) : 0}
-          budgeted={cash(totalBudgeted)}
+          ring={band ? band.ring : share > 0 ? { value: share / 100, big: `${share}%`, small: 'of pay', label: `${share}% of the pay left` } : undefined}
+          second={band ? band.next : { label: 'Budgeted', value: cash(totalBudgeted) }}
           payLabel={plan.payIsActual ? 'Pay received' : estimated ? 'Expected pay' : 'Pay'} pay={known ? cash(v(plan.pay)) : 'Not in yet'}
           onEdit={() => setPayOpen(true)} />
 
-        {/* One bar of the groups; Insights has them against the budgeting rule, and by account. */}
-        <div className="stack gap-8">
-          <div className="between">
-            <span className="small muted">{split ? `Where this pay goes, per ${mode}` : mode === 'month' ? 'Where pay goes, per month' : mode === 'year' ? 'Where pay goes over a year' : 'Where this pay goes'}</span>
-            <a href="#/insights" className="btn small ghost">Insights</a>
-          </div>
-          <PartsBar parts={payParts(slices, known ? leftover : 0)} label="Where this pay goes, by group, and what's left" keyed />
-        </div>
+        {/* The pay you're in: bills paid and to come, and what's short with the move that covers it; payday's plan behind a tap. */}
+        {now && <SoFarDetail now={now} />}
+        {now ? (
+          <Disclosure ruled wide title="Payday's plan" meta={`${cash(plan.leftover)} left`} storageKey="paydays.planner.plan">
+            <div className="stack gap-8">
+              <span className="small muted">Payday sent {cash(totalBudgeted)} on {fmtShort(period.start)}, leaving {cash(plan.leftover)}{share > 0 ? ` (${share}% of the pay)` : ''}.</span>
+              {whereBar}
+            </div>
+          </Disclosure>
+        ) : whereBar}
 
         {/* Balancing is automatic, so it only speaks up when there's something left to do. */}
-        {!avg && known && (autoHere ? plan.leftover < 0 : needsBalance || byHand.length > 0) && (
+        {showBalance && (
           <div className={`${autoHere || plan.leftover < 0 ? 'alert' : 'tip'} small stack gap-8`} role="status">
             <span>
               {autoHere
                 ? <><b>Every safe trim has been made.</b> The rest needs a bigger change, like lower rent or bills.</>
-                : needsBalance
+                : askBalance
                   ? <><b>{adjustments.length ? 'Needs re-balancing' : 'Not balanced yet'}.</b> {notBalancedWhy}{shortAccounts.length ? ` ${shortAccounts.map((x) => `${x.name} needs ${cash(x.short)} more`).join(' and ')}.` : ''}</>
                   : passedNote ?? 'Adjusted by hand for this pay.'}
             </span>
-            {!autoHere && (needsBalance || canReset) && (
+            {!autoHere && (askBalance || canReset) && (
               <span className="row wrap gap-8">
-                {needsBalance && <button className="btn small primary" onClick={balanceThisPay}>{adjustments.length ? 'Re-balance' : 'Balance this pay'}</button>}
+                {askBalance && <button className="btn small primary" onClick={balanceThisPay}>{adjustments.length ? 'Re-balance' : 'Balance this pay'}</button>}
                 {canReset && <button className="btn small" onClick={resetToDefaults}>Reset to defaults</button>}
               </span>
             )}
-            {!autoHere && needsBalance && passedNote && <span>{passedNote}</span>}
+            {!autoHere && askBalance && passedNote && <span>{passedNote}</span>}
           </div>
         )}
 
@@ -158,7 +182,7 @@ export function PlannerPage() {
         )}
       </section>
 
-      {!avg && <ShortAlert budget={budget} shorts={shorts} period={period} />}
+      {!avg && !now && <ShortAlert budget={budget} shorts={shorts} period={period} />}
 
       <section className="stack gap-12">
         <div className="card-head">
