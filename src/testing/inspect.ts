@@ -13,6 +13,7 @@ import { asideMaxSaved, asideSplit, hasSetAsides } from '../engine/setAside';
 import { categorizeTxn, shopMap } from '../features/insights/logic/spending';
 import { billChecks } from '../features/accounts/logic/billCheck';
 import { keptAhead } from '../features/accounts/logic/sharedBills';
+import { paySoFar } from '../features/planner/logic/soFar';
 
 // A plain-text look at a budget the way the Accounts page sees it: what's in an account, what's spoken
 // for, each envelope and what counted against it, the next pays. For checking a change against the real
@@ -30,6 +31,14 @@ export function inspectAll(b: Budget, today: ISODate = todayISO()): string[] {
     const { kept } = keptAhead(t.ahead, t.spare - held);
     out.push(`${a.name} (${a.id}) · ${accountMode(b, a.id)} · allocated ${cash(t.deposit)} · ${t.balanceKnown ? `${cash(t.balance)} ${t.balanceSource}` : 'balance unknown'}`
       + ` · to come ${cash(t.toCome)} · spare ${cash(t.spare - held - kept)}${held ? ` (after ${cash(held)} in envelopes)` : ''}${kept ? ` (after ${cash(kept)} paid back for a later bill)` : ''}`);
+  }
+  // The Planner's top card for the pay you're in (after payday): Accounts' Spare and Short tiles added up, and the moves it suggests.
+  const now = paySoFar(b, today);
+  out.push('', `Planner, so far: ${now.spare < 0 ? 'short' : 'spare'} ${cash(Math.abs(now.spare))} across ${now.accounts.length} accounts`
+    + ` (${now.accounts.map((x) => `${x.account.name} ${x.standing.label} ${cash(x.standing.amount)} ${x.standing.tileNote}`).join('; ')})`
+    + ` · bills paid ${cash(now.paid)}, to come ${cash(now.toCome)} · ${now.daysLeft} days to payday`);
+  for (const f of now.fixes) {
+    out.push(`  ${f.account.name} short ${cash(f.short)}: move ${f.moves.map((m) => `${cash(m.amount)} from ${m.from.name}`).join(', ') || 'nothing'}${f.unmet ? `, ${cash(f.unmet)} not spare anywhere` : ''}`);
   }
   return out;
 }

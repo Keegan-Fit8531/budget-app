@@ -12,6 +12,7 @@ Plain functions for accounts (no React).
 - `asideSpends.test.ts`: the above.
 - `moneyFlow.ts`: `lastMonthFlow`, money out and in over 30 days for a card that isn't planned around (the pay account's): Spent leaves out money moved to your own accounts (`engine/transfers.ts`). `moneyFlow.test.ts`.
 - `sharedBills.ts`: a shared bill on the card (`engine/paidBack.ts`): `sharedBills` (each bill's whole amount, your share, each person's state: here / moved / missing once the bill is `FLAG_DAYS` (7) away / expected), `paidBackState`, `keptAhead` (others' money here for a later pay's bill, kept out of Spare up to what's left: never makes the account short). `sharedBills.test.ts`.
+- `standing.ts`: `accountStanding`, where an account stands this pay (`billTracker` plus envelopes, money put aside, a Steady Buffer, payday morning's bills, others' money for a later bill): `label` and `amount` are its third tile (Spare / Short / Buffer / Put aside / Ends), with `tileNote`. `MonthTracker.tsx` draws it; the Planner's So far adds it up.
 - `paydayModes.ts`: the labels and hints for the payday-amount choice (fixed / exact / steady / build up): `PAYDAY_MODE_LABEL`, `PAYDAY_MODE_HINT`.
 
 ## Watch out for
