@@ -87,6 +87,24 @@ export function paydayCards(b: Budget, plan: PeriodPlan): AccountPlan[] {
   });
 }
 
+/**
+ * Your own money in an account that tops up (Misc bills) on its payday, before pay is in: Accounts' Spare (`accountStanding`),
+ * plus what the pay before kept for that morning's bills (in this pay's `need`). Payday sends the pay's costs (`need`: a shared
+ * bill at your share) and the next payday's morning bills (`early`) less it: "$180 of bills + $50 on 19 Jan − $60 already
+ * there". Leave `early` out and this falls short of Spare by it. Below $0: short then, and payday makes it up. From `usual`,
+ * so changing this pay's amount doesn't move it.
+ */
+export const alreadyThere = (a: AccountPlan): Cents => a.need + (a.early ?? 0) - (a.usual ?? a.funded);
+
+/** That sum in one line, under "Payday sends" (`PaydayCard`); undefined when payday sends just the pay's costs. */
+export function topUpSum(a: AccountPlan, p: Period): string | undefined {
+  const there = alreadyThere(a), early = a.early ?? 0;
+  if (there === 0 && early <= 0) return undefined;
+  const whole = (c: Cents) => cash(c, { whole: true });
+  return [`${whole(a.need)} of bills`, early > 0 && `+ ${whole(early)} on ${fmtShort(p.nextPayday)}`,
+    there > 0 && `− ${whole(there)} already there`, there < 0 && `+ ${whole(-there)} short on ${fmtShort(p.start)}`].filter(Boolean).join(' ');
+}
+
 export interface Slice { label: string; color: string; value: Cents }
 
 /**
