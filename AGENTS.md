@@ -155,7 +155,7 @@ npm run uses -- envelopeHeld   # every file and line that uses a name (or a file
 ```
 
 Edit code with the Edit and Write tools, not a Python or sed heredoc in Bash: a heredoc holding JS (`delete x[k]`, `${…}`) can be refused by Claude Code's removal check.
-To check a new test catches the bug, run it with the fix set aside: `git stash push <file>`, run, `git stash pop`.
+To check a new test catches the bug, run it with the fix set aside, before committing it: `git stash push <file>`, run, `git stash pop`.
 
 ## Other sessions change `main` too
 

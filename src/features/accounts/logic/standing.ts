@@ -42,7 +42,8 @@ export interface Standing {
   keep: ReturnType<typeof keptAhead>;
   /**
    * What's left after this pay's bills from the account's own money, without others' money still to come for a shared bill
-   * (`t.waiting`). $0 or more: it pays every bill until theirs comes, so their part isn't flagged short (`sharedBills.ts`).
+   * (`t.waiting`); payday's deposit not in yet is your own (`t.pending`), so it counts. $0 or more: it pays every bill until
+   * theirs comes, so their part isn't flagged short (`sharedBills.ts`).
    */
   ownLeft: Cents;
   spareAmt: Cents;

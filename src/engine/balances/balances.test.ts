@@ -7,6 +7,7 @@ import { addDays } from '../../core/dates';
 import { periodContaining, shiftPeriod } from '../periods';
 import { balancePay } from '../rebalance';
 import { setBalance } from '../../features/accounts/logic/history';
+import { accountStanding } from '../../features/accounts/logic/standing';
 import { applyBank } from '../../services/bank/bank';
 import { budget } from '../../testing/fixtures';
 
@@ -178,6 +179,20 @@ describe('payday morning before the deposit lands', () => {
     expect(t.rows.every((r) => r.covered)).toBe(true);
     // The day after, the balance rolls forward with the deposit in it: the same spare.
     expect(billTracker(b, 'rent', '2026-11-20').spare).toBe(63929);
+  });
+
+  it('a shared bill isn’t flagged short while payday’s money is on its way', () => {
+    // Bills: $300 fixed, $60 in it synced on payday; Phone $200 on the 25th, Ana's $50 of it not in yet.
+    const b = budget();
+    b.accounts.push({ id: 'bills', name: 'Bills', kind: 'bank', color: '#000', groupId: 'needs' });
+    b.split.push({ accountId: 'bills', amount: 30000, mode: 'fixed' });
+    b.items.push({ id: 'phone', name: 'Phone', amount: 20000, frequency: 'monthly', start: '2026-01-25', accountId: 'bills', paidBack: [{ who: 'Ana', amount: 5000 }] });
+    setBalance(b, 'bills', 6000, '2026-11-18', 'h1');
+    setBalance(b, 'bills', 6000, '2026-11-19', 'h2');
+    const st = accountStanding(b, 'bills', '2026-11-19');
+    expect([st.t.waiting, st.t.pending, st.t.spare]).toEqual([5000, 30000, 21000]);
+    // $60 + payday's $300 − the $200 bill: its own money pays it until Ana's comes, so her part isn't red.
+    expect(st.ownLeft).toBe(16000);
   });
 
   it('a first balance typed in on payday is taken as it is: no earlier reading shows the deposit missing', () => {
