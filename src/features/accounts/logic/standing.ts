@@ -40,6 +40,11 @@ export interface Standing {
   early: Cents;
   /** Others' money here for a later pay's shared bill (`keptAhead`). */
   keep: ReturnType<typeof keptAhead>;
+  /**
+   * What's left after this pay's bills from the account's own money, without others' money still to come for a shared bill
+   * (`t.waiting`). $0 or more: it pays every bill until theirs comes, so their part isn't flagged short (`sharedBills.ts`).
+   */
+  ownLeft: Cents;
   spareAmt: Cents;
   overAsideMax: boolean;
   asideHeld: Cents;
@@ -78,6 +83,7 @@ export function accountStanding(budget: Budget, accountId: string, today: ISODat
   // Others' money here for a later pay's shared bill is theirs for it, not spare (a Steady account's Buffer counts it itself).
   const keep = keptAhead(steady ? [] : t.ahead, afterReserved - early);
   const spareAmt = Math.max(0, afterReserved - early - keep.kept);
+  const ownLeft = afterReserved - early - keep.kept - t.waiting;
   const overAsideMax = maxAside !== undefined && spareAmt > maxAside;
   const asideHeld = maxAside !== undefined ? Math.min(spareAmt, maxAside) : spareAmt;
   const short = afterReserved < 0;
@@ -117,7 +123,7 @@ export function accountStanding(budget: Budget, accountId: string, today: ISODat
     : gasHeld > 0 ? 'after envelopes'
     : 'after bills';
   return {
-    t, gasHeld, afterReserved, moveOut, aside, names, steady, maxAside, caps, rebuilding, earlyRows, early, keep, spareAmt,
+    t, gasHeld, afterReserved, moveOut, aside, names, steady, maxAside, caps, rebuilding, earlyRows, early, keep, ownLeft, spareAmt,
     overAsideMax, asideHeld, short, pot, bufferFor, bufferShort, bufferShown, morningShort, label, amount, tileNote, spareNext,
   };
 }

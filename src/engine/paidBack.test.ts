@@ -3,7 +3,7 @@ import { billTracker } from './balances/billTracker';
 import { balanceOn } from './balances/estimate';
 import { bills, exactNeed } from './balances/outflows';
 import { depositFor } from './balances/deposits';
-import { paidBackDues, yourShare } from './paidBack';
+import { paidBackDues, sentKey, yourShare } from './paidBack';
 import { dueShare, planFor } from './plan';
 import { periodContaining, shiftPeriod } from './periods';
 import { repairBudget } from '../core/repair';
@@ -114,7 +114,8 @@ describe('a shared bill paid in full, with others paying back their part', () =>
 });
 
 describe('their money on its way: paid into Weekly allowance, then moved on to Misc bills', () => {
-  // A $105 streaming plan on the 23rd, $35 each from Ana and Ben (the same amount, so only the money can tell them apart).
+  // A $105 streaming plan on the 23rd, $35 each from Ana and Ben: the same amount, and "Ana" isn't on "A Smith Streamo", so which
+  // payment is whose is a guess. A test that needs to know names them as the bank shows them ("A Smith (Ana)").
   const stream = (weekly: Txn[], bills: Txn[], today: string) => billsBudget(
     [{ name: 'Streamo', amount: 10500, start: '2026-01-23', paidBack: [{ who: 'Ana', amount: 3500 }, { who: 'Ben', amount: 3500 }] }],
     { weekly, bills }, 0, today);
@@ -137,6 +138,30 @@ describe('their money on its way: paid into Weekly allowance, then moved on to M
     const b = stream([inFrom('2026-11-28', 3500, 'B Jones Streamo')], [billTxns.fromWeekly('2026-11-28', 3500)], '2026-11-29');
     b.items[0].paidBack = [{ who: 'A Smith (Ana)', amount: 3500 }, { who: 'B Jones (Ben)', amount: 3500 }];
     expect(paidBackDues(b, 'bills', '2026-11-19', '2026-12-17', '2026-11-29').map((d) => [d.who, d.seen?.where])).toEqual([['A Smith (Ana)', undefined], ['B Jones (Ben)', 'here']]);
+  });
+
+  it('someone who pays after the bill: the next bill’s part is due by their usual day (the latest of their last few)', () => {
+    // Streamo on the 23rd: Ana paid 9 days after October's and 5 after November's; Ben 7 after both.
+    const paid = [inFrom('2026-10-30', 3500, 'B Jones Streamo'), inFrom('2026-11-01', 3500, 'A Smith Streamo'),
+      inFrom('2026-11-28', 3500, 'A Smith Streamo'), inFrom('2026-11-30', 3500, 'B Jones Streamo')];
+    const b = stream(paid, paid.map((t) => billTxns.fromWeekly(t.date, 3500)), '2026-12-18');
+    b.items[0].paidBack = [{ who: 'A Smith (Ana)', amount: 3500 }, { who: 'B Jones (Ben)', amount: 3500 }];
+    const dec = paidBackDues(b, 'bills', '2026-12-18', '2027-01-17', '2026-12-18');
+    expect(dec.map((d) => [d.seen, d.usual])).toEqual([[undefined, '2027-01-01'], [undefined, '2026-12-30']]);
+  });
+
+  it('paid well before the bill (18 days, like a phone bill paid on the 1st): no usual day after it', () => {
+    const b = stream([inFrom('2026-11-05', 3500, 'A Smith Streamo')], [billTxns.fromWeekly('2026-11-05', 3500)], '2026-12-18');
+    expect(paidBackDues(b, 'bills', '2026-12-18', '2027-01-17', '2026-12-18')[0].usual).toBeUndefined();
+  });
+
+  it('“It’s been sent”: kept with the bill check’s answers, and still counted as coming in until the bank shows it', () => {
+    const b = stream([], [], '2026-12-24');
+    const [ana] = paidBackDues(b, 'bills', '2026-12-18', '2027-01-17', '2026-12-24');
+    b.billChecks = { [sentKey(ana)]: '2026-12-24' };
+    const after = structuredClone(b);
+    expect(paidBackDues(after, 'bills', '2026-12-18', '2027-01-17', '2026-12-24').map((d) => d.sent)).toEqual(['2026-12-24', undefined]);
+    expect(billTracker(after, 'bills', '2026-12-24').waiting).toBe(7000);
   });
 
   it('moved on after the bill’s window: it’s here, and the next bill doesn’t count it again', () => {

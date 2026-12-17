@@ -1,4 +1,4 @@
-import { addDays, todayISO, type ISODate } from '../core/dates';
+import { addDays, diffDays, todayISO, type ISODate } from '../core/dates';
 import type { Budget, Cents, Item, PaidBack, Txn } from '../core/types';
 import { itemDates } from './occurrences';
 import { txnsIn } from './envelopeMatch';
@@ -26,6 +26,10 @@ export interface PaidBackDue {
   amount: Cents;
   /** Where the bank shows it: in the bill's account (`here`, sent or moved there), or still in another account. */
   seen?: { where: 'here' | 'elsewhere'; accountId: string; txn: Txn };
+  /** Not seen yet, from someone who pays after the bill: the day it's usually in by (`usualDay`). */
+  usual?: ISODate;
+  /** Not seen yet, but you said it's been sent (`sentKey`): the day you said so. Still counted as coming in. */
+  sent?: ISODate;
 }
 
 export const paidBackTotal = (item: Item): Cents => (item.paidBack ?? []).reduce((t, p) => t + p.amount, 0);
@@ -98,6 +102,26 @@ function matchItem(b: Budget, item: Item, today: ISODate, into: Map<string, Seen
   }
 }
 
+/** How many of someone's last bills say when their money usually comes. */
+const HABIT_BILLS = 3;
+
+/**
+ * When someone who pays back after the bill usually has it in by, for this bill: as many days after it as the latest of
+ * their last `HABIT_BILLS` (Ana sends Streamo's money a week after the charge). None for someone who pays before the bill.
+ */
+function usualDay(b: Budget, item: Item, date: ISODate, i: number, today: ISODate): ISODate | undefined {
+  const before = itemDates(item, addDays(today, -120), addDays(date, -1), b.settings).slice(-HABIT_BILLS);
+  const after = before.map((d) => { const s = seenFor(b, item, d, i, today); return s ? diffDays(d, s.txn.date) : 0; });
+  const late = Math.min(Math.max(0, ...after), AFTER_BILL);
+  return late > 0 ? addDays(date, late) : undefined;
+}
+
+/**
+ * Your answer that someone's part of one bill has been sent, though the bank doesn't show it yet (Accounts: "Ana's sent it"),
+ * in `budget.billChecks` like the bill check's answers (`engine/billMatch.ts` → `checkKey`; listed with Undo by `answeredChecks`).
+ */
+export const sentKey = (d: { item: Item; date: ISODate; who: string }): string => `back|${d.item.id}|${d.date}|${d.who}`;
+
 /** Their name on a bank line: a word of it, 3 letters or more ("A Smith (Ana)" on "A Smith Streamo"). */
 function nameOn(who: string, t: Txn): boolean {
   const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
@@ -112,7 +136,11 @@ export function paidBackDues(b: Budget, accountId: string, from: ISODate, to: IS
   for (const item of b.items) {
     if (item.accountId !== accountId || !item.paidBack?.length) continue;
     for (const date of itemDates(item, from, to, b.settings)) {
-      item.paidBack.forEach((p, i) => out.push({ item, date, who: p.who, amount: p.amount, seen: seenFor(b, item, date, i, today) }));
+      item.paidBack.forEach((p, i) => {
+        const d: PaidBackDue = { item, date, who: p.who, amount: p.amount, seen: seenFor(b, item, date, i, today) };
+        if (!d.seen) Object.assign(d, { usual: usualDay(b, item, date, i, today), sent: b.billChecks?.[sentKey(d)] });
+        out.push(d);
+      });
     }
   }
   return out;
