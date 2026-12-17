@@ -294,6 +294,10 @@ export function answeredChecks(b: Budget, today: ISODate = todayISO()): Answered
         title: kind === 'paid' ? `${named(id)} ${fmtShort(v)}: you said it's been paid` : `${named(id)} ${fmtShort(v)}: kept in ${where?.name ?? 'its account'}`,
         undo: drop([key]),
       });
+    } else if (kind === 'back') {
+      // Someone's part of a shared bill you said was sent (`engine/paidBack.ts` → `sentKey`: back|item|date|who).
+      const who = key.split('|').slice(3).join('|');
+      out.push({ key, on, accountId: item?.accountId, title: `${named(id)} ${fmtShort(v)}: you said ${who} sent their part`, undo: drop([key]) });
     } else if (kind === 'day' || kind === 'amount' || kind === 'shared') {
       const what = kind === 'day' ? 'which day it comes out' : kind === 'amount' ? 'its amount' : "whether it's shared";
       out.push({ key, on, accountId: item?.accountId, title: `${named(id)}: ${what}`, undo: drop([key]) });

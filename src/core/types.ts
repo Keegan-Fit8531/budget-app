@@ -341,7 +341,7 @@ export interface Budget {
    * Your answers to the bill check (Accounts, after a bank sync), by `engine/billMatch.ts` → `checkKey`,
    * with the day you answered: `move|item|date` (paid on another account's card, but no need to move
    * money back), `paid|item|date` (paid, though the bank doesn't show it), `day|item|19` / `amount|item|cents`
-   * (a suggested change you said no to).
+   * (a suggested change you said no to), `back|item|date|who` (their part of a shared bill sent: `engine/paidBack.ts` → `sentKey`).
    */
   billChecks?: Record<string, ISODate>;
   /** This month's insights: one per pay cycle, by its payday (see review.ts), newest first. */

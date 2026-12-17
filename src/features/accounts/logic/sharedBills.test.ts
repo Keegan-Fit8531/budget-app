@@ -11,19 +11,33 @@ const dues: PaidBackDue[] = [
   { item, date: '2026-12-05', who: 'Ben', amount: 3000, seen: { where: 'elsewhere', accountId: 'weekly', txn: txn(3000) } },
   { item, date: '2026-12-05', who: 'Cal', amount: 2000 },
 ];
+const people = (ds: PaidBackDue[], today: string, own: number) => sharedBills(ds, today, own)[0].people.map((p) => [p.due.who, p.state, p.flag]);
 
 describe('a shared bill on the card', () => {
   it('splits the bill into your share and each person’s part, and flags what isn’t in the account', () => {
-    const [s] = sharedBills(dues, '2026-12-03');
+    const [s] = sharedBills(dues, '2026-12-03', -1000);
     expect([s.total, s.yours]).toEqual([20000, 11000]);
-    expect(s.people.map((p) => [p.due.who, p.state])).toEqual([['Ana', 'here'], ['Ben', 'moved'], ['Cal', 'missing']]);
-    expect(s.flagged).toBe(5000);
+    expect(people(dues, '2026-12-03', -1000)).toEqual([['Ana', 'here', undefined], ['Ben', 'moved', 'move'], ['Cal', 'missing', 'short']]);
   });
 
   it('money not seen with the bill more than a week off is expected, not missing', () => {
-    const [s] = sharedBills(dues, '2026-11-20');
-    expect(s.people[2].state).toBe('expected');
-    expect(s.flagged).toBe(3000);
+    expect(people(dues, '2026-11-20', -1000)[2]).toEqual(['Cal', 'expected', undefined]);
+  });
+
+  it('missing, with the account’s own money enough to pay the bill until it comes: not short, so not red', () => {
+    expect(people(dues, '2026-12-03', 0)[2]).toEqual(['Cal', 'missing', 'covered']);
+  });
+
+  it('someone who pays a week after the bill isn’t missing before then; red only if the account can’t pay the bill without it', () => {
+    const late = [{ ...dues[2], usual: '2026-12-12' }];
+    expect(people(late, '2026-12-03', 500)).toEqual([['Cal', 'expected', undefined]]);
+    expect(people(late, '2026-12-03', -500)).toEqual([['Cal', 'expected', 'short']]);
+    expect(people(late, '2026-12-12', 500)).toEqual([['Cal', 'expected', undefined]]);
+    expect(people(late, '2026-12-13', 500)).toEqual([['Cal', 'missing', 'covered']]);
+  });
+
+  it('you said it’s been sent: not flagged while the bank catches up', () => {
+    expect(people([{ ...dues[2], sent: '2026-12-03' }], '2026-12-04', -1000)).toEqual([['Cal', 'sent', undefined]]);
   });
 });
 
