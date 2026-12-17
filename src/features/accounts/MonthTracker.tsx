@@ -88,7 +88,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const bar: Part[] = [
     ...toCome.flatMap((r) => r.debtId
       ? [{ label: r.name, value: r.amount, color: debtColor, key: r.name.split(' ')[0], note: r.late ? 'not sent yet' : fmtShort(r.date) }]
-      : withPaidBack(r, { label: r.name, value: r.amount, color, key: 'Bills', note: r.late ? `${fmtShort(r.date)}, not seen yet` : fmtShort(r.date) }, t.paidBack, today)),
+      : withPaidBack(r, { label: r.name, value: r.amount, color, key: 'Bills', note: r.late ? `${fmtShort(r.date)}, not seen yet` : fmtShort(r.date) }, t.paidBack, today, st.ownLeft)),
     { label: 'To move across', value: moveOut, color: 'var(--pal-stone)', key: 'To move' },
     { label: `Reserved for ${envNames}`, value: gasHeld, color: 'var(--pal-ochre)', key: 'Envelopes' },
     ...asideParts.map((x, i) => ({
@@ -163,7 +163,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
         </div>
       )}
       {t.balanceKnown && <ToMoveNotes budget={budget} t={t} />}
-      <SharedBillCards budget={budget} t={t} today={today} color={color} />
+      <SharedBillCards budget={budget} t={t} today={today} color={color} own={st.ownLeft} />
       {t.balanceKnown && leftLabel === 'Short' && <OverNotes t={t} account={account} short />}
 
       {toggle}
