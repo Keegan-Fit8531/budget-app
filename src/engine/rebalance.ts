@@ -147,17 +147,18 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
       // What's built up in a car fund (a WOF, tyres) is waiting for those costs — unless every
       // set-aside has a max (Haircut $60) and the account is already over it: the excess is spare,
       // and this pay's send can be trimmed when there's still a send to trim.
+      const maxAside = hasSetAsides(b, id) ? asideMaxSaved(b, id, today) : 0;
+      if (maxAside === undefined) {
+        notSpare.push({ accountId: id, name, reason: `Its balance is money put aside for ${asideNames(b, id)}, so none of it is spare.` });
+        continue;
+      }
+      // Exact (tops up), Steady and Build up already send less by what's in it: trimmed again, it ends short
+      // (and Food and gas's even Build up amounts came out as odd figures that changing its mode didn't move).
+      if (topsUp(b, id) || keepsBuffer(b, id)) {
+        notSpare.push({ accountId: id, name, reason: 'What’s left in it already lowers what payday sends it.' });
+        continue;
+      }
       if (hasSetAsides(b, id)) {
-        const maxAside = asideMaxSaved(b, id, today);
-        if (maxAside === undefined) {
-          notSpare.push({ accountId: id, name, reason: `Its balance is money put aside for ${asideNames(b, id)}, so none of it is spare.` });
-          continue;
-        }
-        // Exact (tops up), Steady and Build up already send less by what's in it: trimmed again, it ends short.
-        if (topsUp(b, id) || keepsBuffer(b, id)) {
-          notSpare.push({ accountId: id, name, reason: 'What’s left in it already lowers what payday sends it.' });
-          continue;
-        }
         const spareNow = asideSpareNow(b, id, today);
         if (spareNow === undefined) {
           notSpare.push({ accountId: id, name, reason: 'No balance entered in Accounts, so the app can\u2019t tell if it has spare money.' });
@@ -185,8 +186,6 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
           notSpare.push({ accountId: id, name, reason: `What's left covers what's still budgeted in its envelopes (e.g. Gas this pay) — leftover when each resets is yours.` });
           continue;
         }
-        // Steady accounts (e.g. rent) build a buffer for pays with an extra week: that money is spoken for.
-        if (keepsBuffer(b, id)) { notSpare.push({ accountId: id, name, reason: `Its balance is the buffer for pays with an extra week (e.g. 5 rent Mondays). Over the next 12 pays it drops to ${fmt(info.low)} (${fmtShort(info.lowAt)}), so none of it is spare.` }); continue; }
         notSpare.push({ accountId: id, name, reason: `Its lowest point over the next 12 pays is ${fmt(info.low)} (${fmtShort(info.lowAt)}), which isn't more than the ${fmt(info.reserve)} it keeps in reserve.` });
         continue;
       }
