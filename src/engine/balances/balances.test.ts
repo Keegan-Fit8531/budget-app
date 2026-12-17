@@ -3,10 +3,12 @@ import { balanceToday, estimateBalance } from './estimate';
 import { billTracker } from './billTracker';
 import { depositFor, depositPending } from './deposits';
 import { freezePaySplit, freezePaySplitFrom, unfreezePaySplit } from './freeze';
+import { runStart } from './steady';
 import { addDays } from '../../core/dates';
 import { periodContaining, shiftPeriod } from '../periods';
 import { balancePay } from '../rebalance';
 import { setBalance } from '../../features/accounts/logic/history';
+import { accountStanding } from '../../features/accounts/logic/standing';
 import { applyBank } from '../../services/bank/bank';
 import { budget } from '../../testing/fixtures';
 
@@ -139,15 +141,35 @@ describe('payday morning before the deposit lands', () => {
     expect(balancePay(b, p, '2026-11-19').shortAccounts).toEqual([]);
   });
 
-  it('bank sync on payday does not bump asOf when the balance is unchanged', () => {
+  it('bank sync on payday dates an unchanged balance the day before payday, never payday itself', () => {
     const b = withRent();
-    setBalance(b, 'rent', 50000, '2026-11-18', 'h1');
-    applyBank(b, {
+    const sync = (day: string) => applyBank(b, {
       accounts: [{ id: 'a1', name: 'Rent', number: '06-0115-0000001-00', type: 'CHECKING', institution: 'ANZ', balance: 500, transactions: true }],
       transactions: [],
-    }, { a1: 'account:rent' }, '2026-11-19');
+    }, { a1: 'account:rent' }, day);
+    setBalance(b, 'rent', 50000, '2026-11-18', 'h1');
+    sync('2026-11-19');
     expect(b.balances?.rent).toEqual({ amount: 50000, asOf: '2026-11-18' });
     expect(balancePay(b, periodContaining('2026-11-19', b.settings), '2026-11-19').shortAccounts).toEqual([]);
+    // Last checked two days before: still true the day before payday, so a week that ended by then is over.
+    setBalance(b, 'rent', 50000, '2026-11-16', 'h0');
+    sync('2026-11-19');
+    expect(b.balances?.rent).toEqual({ amount: 50000, asOf: '2026-11-18' });
+  });
+
+  it('a Build up account counts a deposit still to land at what that pay sends, so the next pay stays even', () => {
+    const b = budget();
+    b.accounts.push({ id: 'store', name: 'Allowance', kind: 'bank', color: '#000', groupId: 'needs' });
+    b.split.push({ accountId: 'store', amount: 0, mode: 'build' });
+    b.items.push({ id: 'w', name: 'Weekly allowance', amount: 20000, frequency: 'weekly', start: '2026-01-07', accountId: 'store' });
+    b.settings.budgetStart = '2026-10-19';
+    const today = '2026-11-19';
+    setBalance(b, 'store', 0, today, 'h1'); // Wednesday's transfer out, the deposit not in yet
+    const p = periodContaining(today, b.settings);
+    const sent = depositFor(b, 'store', p, today);
+    expect(depositPending(b, 'store', b.balances!.store, today)).toBe(true);
+    expect(runStart(b, 'store', today, true).bal).toBe(sent);
+    expect(depositFor(b, 'store', shiftPeriod(p, 1, b.settings), today) % 1000).toBe(0); // was off by Steady's cents
   });
 
   it('once the deposit is in the balance, it is not counted twice', () => {
@@ -158,6 +180,70 @@ describe('payday morning before the deposit lands', () => {
     expect(depositPending(b, 'rent', b.balances!.rent)).toBe(false);
     expect(estimateBalance(b, 'rent', p.end, '2026-11-19')).toBe(63929);
     expect(balancePay(b, p, '2026-11-19').shortAccounts).toEqual([]);
+    // The tracker: the deposit is in the balance, so nothing is still coming in.
+    const t = billTracker(b, 'rent', '2026-11-19');
+    expect([t.balance, t.pending, t.spare]).toEqual([223929, 0, 63929]);
+  });
+
+  it('the tracker counts the deposit as coming in: the balance stays the bank’s, spare is the pay’s end', () => {
+    // $500 in Rent, synced on payday before the split lands; four Mondays of $400 rent to come before 18 Dec.
+    const b = withRent();
+    setBalance(b, 'rent', 50000, '2026-11-18', 'h1');
+    setBalance(b, 'rent', 50000, '2026-11-19', 'h2');
+    const t = billTracker(b, 'rent', '2026-11-19');
+    expect(t.balance).toBe(50000);
+    expect(t.pending).toBe(173929);
+    expect(t.toCome).toBe(160000);
+    // Not short by about the deposit ($500 − $1,600 = −$1,100): the same end as the Planner's.
+    expect(t.spare).toBe(63929);
+    expect(t.spare).toBe(estimateBalance(b, 'rent', t.period.end, '2026-11-19'));
+    expect(t.rows.every((r) => r.covered)).toBe(true);
+    // The day after, the balance rolls forward with the deposit in it: the same spare.
+    expect(billTracker(b, 'rent', '2026-11-20').spare).toBe(63929);
+  });
+
+  it('a shared bill isn’t flagged short while payday’s money is on its way', () => {
+    // Bills: $300 fixed, $60 in it synced on payday; Phone $200 on the 25th, Ana's $50 of it not in yet.
+    const b = budget();
+    b.accounts.push({ id: 'bills', name: 'Bills', kind: 'bank', color: '#000', groupId: 'needs' });
+    b.split.push({ accountId: 'bills', amount: 30000, mode: 'fixed' });
+    b.items.push({ id: 'phone', name: 'Phone', amount: 20000, frequency: 'monthly', start: '2026-01-25', accountId: 'bills', paidBack: [{ who: 'Ana', amount: 5000 }] });
+    setBalance(b, 'bills', 6000, '2026-11-18', 'h1');
+    setBalance(b, 'bills', 6000, '2026-11-19', 'h2');
+    const st = accountStanding(b, 'bills', '2026-11-19');
+    expect([st.t.waiting, st.t.pending, st.t.spare]).toEqual([5000, 30000, 21000]);
+    // $60 + payday's $300 − the $200 bill: its own money pays it until Ana's comes, so her part isn't red.
+    expect(st.ownLeft).toBe(16000);
+  });
+
+  it('a first balance typed in on payday is taken as it is: no earlier reading shows the deposit missing', () => {
+    // $1,700 of a $1,739.29 send, $5 spent already: counted again, it would show $1,700 spare that isn't there.
+    const b = withRent();
+    setBalance(b, 'rent', 170000, '2026-11-19', 'h1');
+    const t = billTracker(b, 'rent', '2026-11-19');
+    expect([t.pending, t.spare]).toEqual([0, 10000]);
+  });
+
+  it('a bill on payday morning is paid from the balance alone: the deposit lands after it', () => {
+    // Bills: $300 fixed each payday. $60 in it, synced on payday before the split; Internet $50 comes out that
+    // morning, Power $250 on the 25th.
+    const b = budget();
+    b.accounts.push({ id: 'bills', name: 'Bills', kind: 'bank', color: '#000', groupId: 'needs' });
+    b.split.push({ accountId: 'bills', amount: 30000, mode: 'fixed' });
+    b.items.push(
+      { id: 'net', name: 'Internet', amount: 5000, frequency: 'monthly', start: '2026-01-19', accountId: 'bills' },
+      { id: 'power', name: 'Power', amount: 25000, frequency: 'monthly', start: '2026-01-25', accountId: 'bills' },
+    );
+    setBalance(b, 'bills', 6000, '2026-11-18', 'h1');
+    setBalance(b, 'bills', 6000, '2026-11-19', 'h2');
+    const t = billTracker(b, 'bills', '2026-11-19');
+    expect([t.balance, t.pending, t.toCome, t.spare]).toEqual([6000, 30000, 30000, 6000]);
+    expect(t.rows.map((r) => [r.name, r.covered])).toEqual([['Internet', true], ['Power', true]]);
+    // $40 can't pay the $50 Internet bill before pay is in, though the pay as a whole is fine.
+    setBalance(b, 'bills', 4000, '2026-11-19', 'h3');
+    const low = billTracker(structuredClone(b), 'bills', '2026-11-19');
+    expect(low.rows.map((r) => [r.name, r.covered])).toEqual([['Internet', false], ['Power', true]]);
+    expect(low.spare).toBe(4000);
   });
 });
 

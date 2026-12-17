@@ -44,7 +44,8 @@ export interface Standing {
   keep: ReturnType<typeof keptAhead>;
   /**
    * What's left after this pay's bills from the account's own money, without others' money still to come for a shared bill
-   * (`t.waiting`). $0 or more: it pays every bill until theirs comes, so their part isn't flagged short (`sharedBills.ts`).
+   * (`t.waiting`); payday's deposit not in yet is your own (`t.pending`), so it counts. $0 or more: it pays every bill until
+   * theirs comes, so their part isn't flagged short (`sharedBills.ts`).
    */
   ownLeft: Cents;
   spareAmt: Cents;
@@ -104,11 +105,9 @@ export function accountStanding(budget: Budget, accountId: string, today: ISODat
   // balance (`engine/balances/buffer.ts`). More than is left with what paydays really send: short by that much, for a later pay.
   const pot = steady && !short ? potBuffer(budget, accountId, t.period, spareAmt, BUFFER_PAYS, today) : undefined;
   const bufferShort = pot && pot.free < 0 ? -pot.free : undefined;
-  // What paydays really send already takes in what's here (they send less by it), so the buffer it needs is measured at
-  // its usual payday amount; anything beyond it is extra.
+  // The buffer it needs is measured at its usual payday amount, not at what paydays will send: they count on what's here
+  // (send less by it), so by them all of it is needed and nothing is ever extra.
   const usual = pot && bufferShort === undefined ? usualBuffer(budget, accountId, t.period, spareAmt, today) : undefined;
-  // Not the most of the two: what paydays really send counts on what's here (they send less by it), so by that, all of it
-  // is needed, and it never says what's extra.
   const needed = usual?.buffer;
   const extra = needed !== undefined ? spareAmt - needed : undefined;
   const bufferFor = bufferShort !== undefined ? pot!.lowest : usual && usual.buffer > 0 ? usual.lowest : undefined;

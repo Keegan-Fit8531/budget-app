@@ -55,6 +55,10 @@ function buildRun(b: Budget, accountId: string, today: ISODate, useBalance = tru
   });
 }
 
+/** What a pay sends worked out without the entered balance: as `fromRun` does for the balance's own pay. */
+export const buildPlain = (b: Budget, accountId: string, p: Period, today: ISODate): Cents | undefined =>
+  buildRun(b, accountId, today, false).amounts.get(p.start);
+
 /** What a Build up account's payday sends (before any one-pay adjustment). */
 export function buildFor(b: Budget, accountId: string, p: Period, today: ISODate = todayISO()): Cents {
   return fromRun(b, accountId, p, today, buildRun, () => Math.round(averageNeed(b, accountId)));
