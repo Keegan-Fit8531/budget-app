@@ -24,7 +24,12 @@ export interface SpareInfo {
   spare: Cents;
 }
 
-/** The details behind spareBalance (undefined when no balance is entered). */
+/**
+ * The details behind spareBalance (undefined when no balance is entered).
+ * On payday with a balance from a day or two before, the last pay's unspent envelope money counts as spare here
+ * once its envelope resets, while a Steady or Build up run (`steady.ts` → `runStart`) holds it as spoken for and
+ * sends more. So balancing never trims those accounts for spare (`rebalance.ts` step 1): it took the money twice.
+ */
 export function spareInfo(b: Budget, accountId: string, period: Period, pays = 12, today: ISODate = todayISO()): SpareInfo | undefined {
   if (!b.balances?.[accountId]) return undefined;
   let low = Infinity;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { periodContaining, shiftPeriod } from './periods';
+import { periodContaining, shiftPeriod, upcomingPayPeriod } from './periods';
 import { applyBalance, autoBalance, balancedMode, balancePay } from './rebalance';
 import { freezePaySplit } from './balances/freeze';
 import { depositFor } from './balances/deposits';
@@ -16,6 +16,20 @@ describe('automatic balancing', () => {
     const today = '2026-11-23';
     const r = balancePay(b, shiftPeriod(periodContaining(today, b.settings), 1, b.settings), today);
     expect(r.changes.map((c) => c.accountId)).toEqual(['sv']);
+  });
+
+  it('a short pay doesn’t trim a Build up or Level account for money already in it: its own amount already counts that', () => {
+    // Build up on payday with the balance from two days before; Level with well over what its envelopes need.
+    for (const [mode, amount, asOf, today] of [['build', 40000, '2026-12-16', '2026-12-18'], ['smooth', 200000, '2026-11-22', '2026-11-23']] as const) {
+      const b = foodGasBudget();
+      b.split.find((l) => l.accountId === 'food')!.mode = mode;
+      b.balances = { food: { amount, asOf } };
+      b.accounts.push({ id: 'sv', name: 'Savings', kind: 'bank', color: '#000', groupId: 'savings' });
+      b.split.push({ accountId: 'sv', amount: 450000, mode: 'fixed' });
+      const r = balancePay(b, upcomingPayPeriod(b, today), today);
+      expect(r.changes.map((c) => c.accountId)).toEqual(['sv']);
+      expect(r.notSpare.find((n) => n.accountId === 'food')?.reason).toMatch(/already lowers/);
+    }
   });
 
   it('a short pay takes savings back before Food and gas, even an amount set for that pay (the extra first)', () => {
