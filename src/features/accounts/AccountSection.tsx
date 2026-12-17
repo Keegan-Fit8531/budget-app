@@ -1,6 +1,6 @@
 import { Icon } from '../../ui/Icon';
 import { DraftInput } from '../../ui/DraftInput';
-import { AccIcon, Chevron, Collapse } from '../../ui/components';
+import { AccIcon, Chevron, Collapse, Disclosure } from '../../ui/components';
 import { ColorPicker } from '../../ui/ColorPicker';
 import { fmtShort, ordinal, todayISO } from '../../core/dates';
 import { depositFor } from '../../engine/balances/deposits';
@@ -20,6 +20,7 @@ import { RoundSetting } from '../../shared/PaydayControl';
 import { useBudget } from '../../state/store';
 import { asideNames, balancedMode } from '../../engine/rebalance';
 import { PAYDAY_MODE_HINT, PAYDAY_MODE_LABEL } from './logic/paydayModes';
+import { ModeTable } from './ModeTable';
 import type { Account, Budget, Item, PaydayMode } from '../../core/types';
 import { askConfirm } from '../../ui/confirm';
 
@@ -63,6 +64,8 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
   // The choices offered: Level amount and Build up for anything spent (bills or envelopes like Food shop,
   // which has 4- and 5-week pays too); Set amount only when balancing isn't choosing for you.
   const offer = { fixed: !balanced || mode === 'fixed', level: items.some((i) => !isSetAside(i)), exact: items.length > 0 };
+  const modes = ([['fixed', offer.fixed], ['smooth', offer.level], ['build', offer.level], ['exact', offer.exact]] as const)
+    .filter(([, on]) => on).map(([m]) => m);
   const envelopes = items.filter(isEnvelope);
   const asidePerPay = asides.filter((i) => !i.end || i.end >= today).reduce((t, i) => t + setAsidePerPay(i), 0)
     + envelopes.filter((i) => !i.end || i.end >= today).reduce((t, i) => t + setAsidePerPay(i), 0);
@@ -155,17 +158,7 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                   )}
                 </div>
               )}
-              {(bills.length > 0 || items.length > 0) && (
-                <ul className="stack gap-4 small muted" style={{ margin: 0, paddingLeft: 18 }}>
-                  {offer.fixed && <li><b>{PAYDAY_MODE_LABEL.fixed}</b>{mode === 'fixed' ? ' (in use)' : ''}: {PAYDAY_MODE_HINT.fixed}</li>}
-                  {offer.level && <li><b>{PAYDAY_MODE_LABEL.smooth}</b>{mode === 'smooth' ? ' (in use)' : ''}{balanced === 'smooth' && mode !== 'smooth' ? ' · recommended' : ''}: {PAYDAY_MODE_HINT.smooth}</li>}
-                  {offer.level && <li><b>{PAYDAY_MODE_LABEL.build}</b>{mode === 'build' ? ' (in use)' : ''}: {PAYDAY_MODE_HINT.build}</li>}
-                  {offer.exact && <li><b>{PAYDAY_MODE_LABEL.exact}</b>{mode === 'exact' ? ' (in use)' : ''}{balanced === 'not-fixed' && mode !== 'exact' ? ' · recommended' : ''}: {PAYDAY_MODE_HINT.exact}</li>}
-                </ul>
-              )}
-              {periodSends !== (mode === 'smooth' ? steady : periodNeed) && mode !== 'fixed' && (
-                <p className="small muted">This pay sends {cash(periodSends)}.</p>
-              )}
+              {modes.length > 1 && <ModeTable accountId={a.id} modes={modes} />}
 
               <RoundSetting accountId={a.id} />
 
@@ -196,55 +189,64 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                 </>
               )}
 
-              {mode === 'smooth' && (
-                <div className="tip">
-                  <Icon name="bulb" />
-                  <span>
-                    {steady === usual
-                      ? <>Sends <b>{cash(steady)}</b> every payday.</>
-                      : <>Sends <b>{cash(steady)}</b> next payday, then usually <b>{cash(usual)}</b>. {steady > usual ? 'The extra covers earlier transfers and leaves enough for the next 5-week pay, so later pays stay level.' : 'A little less while there\u2019s extra in the account.'}</>}
-                    {' '}4-week periods leave a little over that covers the 5th week, so the account never goes below $0.
-                    {hasBalance
-                      ? ' Worked out from the balance in Accounts, and it updates when you change it.'
-                      : <> Add this account's balance in <a href="#/accounts">Accounts</a> for an exact figure.</>}
-                  </span>
-                </div>
-              )}
+              {(items.length > 0 || mode !== 'fixed') && (
+                <Disclosure title="How each works">
+                  {(bills.length > 0 || items.length > 0) && (
+                    <ul className="stack gap-4 small muted" style={{ margin: 0, paddingLeft: 18 }}>
+                      {offer.fixed && <li><b>{PAYDAY_MODE_LABEL.fixed}</b>{mode === 'fixed' ? ' (in use)' : ''}: {PAYDAY_MODE_HINT.fixed}</li>}
+                      {offer.level && <li><b>{PAYDAY_MODE_LABEL.smooth}</b>{mode === 'smooth' ? ' (in use)' : ''}{balanced === 'smooth' && mode !== 'smooth' ? ' · recommended' : ''}: {PAYDAY_MODE_HINT.smooth}</li>}
+                      {offer.level && <li><b>{PAYDAY_MODE_LABEL.build}</b>{mode === 'build' ? ' (in use)' : ''}: {PAYDAY_MODE_HINT.build}</li>}
+                      {offer.exact && <li><b>{PAYDAY_MODE_LABEL.exact}</b>{mode === 'exact' ? ' (in use)' : ''}{balanced === 'not-fixed' && mode !== 'exact' ? ' · recommended' : ''}: {PAYDAY_MODE_HINT.exact}</li>}
+                    </ul>
+                  )}
+                  {mode === 'smooth' && (
+                    <div className="tip">
+                      <Icon name="bulb" />
+                      <span>
+                        {steady === usual
+                          ? <>Sends <b>{cash(steady)}</b> every payday.</>
+                          : <>Sends <b>{cash(steady)}</b> next payday, then usually <b>{cash(usual)}</b>. {steady > usual ? 'The extra covers earlier transfers and leaves enough for the next 5-week pay, so later pays stay level.' : 'A little less while there\u2019s extra in the account.'}</>}
+                        {' '}4-week periods leave a little over that covers the 5th week, so the account never goes below $0.
+                        {hasBalance
+                          ? ' Worked out from the balance in Accounts, and it updates when you change it.'
+                          : <> Add this account's balance in <a href="#/accounts">Accounts</a> for an exact figure.</>}
+                      </span>
+                    </div>
+                  )}
 
-              {mode === 'build' && (() => {
-                const next = shiftPeriod(periodContaining(today, budget.settings), 1, budget.settings);
-                return (
-                  <div className="tip">
-                    <Icon name="bulb" />
-                    <span>
-                      Next pay ({fmtShort(next.start)}) sends <b>{cash(depositFor(budget, a.id, next, today))}</b>. Pays before a 5-week pay send an even share,
-                      to the nearest {cash(buildStep(budget, a.id))}; the 5-week pay sends exactly what's left, so the account ends it at $0.
-                      {hasBalance
-                        ? ' Worked out from the balance in Accounts each payday, so money moved in or out changes the next amount.'
-                        : <> Add this account's balance in <a href="#/accounts">Accounts</a> for an exact figure.</>}
-                    </span>
-                  </div>
-                );
-              })()}
+                  {mode === 'build' && (
+                    <div className="tip">
+                      <Icon name="bulb" />
+                      <span>
+                        Pays before a 5-week pay send an even share,
+                        to the nearest {cash(buildStep(budget, a.id))}; the 5-week pay sends exactly what's left, so the account ends it at $0.
+                        {hasBalance
+                          ? ' Worked out from the balance in Accounts each payday, so money moved in or out changes the next amount.'
+                          : <> Add this account's balance in <a href="#/accounts">Accounts</a> for an exact figure.</>}
+                      </span>
+                    </div>
+                  )}
 
-              {mode === 'exact' && (
-                <div className="tip">
-                  <Icon name="bulb" />
-                  <span>
-                    {asides.length > 0 ? (() => {
-                      const next = shiftPeriod(periodContaining(today, budget.settings), 1, budget.settings);
-                      const each = asides.map((i) => `${i.name} ${cash(setAsidePerPay(i))}`).join(' + ');
-                      return bills.length === 0
-                        ? <>Puts <b>{cash(asidePerPay)}</b> aside each payday ({each}). It stays in the account until you need it, so the balance builds up, and what's built up never lowers what payday sends.</>
-                        : <>Sends what each pay's bills need, plus <b>{cash(asidePerPay)}</b> put aside for {asideNames(budget, a.id)}. Next pay ({fmtShort(next.start)}) that's <b>{cash(depositFor(budget, a.id, next, today))}</b>. What's put aside stays in the account and is never counted towards the bills.</>;
-                    })() : topsUp(budget, a.id) ? (() => {
-                      const next = shiftPeriod(periodContaining(today, budget.settings), 1, budget.settings);
-                      const sends = depositFor(budget, a.id, next, today);
-                      const due = exactNeed(budget, a.id, next);
-                      return <>Sends what each pay's bills need, <b>less whatever is already left in the account</b>. Next pay ({fmtShort(next.start)}): bills {cash(due)}{due > sends ? `, ${cash(due - sends)} already there` : ''}, so it sends <b>{cash(sends)}</b>.</>;
-                    })() : <>Sends exactly what each pay needs. This pay ({periodDays} days) that's <b>{cash(periodNeed)}</b>, averaging <b>{cash(avgNeed)}</b> a month.</>}
-                  </span>
-                </div>
+                  {mode === 'exact' && (
+                    <div className="tip">
+                      <Icon name="bulb" />
+                      <span>
+                        {asides.length > 0 ? (() => {
+                          const next = shiftPeriod(periodContaining(today, budget.settings), 1, budget.settings);
+                          const each = asides.map((i) => `${i.name} ${cash(setAsidePerPay(i))}`).join(' + ');
+                          return bills.length === 0
+                            ? <>Puts <b>{cash(asidePerPay)}</b> aside each payday ({each}). It stays in the account until you need it, so the balance builds up, and what's built up never lowers what payday sends.</>
+                            : <>Sends what each pay's bills need, plus <b>{cash(asidePerPay)}</b> put aside for {asideNames(budget, a.id)}. Next pay ({fmtShort(next.start)}) that's <b>{cash(depositFor(budget, a.id, next, today))}</b>. What's put aside stays in the account and is never counted towards the bills.</>;
+                        })() : topsUp(budget, a.id) ? (() => {
+                          const next = shiftPeriod(periodContaining(today, budget.settings), 1, budget.settings);
+                          const sends = depositFor(budget, a.id, next, today);
+                          const due = exactNeed(budget, a.id, next);
+                          return <>Sends what each pay's bills need, <b>less whatever is already left in the account</b>. Next pay ({fmtShort(next.start)}): bills {cash(due)}{due > sends ? `, ${cash(due - sends)} already there` : ''}, so it sends <b>{cash(sends)}</b>.</>;
+                        })() : <>Sends exactly what each pay needs. This pay ({periodDays} days) that's <b>{cash(periodNeed)}</b>, averaging <b>{cash(avgNeed)}</b> a month.</>}
+                      </span>
+                    </div>
+                  )}
+                </Disclosure>
               )}
             </div>
           )}
