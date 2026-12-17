@@ -78,7 +78,7 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
   // A shared bill's parts: whose money the bank shows for it, and where (`engine/paidBack.ts`); a later pay's ("next pay") too
   // when someone's money for it is here already.
   for (const d of [...t.paidBack, ...t.ahead]) {
-    out.push(`  paid back ${fmtShort(d.date)}${d.date > t.period.end ? ' (next pay)' : ''} ${d.item.name}: ${d.who} ${cash(d.amount)} · ${d.seen ? `${d.seen.where === 'here' ? 'here' : `in ${accName(d.seen.accountId)}`}: ${d.seen.txn.description} on ${fmtShort(d.seen.txn.date)}` : 'not seen'}`);
+    out.push(`  paid back ${fmtShort(d.date)}${d.date > t.period.end ? ' (next pay)' : ''} ${d.item.name}: ${d.who} ${cash(d.amount)} · ${d.seen ? `${d.seen.where === 'here' ? 'here' : `in ${accName(d.seen.accountId)}`}: ${d.seen.txn.description} on ${fmtShort(d.seen.txn.date)}` : `not seen${d.usual ? ` · usually in by ${fmtShort(d.usual)}` : ''}${d.sent ? ` · you said sent ${fmtShort(d.sent)}` : ''}`}`);
   }
   const asks = billChecks(b, today).filter((c) => c.accountId === a.id);
   const answers = (c: (typeof asks)[number]) => [c.edit?.main && c.edit.label, c.apply?.label, c.skip, !c.edit?.main && c.edit?.label].filter(Boolean).join(' / ');
