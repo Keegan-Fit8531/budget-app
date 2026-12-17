@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bufferLine, potBuffer, runningLow } from './buffer';
+import { bufferLine, potBuffer, runningLow, usualBuffer } from './buffer';
+import { usualSteady } from './steady';
 import { billTracker } from './billTracker';
 import { periodContaining } from '../periods';
 import { budget } from '../../testing/fixtures';
@@ -109,5 +110,40 @@ describe('potBuffer', () => {
     ]);
     const x = potBuffer(b, 'rent', thisPay(b), 0, 2, TODAY);
     expect(x.run.map((r) => [r.period.start, r.need])).toEqual([['2026-12-18', 300000], ['2027-01-19', 100000]]);
+  });
+});
+
+describe('usualBuffer: what a Steady or Build up account needs to hold at its usual payday amount', () => {
+  // Rent on Saturdays ($400), Build up: some pays have 5 of them. $350.25 left after this pay's bills.
+  const build = () => {
+    const b = rentBudget([{ id: 'rent', name: 'Rent', amount: 40000, frequency: 'weekly', start: '2026-11-21', accountId: 'rent' }]);
+    b.split = b.split.map((l) => (l.accountId === 'rent' ? { ...l, mode: 'build' } : l));
+    return b;
+  };
+
+  it('by what payday really sends, all of it is needed (it sends less by it); at the usual amount, only what the 5-Saturday pays need', () => {
+    const b = build();
+    const left = billTracker(b, 'rent', TODAY).spare;
+    expect(left).toBe(35025);
+    expect(potBuffer(b, 'rent', thisPay(b), left, 12, TODAY).buffer).toBe(left);
+    const usual = usualSteady(b, 'rent');
+    const x = usualBuffer(b, 'rent', thisPay(b), left, TODAY);
+    expect(x.run.every((r) => r.deposit === usual)).toBe(true);
+    expect(x).toMatchObject({ buffer: 34639, free: 386 });
+    expect(bufferLine(x, usual)).toBe('$350.25 left after bills before 18 Dec · $346.39 held for the 19 Aug pay at the usual $1,739.29 a payday'
+      + ' (the 9 pays to then need $16,000, get $15,653.61) · $3.86 extra');
+  });
+
+  it('less than it needs isn’t short: Build up’s paydays send more than usual to make it up', () => {
+    const b = build();
+    const line = bufferLine(usualBuffer(b, 'rent', thisPay(b), 10000, TODAY), usualSteady(b, 'rent'));
+    expect(line).toContain('$246.39 less: paydays send more than usual to make it up');
+    expect(line).not.toContain('short');
+  });
+
+  it('a one-pay amount you set counts as that payday’s', () => {
+    const b = build();
+    b.overrides = { '2026-12-18': { rent: 200000 } };
+    expect(usualBuffer(b, 'rent', thisPay(b), 50000, TODAY).run[0].deposit).toBe(200000);
   });
 });
