@@ -2,7 +2,7 @@ import { addDays, diffDays, todayISO, type ISODate } from '../../core/dates';
 import { periodContaining, shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
 import { type Outflow, beforeDeposit, bills, paidAfter } from './outflows';
-import { balanceBefore, depositFor, depositPending, depositSansBalance } from './deposits';
+import { depositFor, depositPending, depositSansBalance, paydayMoney } from './deposits';
 import { topsUp } from './topUps';
 import { balanceToday, billKey, outByBalance, unseenOneOffs } from './estimate';
 import { bankFed, checkKey, matchBills, otherMoves, outflowId, sameAmount, type BillMatch } from '../billMatch';
@@ -167,8 +167,8 @@ function todaysBillsAlreadyOut(b: Budget, accountId: string, today: ISODate, tod
 }
 
 /**
- * Payday, with a balance entered today: balance + today's bills ≈ what payday sent (you deposited, then the Thursday
- * transfer left). So the deposit is in, though `depositPending` (which can't see the bills) reads $800 of $1,000 as not yet.
+ * Payday, with a balance entered today: its rise since the last reading (from $0 with none, the bank's lines out
+ * added back) + today's bills ≈ what payday sent (you deposited, then the Thursday transfer left: $800 of $1,000).
  */
 function sentThenOut(b: Budget, accountId: string, today: ISODate, todayOut: Cents): boolean {
   const entry = b.balances?.[accountId];
@@ -177,7 +177,8 @@ function sentThenOut(b: Budget, accountId: string, today: ISODate, todayOut: Cen
   const sent = b.splitSent?.[period.start]?.[accountId]
     ?? b.overrides?.[period.start]?.[accountId]
     ?? depositSansBalance(b, accountId, period, today);
-  return Math.abs(entry.amount + todayOut - sent) <= 100;
+  const { up, out } = paydayMoney(b, accountId, entry);
+  return Math.abs(up + out + todayOut - sent) <= 100;
 }
 
 export function billTracker(b: Budget, accountId: string, today: ISODate = todayISO()): BillTracker {
@@ -226,10 +227,7 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
   const balance = entered ?? deposit - paid;
   // Synced on payday before the split landed: the balance stays the bank's, and the deposit counts as coming in
   // (as `estimateBalance` adds it). Left out, the card read short by about the whole deposit until the transfer landed.
-  // Only when an earlier balance shows it hasn't risen: a first balance typed in on payday ($1,175 of a $1,177 send)
-  // is just below the deposit, and counting it again would show spare that isn't there.
-  const pending = entry?.asOf === today && today === period.start && !sentThenOut(b, accountId, today, todayOut)
-    && !!balanceBefore(b, accountId, today) && depositPending(b, accountId, entry, today) ? deposit : 0;
+  const pending = entry?.asOf === today && today === period.start && depositPending(b, accountId, entry, today) ? deposit : 0;
   // Paid on another account's card (Netflix on the Weekly allowance card): its money is still here until you move it.
   // A debt payment only once you've said that payment from another account was it (the bill check's 'held').
   const toMove: ToMove[] = rows
