@@ -16,7 +16,7 @@ export function estimateBalance(b: Budget, accountId: string, date: ISODate, tod
   let bal = entry.amount;
   let p = periodContaining(entry.asOf, b.settings);
   // Balance as-of payday: count this payday's deposit when the bank still shows the pre-deposit amount.
-  if (entry.asOf === p.start && p.start <= date && depositPending(b, accountId, entry)) {
+  if (entry.asOf === p.start && p.start <= date && depositPending(b, accountId, entry, today)) {
     bal += depositFor(b, accountId, p, today);
   }
   // Paydays after the balance date, up to and including `date`.
@@ -131,7 +131,7 @@ const sub = (a: Cents | undefined, c: Cents) => (a === undefined ? undefined : a
 
 export function forecastBalances(b: Budget, accountId: string, count: number, today: ISODate = todayISO()): PeriodForecast[] {
   const entry = b.balances?.[accountId];
-  const pending = !!entry && depositPending(b, accountId, entry);
+  const pending = !!entry && depositPending(b, accountId, entry, today);
   const early = entry ? paidBeforeDue(b, accountId, entry.asOf, today) : [];
   const rows: PeriodForecast[] = [];
   let p = periodContaining(today, b.settings);

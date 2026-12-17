@@ -164,7 +164,7 @@ function todaysBillsAlreadyOut(b: Budget, accountId: string, today: ISODate, tod
   if (today === period.start) {
     const sent = b.splitSent?.[period.start]?.[accountId]
       ?? b.overrides?.[period.start]?.[accountId]
-      ?? depositSansBalance(b, accountId, period);
+      ?? depositSansBalance(b, accountId, period, today);
     return Math.abs(entry.amount + todayOut - sent) <= 100;
   }
   // Other days, a bank-connected account's balance is compared with the one before it (`outByBalance`).
