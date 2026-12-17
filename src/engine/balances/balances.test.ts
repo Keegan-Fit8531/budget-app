@@ -3,6 +3,7 @@ import { balanceToday, estimateBalance } from './estimate';
 import { billTracker } from './billTracker';
 import { depositFor, depositPending } from './deposits';
 import { freezePaySplit, freezePaySplitFrom, unfreezePaySplit } from './freeze';
+import { runStart } from './steady';
 import { addDays } from '../../core/dates';
 import { periodContaining, shiftPeriod } from '../periods';
 import { balancePay } from '../rebalance';
@@ -140,15 +141,35 @@ describe('payday morning before the deposit lands', () => {
     expect(balancePay(b, p, '2026-11-19').shortAccounts).toEqual([]);
   });
 
-  it('bank sync on payday does not bump asOf when the balance is unchanged', () => {
+  it('bank sync on payday dates an unchanged balance the day before payday, never payday itself', () => {
     const b = withRent();
-    setBalance(b, 'rent', 50000, '2026-11-18', 'h1');
-    applyBank(b, {
+    const sync = (day: string) => applyBank(b, {
       accounts: [{ id: 'a1', name: 'Rent', number: '06-0115-0000001-00', type: 'CHECKING', institution: 'ANZ', balance: 500, transactions: true }],
       transactions: [],
-    }, { a1: 'account:rent' }, '2026-11-19');
+    }, { a1: 'account:rent' }, day);
+    setBalance(b, 'rent', 50000, '2026-11-18', 'h1');
+    sync('2026-11-19');
     expect(b.balances?.rent).toEqual({ amount: 50000, asOf: '2026-11-18' });
     expect(balancePay(b, periodContaining('2026-11-19', b.settings), '2026-11-19').shortAccounts).toEqual([]);
+    // Last checked two days before: still true the day before payday, so a week that ended by then is over.
+    setBalance(b, 'rent', 50000, '2026-11-16', 'h0');
+    sync('2026-11-19');
+    expect(b.balances?.rent).toEqual({ amount: 50000, asOf: '2026-11-18' });
+  });
+
+  it('a Build up account counts a deposit still to land at what that pay sends, so the next pay stays even', () => {
+    const b = budget();
+    b.accounts.push({ id: 'store', name: 'Allowance', kind: 'bank', color: '#000', groupId: 'needs' });
+    b.split.push({ accountId: 'store', amount: 0, mode: 'build' });
+    b.items.push({ id: 'w', name: 'Weekly allowance', amount: 20000, frequency: 'weekly', start: '2026-01-07', accountId: 'store' });
+    b.settings.budgetStart = '2026-10-19';
+    const today = '2026-11-19';
+    setBalance(b, 'store', 0, today, 'h1'); // Wednesday's transfer out, the deposit not in yet
+    const p = periodContaining(today, b.settings);
+    const sent = depositFor(b, 'store', p, today);
+    expect(depositPending(b, 'store', b.balances!.store, today)).toBe(true);
+    expect(runStart(b, 'store', today, true).bal).toBe(sent);
+    expect(depositFor(b, 'store', shiftPeriod(p, 1, b.settings), today) % 1000).toBe(0); // was off by Steady's cents
   });
 
   it('once the deposit is in the balance, it is not counted twice', () => {

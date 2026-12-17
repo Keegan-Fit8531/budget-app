@@ -117,7 +117,7 @@ export function runStart(b: Budget, accountId: string, today: ISODate, useBalanc
   if (known) {
     // Payday morning before the split lands: count the deposit so later pays aren't topped up for a false short.
     const p = periodContaining(known.asOf, b.settings);
-    const pending = depositPending(b, accountId, known) ? depositSansBalance(b, accountId, p) : 0;
+    const pending = depositPending(b, accountId, known, today) ? depositSansBalance(b, accountId, p, today) : 0;
     // Envelope money still unspent (Food shop's later weeks, this pay's gas) will be spent before the
     // next payday: it's spoken for, not a cushion. Counted as spare, an envelope account's next pay sent almost nothing.
     const held = envelopeHeld(b, accountId, known.asOf) + unpaidByBalanceDay(b, accountId, known.asOf, today)
@@ -205,6 +205,10 @@ export function levelAmount(b: Budget, accountId: string, p: Period, today: ISOD
   const { slots, out } = window(b, accountId, p, LEVEL_PAYS);
   return steadyAt(slots, out, usualSteady(b, accountId), bal, steadyStep(b, accountId), true);
 }
+
+/** What a pay sends worked out without the entered balance: as `fromRun` does for the balance's own pay. */
+export const steadyPlain = (b: Budget, accountId: string, p: Period, today: ISODate): Cents | undefined =>
+  steadyRun(b, accountId, today, false).amounts.get(p.start);
 
 /** The steady amount a pay sends (before any one-pay adjustment), worked out from what's left by then. */
 export function steadyFor(b: Budget, accountId: string, p: Period, today: ISODate = todayISO()): Cents {

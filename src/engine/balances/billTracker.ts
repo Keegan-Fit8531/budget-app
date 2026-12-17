@@ -176,7 +176,7 @@ function sentThenOut(b: Budget, accountId: string, today: ISODate, todayOut: Cen
   if (todayOut <= 0 || entry?.asOf !== today || today !== period.start) return false;
   const sent = b.splitSent?.[period.start]?.[accountId]
     ?? b.overrides?.[period.start]?.[accountId]
-    ?? depositSansBalance(b, accountId, period);
+    ?? depositSansBalance(b, accountId, period, today);
   return Math.abs(entry.amount + todayOut - sent) <= 100;
 }
 
@@ -229,7 +229,7 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
   // Only when an earlier balance shows it hasn't risen: a first balance typed in on payday ($1,175 of a $1,177 send)
   // is just below the deposit, and counting it again would show spare that isn't there.
   const pending = entry?.asOf === today && today === period.start && !sentThenOut(b, accountId, today, todayOut)
-    && !!balanceBefore(b, accountId, today) && depositPending(b, accountId, entry) ? deposit : 0;
+    && !!balanceBefore(b, accountId, today) && depositPending(b, accountId, entry, today) ? deposit : 0;
   // Paid on another account's card (Netflix on the Weekly allowance card): its money is still here until you move it.
   // A debt payment only once you've said that payment from another account was it (the bill check's 'held').
   const toMove: ToMove[] = rows
