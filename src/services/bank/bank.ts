@@ -206,11 +206,12 @@ export function applyBank(b: Budget, data: BankData, links: Record<string, strin
     const changed = live && type === 'account' && b.balances?.[id]?.amount !== cents;
     if (changed) setBalance(b, id, cents, today, `bank-${acc.id}-${today}`);
     // The same as before, but checked again today: it's today's balance, not an estimate from an older one.
-    // On payday, an unchanged balance means today's deposit isn't in this account yet — keep the older
-    // asOf so projections still count what payday sends (pay often lands late afternoon).
-    else if (live && type === 'account' && b.balances?.[id] && b.balances[id].asOf < today
-      && today !== periodContaining(today, b.settings).start) {
-      b.balances[id] = { ...b.balances[id], asOf: today };
+    // On payday it's dated the day before: unchanged, today's deposit isn't in yet, so projections still count
+    // what payday sends (pay often lands late afternoon). Left on its older date, last week's unspent Food shop
+    // still counted as to be spent before payday, so Build up sent that much more.
+    else if (live && type === 'account' && b.balances?.[id]) {
+      const day = today === periodContaining(today, b.settings).start ? addDays(today, -1) : today;
+      if (b.balances[id].asOf < day) b.balances[id] = { ...b.balances[id], asOf: day };
     }
     if (type === 'account' && pend) {
       const all = { ...(b.pendingTransactions ?? {}) };

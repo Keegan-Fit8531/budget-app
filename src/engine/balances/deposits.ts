@@ -7,8 +7,8 @@ import type { Budget, Cents } from '../../core/types';
 import { paySplitLocked } from './freeze';
 import { topsUp, exactTopUp, sentBeforeBudget } from './topUps';
 import { modeOf, exactNeed } from './outflows';
-import { usualSteady, steadyFor } from './steady';
-import { buildFor } from './build';
+import { usualSteady, steadyFor, steadyPlain } from './steady';
+import { buildFor, buildPlain } from './build';
 
 /**
  * What payday sends to an account in a period, by its mode. The Planner and every balance projection
@@ -63,10 +63,11 @@ export function liveDepositFor(b: Budget, accountId: string, p: Period, today: I
 
 /**
  * What payday is meant to send, without reading balance-based steady/exact runs. Used to tell whether
- * a payday-morning balance already includes the deposit (calling depositFor here would recurse through
- * runStart).
+ * a payday-morning balance already includes the deposit, and how much to count (calling depositFor here
+ * would recurse through runStart). Steady and Build up: what `depositFor` sends the balance's own pay, the
+ * run without the balance; counted at Steady's usual, Allowance storage's next Build up pay sent the gap.
  */
-export function depositSansBalance(b: Budget, accountId: string, p: Period): Cents {
+export function depositSansBalance(b: Budget, accountId: string, p: Period, today: ISODate = todayISO()): Cents {
   if (isHoldDisplayAccount(b, accountId)) {
     return heldDebtPaymentsIn(b, accountId, p.start, p.end).reduce((t, x) => t + x.amount, 0);
   }
@@ -83,7 +84,7 @@ export function depositSansBalance(b: Budget, accountId: string, p: Period): Cen
   const line = b.split.find((l) => l.accountId === accountId);
   const mode = modeOf(line);
   if (mode === 'exact') return exactNeed(b, accountId, p);
-  if (mode === 'smooth' || mode === 'build') return usualSteady(b, accountId);
+  if (mode === 'smooth' || mode === 'build') return (mode === 'build' ? buildPlain : steadyPlain)(b, accountId, p, today) ?? usualSteady(b, accountId);
   return Math.max(line?.amount ?? 0, setAsideOn(b, accountId, p.start) + envelopeOn(b, accountId, p.start));
 }
 
@@ -92,10 +93,10 @@ export function depositSansBalance(b: Budget, accountId: string, p: Period): Cen
  * day, and the split into this account may not have run. True when the entered balance still looks
  * like the pre-deposit amount.
  */
-export function depositPending(b: Budget, accountId: string, entry: { amount: Cents; asOf: ISODate }): boolean {
+export function depositPending(b: Budget, accountId: string, entry: { amount: Cents; asOf: ISODate }, today: ISODate = todayISO()): boolean {
   const p = periodContaining(entry.asOf, b.settings);
   if (entry.asOf !== p.start) return false;
-  const deposit = depositSansBalance(b, accountId, p);
+  const deposit = depositSansBalance(b, accountId, p, today);
   if (deposit <= 0) return false;
   // Money already paid into the account on payday (the split, or pay landing).
   const credited = (b.accountTransactions?.[accountId] ?? [])

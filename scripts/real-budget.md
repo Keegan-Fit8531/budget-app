@@ -10,6 +10,7 @@ Everything here prints the owner's money: read it, never put it in the repo, a c
 - Match `../budget-data` to GitHub first (`git -C ../budget-data fetch origin main && git -C ../budget-data checkout -B main origin/main`): the app saves to `main`. Not `pull`: the history can be rewritten, so a pull stops ("divergent branches").
   `inspect`'s first line says when that copy was saved: older than the owner's screenshot means the browser has changes the repo hasn't got.
 - Give `--today` as the NZ date: this container's clock is UTC, a day behind NZ until 1pm.
+- Saves just after a merge can still come from the old version open on the owner's phone (it re-balances and saves as before until reopened): figures in `.overrides` / `.autoBalanced` from then aren't what the new code does. `inspect` shows what it does.
 - A bill "to come" that's already gone was often paid on the EFTPOS card under a cut-off name ("Paypal *Canv"): look in `inspect -- weekly` for it and its make-up transfer.
 - Every save is a commit, so compare saves to see what an upload or tap changed: `git -C ../budget-data show <commit>:budget.json | jq '.debts[] | select(.id=="gem")'`.
   One field across the last saves: `for c in $(git -C ../budget-data log --format=%h -20); do git -C ../budget-data show $c:budget.json | jq -c .billChecks; done`.
