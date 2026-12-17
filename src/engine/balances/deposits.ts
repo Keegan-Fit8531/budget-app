@@ -87,10 +87,19 @@ export function depositSansBalance(b: Budget, accountId: string, p: Period): Cen
   return Math.max(line?.amount ?? 0, setAsideOn(b, accountId, p.start) + envelopeOn(b, accountId, p.start));
 }
 
+/** The latest balance reading in an account's history before `date` (none for a first balance). */
+export function balanceBefore(b: Budget, accountId: string, date: ISODate): { amount: Cents; date: ISODate } | undefined {
+  return (b.accountHistory?.[accountId] ?? [])
+    .filter((e) => e.kind === 'balance' && e.date < date)
+    .reduce<{ amount: Cents; date: ISODate } | undefined>((best, e) => (!best || e.date >= best.date ? e : best), undefined);
+}
+
 /**
  * A balance dated on payday often still excludes that payday's deposit: pay can land late in the
  * day, and the split into this account may not have run. True when the entered balance still looks
- * like the pre-deposit amount.
+ * like the pre-deposit amount. It sees only the rise since the last reading (or, with none, the balance
+ * itself) and payday's credit lines, so a deposit followed by that day's transfer out ($800 of a $1,000 send,
+ * no lines yet) reads as pending: the bill tracker checks that too (`billTracker.ts` → `sentThenOut`).
  */
 export function depositPending(b: Budget, accountId: string, entry: { amount: Cents; asOf: ISODate }): boolean {
   const p = periodContaining(entry.asOf, b.settings);
@@ -104,9 +113,7 @@ export function depositPending(b: Budget, accountId: string, entry: { amount: Ce
   if (credited >= deposit) return false;
   // Last balance before payday: if this one hasn't risen by the deposit, it isn't in yet.
   // (Bank sync on payday morning often only bumps the date, leaving the amount unchanged.)
-  const prior = (b.accountHistory?.[accountId] ?? [])
-    .filter((e) => e.kind === 'balance' && e.date < entry.asOf)
-    .reduce<{ amount: Cents; date: ISODate } | undefined>((best, e) => (!best || e.date >= best.date ? e : best), undefined);
+  const prior = balanceBefore(b, accountId, entry.asOf);
   if (prior) return entry.amount - prior.amount + credited < deposit;
   // No earlier reading: a balance below the deposit itself can't include it.
   return entry.amount + credited < deposit;

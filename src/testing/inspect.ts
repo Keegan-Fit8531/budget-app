@@ -30,7 +30,7 @@ export function inspectAll(b: Budget, today: ISODate = todayISO()): string[] {
     const held = envelopeHeld(b, a.id, today);
     const { kept } = keptAhead(t.ahead, t.spare - held);
     out.push(`${a.name} (${a.id}) · ${accountMode(b, a.id)} · allocated ${cash(t.deposit)} · ${t.balanceKnown ? `${cash(t.balance)} ${t.balanceSource}` : 'balance unknown'}`
-      + ` · to come ${cash(t.toCome)} · spare ${cash(t.spare - held - kept)}${held ? ` (after ${cash(held)} in envelopes)` : ''}${kept ? ` (after ${cash(kept)} paid back for a later bill)` : ''}`);
+      + (t.pending ? ` + payday's ${cash(t.pending)} not in yet` : '') + ` · to come ${cash(t.toCome)} · spare ${cash(t.spare - held - kept)}${held ? ` (after ${cash(held)} in envelopes)` : ''}${kept ? ` (after ${cash(kept)} paid back for a later bill)` : ''}`);
   }
   // The Planner's top card for the pay you're in (after payday): Accounts' Spare and Short tiles added up, and the moves it suggests.
   const now = paySoFar(b, today);
@@ -55,7 +55,7 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
   const out = [
     `${a.name} (${a.id}${a.number ? `, ${a.number}` : ''}) · payday mode ${accountMode(b, a.id)} · today ${today} · this copy saved ${b.updatedAt ?? 'at an unknown time'}`,
     `Pay ${span(t.period.start, t.period.end)} · payday sent ${cash(t.deposit)}`,
-    `Balance ${t.balanceKnown ? `${cash(t.balance)} (${t.balanceSource})` : 'unknown'} · bills paid ${cash(t.paid)}, to come ${cash(t.toCome)} · spare after bills ${cash(t.spare - ahead.kept)}`
+    `Balance ${t.balanceKnown ? `${cash(t.balance)} (${t.balanceSource})` : 'unknown'}${t.pending ? ` + payday's ${cash(t.pending)} not in yet (counted in spare)` : ''} · bills paid ${cash(t.paid)}, to come ${cash(t.toCome)} · spare after bills ${cash(t.spare - ahead.kept)}`
       + (ahead.kept ? ` (and ${cash(ahead.kept)} paid back for a later bill)` : ''),
   ];
   const accName = (id?: string) => b.accounts.find((x) => x.id === id)?.name ?? id ?? '?';
