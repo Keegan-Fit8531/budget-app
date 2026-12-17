@@ -103,7 +103,8 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   bar.unshift(...paid.map((r) => ({ label: r.name, value: r.amount, color: 'var(--line)', key: 'Paid', noKey: true, note: `paid ${fmtShort(r.date)}` })));
   bar.push({ label: 'Short', value: short || bufferShort !== undefined || morningShort !== undefined ? leftAmount : 0, color: 'var(--bad)',
     note: bufferShort !== undefined && bufferFor ? (bufferFor.morning ? `for ${fmtShort(bufferFor.period.start)}, before pay is in` : `for the ${fmtShort(bufferFor.period.start)} pay`)
-      : morningShort !== undefined ? `for ${nextDay}, before pay is in` : `${cash(Math.max(0, t.balance))} in the account` });
+      : morningShort !== undefined ? `for ${nextDay}, before pay is in`
+      : `${cash(Math.max(0, t.balance))} in the account${t.pending ? `, payday’s ${cash(t.pending)} not in yet` : ''}` });
   // Gem Visa held in this account until statement day — note the amount from Latitude's allocation.
   const gemHolds = (budget.debts ?? []).filter((d) => d.holdAccountId === account.id && d.rules === 'gem' && !d.payroll);
   const gemNotes = gemHolds.map((d) => {
@@ -157,10 +158,14 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
           {short && gasHeld > 0 && (
             <p className="small muted">
               Needs {cash(t.toCome)} for bills and {cash(gasHeld)} still budgeted for {envNames}
-              ({cash(t.toCome + gasHeld)} total) against {cash(t.balance)} in the account.
+              ({cash(t.toCome + gasHeld)} total) against {cash(t.balance)} in the account{t.pending > 0 && ` and payday’s ${cash(t.pending)}`}.
             </p>
           )}
         </div>
+      )}
+      {/* Synced on payday before the split landed: the figures count it as coming in (`t.pending`); the headline stays the bank's. */}
+      {t.balanceKnown && t.pending > 0 && !(aside && !paysBills) && (
+        <p className="small muted">Payday’s {cash(t.pending)} not in yet: counted as coming in.</p>
       )}
       {t.balanceKnown && <ToMoveNotes budget={budget} t={t} />}
       <SharedBillCards budget={budget} t={t} today={today} color={color} own={st.ownLeft} />

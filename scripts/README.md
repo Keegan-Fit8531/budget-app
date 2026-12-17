@@ -17,6 +17,7 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 - `crawl.mjs`: `npm run crawl -- savings[,planner]` (options in its header, as `screenshot.mjs`) clicks everything on a page of the dev server and in each pop-up it opens, then lists errors, odd text (NaN, undefined) and sideways overflow. "Are you sure?" pop-ups (`ui/confirm.tsx`) are answered Cancel. A page takes about 2 minutes: run it in the background, and don't merge or check out meanwhile (the reload shows a false "useBudget must be inside BudgetProvider").
 
 ## Screenshot options
+- A state the real budget isn't in (payday morning before the split lands): in a scratchpad script, build it from `src/testing/fixtures.ts` (absolute imports) and `writeFileSync(process.argv[2], JSON.stringify(b))`; run it with `npx vite-node <script> <out.json>`, then screenshot with `--file <out.json>`. Made-up figures, so the picture can be shared.
 - The Planner opens on the next pay: `--click '[aria-label="Previous pay period"]'` for the pay you're in (So far); open its Payday's plan with `--click '.disc-head:has-text("plan")'` (an apostrophe inside a quoted selector doesn't survive the shell).
 - `--click <selector>` taps things first. On Accounts (Bill check) and Debts (Plan check) a pop-up covers the page: add `--click 'text="Later"'` (quoted, exact: `text=Later` hits "for later costs" under it).
   It can open late, or again after the first Later: give that click twice (one with nothing to click waits 3s and carries on).

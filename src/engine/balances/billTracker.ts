@@ -1,8 +1,8 @@
 import { addDays, diffDays, todayISO, type ISODate } from '../../core/dates';
 import { periodContaining, shiftPeriod, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
-import { type Outflow, beforeDeposit, bills } from './outflows';
-import { depositFor, depositSansBalance } from './deposits';
+import { type Outflow, beforeDeposit, bills, paidAfter } from './outflows';
+import { balanceBefore, depositFor, depositPending, depositSansBalance } from './deposits';
 import { topsUp } from './topUps';
 import { balanceToday, billKey, outByBalance, unseenOneOffs } from './estimate';
 import { bankFed, checkKey, matchBills, otherMoves, outflowId, sameAmount, type BillMatch } from '../billMatch';
@@ -120,6 +120,11 @@ export interface BillTracker {
   paidBack: PaidBackDue[];
   waiting: Cents;
   /**
+   * This pay's deposit when today is payday and the balance, dated today, is from before it landed (`depositPending`:
+   * the bank synced that morning). Counted as coming in like `waiting` (spare includes it); `balance` stays what the bank shows.
+   */
+  pending: Cents;
+  /**
    * A later pay's shared bills that someone's money is in this account for already (next month's phone bill, paid back
    * early): each person's part, seen or not. What's here is in `spare`, but it's theirs for that bill, so the page keeps
    * it apart (`features/accounts/logic/sharedBills.ts` → `keptAhead`).
@@ -131,7 +136,7 @@ export interface BillTracker {
    */
   over: { row: BillRow; paid: Cents }[];
   catchUp: boolean;
-  /** Balance less what's still to come out and what's to move across, plus others' money still to come in (`ahead`'s is in it). */
+  /** Balance less what's still to come out and what's to move across, plus money still to come in: others' (`waiting`; `ahead`'s is in it) and payday's (`pending`). */
   spare: Cents;
   /**
    * The next payday's deposit and the bills it's for (the following period). `early`: those on the payday itself,
@@ -157,18 +162,22 @@ function todaysBillsAlreadyOut(b: Budget, accountId: string, today: ISODate, tod
   if (todayOut <= 0) return false;
   // With the bank connected, today's lines are already matched to their bills: only the balance can tell.
   if (!fed && debitedToday(b, accountId, today) >= todayOut) return true;
-  const entry = b.balances?.[accountId];
-  if (!entry || entry.asOf !== today) return false;
-  const period = periodContaining(today, b.settings);
-  // Payday: balance + today's bills ≈ what payday sent (you deposited, then the Thursday transfer left).
-  if (today === period.start) {
-    const sent = b.splitSent?.[period.start]?.[accountId]
-      ?? b.overrides?.[period.start]?.[accountId]
-      ?? depositSansBalance(b, accountId, period, today);
-    return Math.abs(entry.amount + todayOut - sent) <= 100;
-  }
   // Other days, a bank-connected account's balance is compared with the one before it (`outByBalance`).
-  return false;
+  return sentThenOut(b, accountId, today, todayOut);
+}
+
+/**
+ * Payday, with a balance entered today: balance + today's bills ≈ what payday sent (you deposited, then the Thursday
+ * transfer left). So the deposit is in, though `depositPending` (which can't see the bills) reads $800 of $1,000 as not yet.
+ */
+function sentThenOut(b: Budget, accountId: string, today: ISODate, todayOut: Cents): boolean {
+  const entry = b.balances?.[accountId];
+  const period = periodContaining(today, b.settings);
+  if (todayOut <= 0 || entry?.asOf !== today || today !== period.start) return false;
+  const sent = b.splitSent?.[period.start]?.[accountId]
+    ?? b.overrides?.[period.start]?.[accountId]
+    ?? depositSansBalance(b, accountId, period, today);
+  return Math.abs(entry.amount + todayOut - sent) <= 100;
 }
 
 export function billTracker(b: Budget, accountId: string, today: ISODate = todayISO()): BillTracker {
@@ -215,6 +224,12 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
   const entered = balanceToday(b, accountId, today);
   // Without an entered balance: assume this pay's deposit minus what's been paid so far.
   const balance = entered ?? deposit - paid;
+  // Synced on payday before the split landed: the balance stays the bank's, and the deposit counts as coming in
+  // (as `estimateBalance` adds it). Left out, the card read short by about the whole deposit until the transfer landed.
+  // Only when an earlier balance shows it hasn't risen: a first balance typed in on payday ($1,175 of a $1,177 send)
+  // is just below the deposit, and counting it again would show spare that isn't there.
+  const pending = entry?.asOf === today && today === period.start && !sentThenOut(b, accountId, today, todayOut)
+    && !!balanceBefore(b, accountId, today) && depositPending(b, accountId, entry, today) ? deposit : 0;
   // Paid on another account's card (Netflix on the Weekly allowance card): its money is still here until you move it.
   // A debt payment only once you've said that payment from another account was it (the bill check's 'held').
   const toMove: ToMove[] = rows
@@ -230,7 +245,14 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
   const backTxns = new Set(paidBackDues(b, accountId, addDays(period.start, -AFTER_BILL), addDays(period.end, BEFORE_BILL), today)
     .map(arrivedHere).filter(Boolean));
   let left = balance - owed + waiting;
-  for (const r of rows) if (r.status !== 'paid') { r.covered = left >= r.amount; left -= r.amount; }
+  let landed = !pending;
+  for (const r of rows) {
+    if (r.status === 'paid') continue;
+    // Payday's money lands after its morning bills (`paidAfter`), so it covers from the first bill after them.
+    if (!landed && paidAfter(period.start, r)) { left += pending; landed = true; }
+    r.covered = left >= r.amount;
+    left -= r.amount;
+  }
   const nextPeriod = shiftPeriod(period, 1, s);
   // Later bills whose money can have come by now (`BEFORE_BILL`), with someone's money here.
   const later = paidBackDues(b, accountId, nextPeriod.start, addDays(today, BEFORE_BILL), today);
@@ -241,11 +263,11 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
     balanceKnown: entered !== undefined || !s.budgetStart || period.start >= s.budgetStart,
     toMove,
     moves: fed ? otherMoves(b, accountId, period.start, period.end, period.start, deposit, today).filter((m) => !backTxns.has(m.txn)) : [],
-    paidBack: back, waiting, ahead,
+    paidBack: back, waiting, pending, ahead,
     over: rows.filter((r) => r.status === 'paid' && r.match?.txn && !r.match.shared && r.match.how === 'direct'
       && -r.match.txn.amount > r.amount && !sameAmount(-r.match.txn.amount, r.amount)).map((row) => ({ row, paid: -row.match!.txn!.amount })),
     catchUp: topsUp(b, accountId),
-    spare: balance - toCome - owed + waiting,
+    spare: balance - toCome - owed + waiting + pending,
     next: { period: nextPeriod, deposit: depositFor(b, accountId, nextPeriod, today), rows: bills(b, accountId, nextPeriod.start, nextPeriod.end), early: bills(b, accountId, nextPeriod.start, nextPeriod.start).filter((o) => beforeDeposit(o, nextPeriod.start)) },
   };
 }
