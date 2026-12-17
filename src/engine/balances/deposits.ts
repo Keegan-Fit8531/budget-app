@@ -6,7 +6,7 @@ import { periodContaining, type Period } from '../periods';
 import type { Budget, Cents } from '../../core/types';
 import { paySplitLocked } from './freeze';
 import { topsUp, exactTopUp, sentBeforeBudget } from './topUps';
-import { modeOf, exactNeed } from './outflows';
+import { bills, modeOf, exactNeed } from './outflows';
 import { usualSteady, steadyFor, steadyPlain } from './steady';
 import { buildFor, buildPlain } from './build';
 
@@ -96,26 +96,42 @@ export function balanceBefore(b: Budget, accountId: string, date: ISODate): { am
 }
 
 /**
- * A balance dated on payday often still excludes that payday's deposit: pay can land late in the
- * day, and the split into this account may not have run. True when the entered balance still looks
- * like the pre-deposit amount. It sees only the rise since the last reading (or, with none, the balance
- * itself) and payday's credit lines, so a deposit followed by that day's transfer out ($800 of a $1,000 send,
- * no lines yet) reads as pending: the bill tracker checks that too (`billTracker.ts` → `sentThenOut`).
+ * A balance dated on payday against the last reading before it (from $0 with none): `up`, how much it has risen;
+ * `credited` and `out`, that day's money in and out the bank shows (out: settled and pending lines, as the
+ * balance the bank sends has pending ones taken off).
+ */
+export function paydayMoney(b: Budget, accountId: string, entry: { amount: Cents; asOf: ISODate }): { up: Cents; credited: Cents; out: Cents } {
+  let credited = 0, out = 0;
+  for (const t of b.accountTransactions?.[accountId] ?? []) {
+    if (t.date !== entry.asOf) continue;
+    if (t.amount > 0) credited += t.amount; else out -= t.amount;
+  }
+  for (const t of b.pendingTransactions?.[accountId] ?? []) if (t.date === entry.asOf && t.amount < 0) out -= t.amount;
+  return { up: entry.amount - (balanceBefore(b, accountId, entry.asOf)?.amount ?? 0), credited, out };
+}
+
+/**
+ * A balance dated on payday often still excludes that payday's deposit: pay can land late in the day, and the
+ * split into this account may not have run. True when the balance still looks like the pre-deposit amount.
+ * Every projection and the bill tracker ask this, so they agree. Landed and then that day's bills left before the
+ * bank shows their lines ($1,000 sent, the $200 weekly transfer out: $800), the balance is up by the deposit less
+ * those bills, so it's in; counted again, the Planner's end and Steady's amounts had the deposit twice.
  */
 export function depositPending(b: Budget, accountId: string, entry: { amount: Cents; asOf: ISODate }, today: ISODate = todayISO()): boolean {
   const p = periodContaining(entry.asOf, b.settings);
   if (entry.asOf !== p.start) return false;
   const deposit = depositSansBalance(b, accountId, p, today);
   if (deposit <= 0) return false;
+  const { up, credited, out } = paydayMoney(b, accountId, entry);
   // Money already paid into the account on payday (the split, or pay landing).
-  const credited = (b.accountTransactions?.[accountId] ?? [])
-    .filter((t) => t.date === entry.asOf && t.amount > 0)
-    .reduce((s, t) => s + t.amount, 0);
   if (credited >= deposit) return false;
-  // Last balance before payday: if this one hasn't risen by the deposit, it isn't in yet.
-  // (Bank sync on payday morning often only bumps the date, leaving the amount unchanged.)
-  const prior = balanceBefore(b, accountId, entry.asOf);
-  if (prior) return entry.amount - prior.amount + credited < deposit;
-  // No earlier reading: a balance below the deposit itself can't include it.
-  return entry.amount + credited < deposit;
+  // What payday's money has added: the rise with the day's money out added back.
+  const added = up + out;
+  // The day's bills the bank doesn't show leaving yet, and what the balance is up by once the deposit is in and they've left.
+  const unseen = Math.max(0, bills(b, accountId, entry.asOf, entry.asOf).reduce((t, o) => t + o.amount, 0) - out);
+  const net = deposit - unseen;
+  // In: up by that (within $1), or nearer it than nothing (spent a little since). Not in, it's up by nothing or down by
+  // those bills. A first balance with no earlier reading counts from $0: $1,700 of a $1,739 send is in, $0 isn't.
+  // Bills as big as the deposit: up by more than half the deposit (in before they left).
+  return Math.abs(added - net) > 100 && 2 * added < (net > 0 ? net : deposit);
 }
