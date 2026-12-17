@@ -4,6 +4,7 @@ import type { Budget, Cents } from '../../core/types';
 import { shiftPeriod, type Period } from '../periods';
 import { depositFor } from './deposits';
 import { beforeDeposit, fundedOut } from './outflows';
+import { usualSteady } from './steady';
 
 // ---------------------------------------------------------------------------------------------
 // A steady account's buffer (Rent): how much of what's left after this pay's bills has to stay for
@@ -58,17 +59,18 @@ export interface PotBuffer {
  * The buffer for an account after `period`, given `left` = what's in it at the end of `period` after
  * its bills (for the pay you're in: balance − bills still to come; for a later pay: its projected end,
  * which includes the surplus built up before it). Runs the next `pays` pays on their real paydays, each
- * with what payday sends it then (`depositFor`: a changed or one-pay amount counts) less what's due
- * from its payday to the day before the next (`fundedOut`). Transfers in or out are already in `left`.
+ * with what payday sends it then (`sends`: by default `depositFor`, so a changed or one-pay amount counts) less what's
+ * due from its payday to the day before the next (`fundedOut`). Transfers in or out are already in `left`.
  */
-export function potBuffer(b: Budget, accountId: string, period: Period, left: Cents, pays = BUFFER_PAYS, today: ISODate = todayISO()): PotBuffer {
+export function potBuffer(b: Budget, accountId: string, period: Period, left: Cents, pays = BUFFER_PAYS, today: ISODate = todayISO(),
+  sends: (p: Period) => Cents = (p) => depositFor(b, accountId, p, today)): PotBuffer {
   const run: PayNet[] = [];
   let p = period;
   for (let i = 0; i < pays; i++) {
     p = shiftPeriod(p, 1, b.settings);
     const out = fundedOut(b, accountId, p.start, p.end);
     const early = out.filter((o) => beforeDeposit(o, p.start)).reduce((t, o) => t + o.amount, 0);
-    run.push({ period: p, need: out.reduce((t, o) => t + o.amount, 0), early, deposit: depositFor(b, accountId, p, today) });
+    run.push({ period: p, need: out.reduce((t, o) => t + o.amount, 0), early, deposit: sends(p) });
   }
   // Two points a pay: its payday morning (early bills out, deposit not in yet), then its end.
   const { buffer, at } = runningLow(run.flatMap((r) => [-r.early, r.deposit - (r.need - r.early)]));
@@ -85,20 +87,36 @@ export function potBuffer(b: Budget, accountId: string, period: Period, left: Ce
 }
 
 /**
+ * The buffer an account needs at its usual payday amount (`usualSteady`, its average need; a one-pay amount you set
+ * counts). Measure Accounts' Buffer with this, never `potBuffer`'s default: a Steady or Build up payday counts on what's
+ * in the account and sends less by it, so by what paydays will send, all of it is needed and nothing is ever extra.
+ * What's left beyond this is extra (`standing.ts`). Less than this isn't short: the paydays send more than usual.
+ */
+export function usualBuffer(b: Budget, accountId: string, period: Period, left: Cents, today: ISODate = todayISO()): PotBuffer {
+  const usual = usualSteady(b, accountId);
+  return potBuffer(b, accountId, period, left, BUFFER_PAYS, today, (p) => b.overrides?.[p.start]?.[accountId] ?? usual);
+}
+
+/**
  * The buffer in words, for a card's details:
  * "$350.25 left after bills before 18 Dec · $260.75 held for the 18 Dec pay (needs $2,000, gets $1,739.25) · $89.50 free".
  * When the lowest point is several pays away it names that pay and adds up the pays to it; when it's a
  * payday morning: "$400 needed for the 18 Dec payday morning ($400 comes out before pay is in) · $49.75 short".
+ * With `usual` (`usualBuffer`'s, at the usual payday amount): "… at the usual $1,170 a payday · $80 extra", and
+ * for less than that, "… $130 less: paydays send more than usual to make it up", as it isn't short.
  */
-export function bufferLine(x: PotBuffer): string {
+export function bufferLine(x: PotBuffer, usual?: Cents): string {
   const head = `${cash(x.left)} left after bills before ${fmtShort(x.nextPayday)}`;
+  const at = usual !== undefined ? ` at the usual ${cash(usual)} a payday` : '';
+  const spare = (c: Cents) => `${cash(c)} ${usual !== undefined ? 'extra' : 'free'}`;
   const low = x.lowest;
-  if (!low || x.buffer <= 0) return `${head} · nothing to hold for the next ${x.run.length} pays · ${cash(x.left)} free`;
+  if (!low || x.buffer <= 0) return `${head} · nothing to hold for the next ${x.run.length} pays${at} · ${spare(x.left)}`;
   const pay = `the ${fmtShort(low.period.start)} ${low.morning ? 'payday morning' : 'pay'}`;
   const why = low.pays === 1
     ? (low.morning ? `${cash(low.need)} comes out before pay is in` : `needs ${cash(low.need)}, gets ${cash(low.deposit)}`)
     : `the ${low.pays} pays to then need ${cash(low.need)}, get ${cash(low.deposit)}`;
-  return x.free >= 0
-    ? `${head} · ${cash(x.buffer)} held for ${pay} (${why}) · ${cash(x.free)} free`
+  if (x.free >= 0) return `${head} · ${cash(x.buffer)} held for ${pay}${at} (${why}) · ${spare(x.free)}`;
+  return usual !== undefined
+    ? `${head} · ${cash(x.buffer)} needed for ${pay}${at} (${why}) · ${cash(-x.free)} less: paydays send more than usual to make it up`
     : `${head} · ${cash(x.buffer)} needed for ${pay} (${why}) · ${cash(-x.free)} short`;
 }

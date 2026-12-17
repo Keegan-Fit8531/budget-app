@@ -26,6 +26,7 @@ import { accountHistory } from './logic/history';
 import { DetailTabs } from '../../ui/DetailParts';
 import { GoalEditModal } from '../savings/GoalEditModal';
 import { BillCheckButton, BillCheckModal, useBillCheck } from './BillCheck';
+import { extraBeyondBuffers } from './logic/standing';
 import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
 
 /** Balances: what's in each account, what it's for before next payday, and where it's heading. */
@@ -74,6 +75,8 @@ export function AccountsPage({ deposits }: { deposits?: string }) {
   const total = onDay.reduce((t, x) => t + (x.v ?? 0), 0);
   // What payday put into (or sends) those same accounts in the pay being looked at, to set beside it.
   const allocated = known.reduce((t, a) => t + depositFor(budget, a.id, view, today), 0);
+  // Money beyond what the Steady and Build up accounts need to hold (their Extra tiles), today only.
+  const extra = live ? extraBeyondBuffers(budget, known.map((a) => a.id), today) : undefined;
 
   return (
     <>
@@ -95,6 +98,9 @@ export function AccountsPage({ deposits }: { deposits?: string }) {
           {live
             ? <div className="stat"><span className="small muted">Next pay</span><b>{fmtShort(period.nextPayday)}</b><span className="small muted">in {Math.max(0, Math.round((Date.parse(period.nextPayday) - Date.parse(today)) / 86400000))} days</span></div>
             : <div className="stat"><span className="small muted">{`${monthName(view.start)} pay${offset === 0 ? ' (this pay)' : ''}`}</span><b>{fmtShort(view.start)} – {fmtShort(view.end)}</b><span className="small muted">day {dv.dayIdx + 1} of {view.days}</span></div>}
+          {extra && extra.total > 0 && (
+            <div className="stat"><span className="small muted">Extra beyond buffers</span><b>{cash(extra.total)}</b><span className="small muted">{extra.names.join(', ')}</span></div>
+          )}
         </section>
       )}
 
