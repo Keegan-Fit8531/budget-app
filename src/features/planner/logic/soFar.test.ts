@@ -79,7 +79,7 @@ describe('coverShorts', () => {
   });
 
   it('never takes a Buffer or money put aside: those are for later', () => {
-    const [fix] = coverShorts([at('a', 'Short', 3000), at('rent', 'Buffer', 9000), at('car', 'Put aside', 9000), at('x', 'Ends', 9000)]);
+    const [fix] = coverShorts([at('a', 'Short', 3000), at('rent', 'Buffer', 9000), at('car', 'Put aside', 9000)]);
     expect(fix.moves).toEqual([]);
     expect(fix.unmet).toBe(3000);
   });

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { bufferLine } from '../../engine/balances/buffer';
 import { fmtShort, ordinal, todayISO } from '../../core/dates';
 import { debtAdvice } from '../debts/logic/advice';
 import { accountEnvelopes, transferKey } from '../../engine/envelope';
@@ -44,7 +43,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // Where it stands (paid, to come, Spare / Short / Buffer / Put aside): `logic/standing.ts`, which the Planner adds up too.
   const st = accountStanding(budget, account.id, today);
   const { t, gasHeld, moveOut, aside, steady, names, maxAside, caps, rebuilding, earlyRows, early, keep, spareAmt,
-    overAsideMax, asideHeld, short, pot, bufferFor, bufferShort, bufferShown, morningShort, spareNext, tileNote } = st;
+    overAsideMax, asideHeld, short, bufferFor, bufferShort, bufferShown, extra, bufferText, morningShort, spareNext, tileNote } = st;
   const leftAmount = st.amount, leftLabel = st.label;
   const toCome = t.rows.filter((r) => r.status !== 'paid');
   const paid = t.rows.filter((r) => r.status === 'paid');
@@ -63,7 +62,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
     : overAsideMax ? (rebuilding ? `after ${cash(maxAside!)} put aside for ${names} since it was spent` : `above ${names} max ${cash(maxAside!)}`)
     : aside && maxAside !== undefined ? `for ${names} · max ${cash(maxAside)}`
     : aside ? `for ${names}`
-    : bufferShown !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
+    : bufferShown !== undefined ? tileNote
     : gasHeld > 0 ? `after bills and ${envNames}`
     : steady ? 'this pay after bills'
     : 'this pay after bills';
@@ -81,7 +80,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // part tappable, with a key underneath. A debt payment held here (Gem Visa) is its own part, so it reads as part
   // of the balance, not on top of it. When short, the needs run past the balance and the red part is what's missing.
   const asideParts = aside && !short ? asideSplit(budget, account.id, asideHeld, today) : [];
-  const greenAmt = short || morningShort !== undefined ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined ? spareAmt : leftAmount;
+  // A Steady or Build up account: its Buffer (what it needs at its usual payday amount) apart from the Extra beyond it, which is green.
+  const greenAmt = short || morningShort !== undefined ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined ? spareAmt
+    : extra !== undefined ? Math.max(0, extra) : leftAmount;
   const heldNames = [...new Set(toCome.filter((r) => r.debtId).map((r) => r.name))];
   const debtColor = sameColor(account.color, PALETTE[0]) ? 'var(--pal-sky)' : 'var(--pal-teal)';
   // Every bill is its own part (tap one to see it); the key adds them up by kind.
@@ -97,7 +98,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
     })),
     ...earlyRows.map((r) => ({ label: r.name, value: r.amount, color, key: 'Bills', note: `${fmtShort(r.date)}, before pay is in` })),
     ...aheadParts(keep.dues, keep.kept),
-    { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : leftLabel, value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
+    { label: 'Buffer', value: bufferShort === undefined ? bufferShown ?? 0 : 0, color: 'var(--pal-slate)', noKey: true, note: tileNote },
+    { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : extra !== undefined ? 'Extra' : leftLabel,
+      value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
   ];
   if (short || morningShort !== undefined) trimEnd(bar, leftAmount);
   bar.unshift(...paid.map((r) => ({ label: r.name, value: r.amount, color: 'var(--line)', key: 'Paid', noKey: true, note: `paid ${fmtShort(r.date)}` })));
@@ -142,6 +145,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
           <b className={`num ${leftLabel === 'Short' ? 'neg' : ''}`}>{cash(leftAmount)}</b>
         </div>
       )}
+      {t.balanceKnown && envOnly && extra !== undefined && extra > 0 && (
+        <div className="env-line"><span className="small muted">Extra beyond the buffer</span><b className="num">{cash(extra)}</b></div>
+      )}
 
       {t.balanceKnown && !(aside && !paysBills) && !envOnly && (
         <div className="stack gap-8">
@@ -153,6 +159,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
             <Tile label="To come" value={cash(t.toCome + early)} note={heldNames.length === 1 ? `incl. ${heldNames[0].split(' ')[0]}`
                 : (toCome[0] ?? earlyRows[0]) ? `next ${fmtShort((toCome[0] ?? earlyRows[0]).date)}` : `before ${fmtShort(t.period.nextPayday)}`} />
             <Tile label={leftLabel} value={cash(leftAmount)} note={tileNote} valueClass={leftLabel === 'Short' ? 'neg' : ''} />
+            {extra !== undefined && extra >= 0 && <Tile label="Extra" value={cash(extra)} note="beyond buffer" />}
           </Tiles>
           {short && gasHeld > 0 && (
             <p className="small muted">
@@ -180,9 +187,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
             {!short && <MovesSummary t={t} />}
             {gemNotes.map((n) => <p className="small muted" key={n.id}>{n.text}</p>)}
           </>}
-          {t.balanceKnown && bufferFor && (
+          {t.balanceKnown && bufferText && (
             <p className="small muted">
-              {bufferLine(pot!)}.
+              {bufferText}.
               {gasHeld > 0 ? <> After {cash(gasHeld)} reserved for {envNames}.</> : null}
             </p>
           )}
