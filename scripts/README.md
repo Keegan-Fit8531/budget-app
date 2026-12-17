@@ -28,7 +28,7 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 - No bank connection, nothing written back; for what it can't do (drag, type), a throwaway Playwright script: see the header of `screenshot.mjs`.
 
 ## Checking a deploy with live
-- Built JSX text is split up, and comments are dropped: search a CSS class, a string prop (`sub="…"`), a `localStorage` key or a string from a `.ts` file, exactly as the code has it (`/plan transfer/i`, not "PLAN TRANSFER" from a comment), or `--wait` runs 8 minutes for nothing. Only the first download is searched: code loaded when used (the upload flow, `services/reader/`) never shows, so pick a string elsewhere in the change.
+- It looks for plain text, case and all, not a pattern (`/credited:/` looks for the slashes too). Built JSX text is split up, comments are dropped and names of functions and variables are shortened: search a CSS class, a string prop (`sub="…"`), a `localStorage` key, an object key (`credited:`) or a string from a `.ts` file, exactly as the code has it (`plan transfer`, not "PLAN TRANSFER" from a comment), or `--wait` runs 8 minutes for nothing. Only the first download is searched: code loaded when used (the upload flow, `services/reader/`) never shows, so pick a string elsewhere in the change.
 - It also finds text the old build had, so pick something new to this change, and check the file it names (`assets/index-….js`) differs from before the merge: the same name means the deploy hasn't finished. The app keeps an offline copy (`public/sw.js`), so a phone can need a reopen before it shows it.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).
