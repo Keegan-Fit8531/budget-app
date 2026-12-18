@@ -12,6 +12,8 @@ import type { Budget, Cents, PaydayMode, SplitLine } from '../../core/types';
 import { paySplitLocked } from './freeze';
 
 export function modeOf(line?: SplitLine): PaydayMode {
+  // 'build' (Build up) from a save an older version made since loading: it's the Level amount now.
+  if ((line?.mode as string | undefined) === 'build') return 'smooth';
   return line?.mode ?? (line?.auto ? 'exact' : 'fixed');
 }
 
@@ -19,8 +21,8 @@ export function accountMode(b: Budget, accountId: string): PaydayMode {
   return modeOf(b.split.find((l) => l.accountId === accountId));
 }
 
-/** Steady and Build up keep money between pays for the bigger (5-week) ones: their "Buffer" (`buffer.ts`). */
-export const keepsBuffer = (b: Budget, accountId: string): boolean => ['smooth', 'build'].includes(accountMode(b, accountId));
+/** A Level amount keeps money between pays for the bigger ones (a 5-week pay): its "Buffer" (`buffer.ts`). */
+export const keepsBuffer = (b: Budget, accountId: string): boolean => accountMode(b, accountId) === 'smooth';
 
 export interface Outflow {
   date: ISODate; amount: Cents; name: string;
@@ -41,7 +43,7 @@ export interface Outflow {
 /**
  * A payment due on payday comes out of a bank account before that payday's money is in (automatic payments
  * go in the early morning, pay lands later that day), so the pay before has to leave it there. Counted as
- * paid from the new pay, rent on a Friday payday left the account $40 short at 3am (`build.test.ts`).
+ * paid from the new pay, rent on a Friday payday left the account $40 short at 3am (`level.test.ts`).
  */
 export const beforeDeposit = (o: Outflow, payday: ISODate): boolean => o.date === payday && !o.funded;
 

@@ -1,5 +1,4 @@
 import { accountMode, keepsBuffer } from './balances/outflows';
-import { levelAmount } from './balances/steady';
 import { paySplitLocked } from './balances/freeze';
 import { topsUp } from './balances/topUps';
 import { spareInfo } from './balances/projection';
@@ -152,8 +151,8 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
         notSpare.push({ accountId: id, name, reason: `Its balance is money put aside for ${asideNames(b, id)}, so none of it is spare.` });
         continue;
       }
-      // Exact (tops up), Steady and Build up already send less by what's in it: trimmed again, it ends short
-      // (and Food and gas's even Build up amounts came out as odd figures that changing its mode didn't move).
+      // Exact (tops up) and Level amount already send less by what's in it: trimmed again, it ends short
+      // (and Food and gas's even amounts came out as odd figures that changing its mode didn't move).
       if (topsUp(b, id) || keepsBuffer(b, id)) {
         notSpare.push({ accountId: id, name, reason: 'What’s left in it already lowers what payday sends it.' });
         continue;
@@ -232,23 +231,6 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
     }
   }
 
-  // 5. With money left over: put a little aside in Steady accounts for the next 5-week pay, so later pays
-  //    all stay at the usual amount (instead of that pay going up). Never trims anything else for this.
-  let spare = plan.leftover + changes.reduce((t, c) => t + (c.from - c.to), 0);
-  for (const a of plan.accounts) {
-    if (spare <= 0) break;
-    const id = a.account.id;
-    if (id === b.settings.payAccountId || accountMode(b, id) !== 'smooth' || changes.some((c) => c.accountId === id) || keep.has(id)) continue;
-    if (!allWeekly(id)) continue;
-    const level = levelAmount(b, id, period, today);
-    if (level === undefined || level <= a.funded) continue;
-    const add = Math.min(level - a.funded, Math.floor(spare / 100) * 100);
-    if (add <= 0) continue;
-    changes.push({ accountId: id, name: a.account.name, from: a.funded, to: a.funded + add, topUp: true,
-      reason: `Puts ${fmt(add)} aside for the next 5-week pay, so every pay after this stays at the usual amount.` });
-    spare -= add;
-  }
-
   const net = changes.reduce((t, c) => t + (c.from - c.to), 0); // trims minus top-ups
   return {
     changes,
@@ -262,7 +244,7 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
   };
 }
 
-/** Apply a result: one-pay adjustments, and any accounts moved to Steady. Returns the previous adjustments. */
+/** Apply a result: one-pay adjustments, and any accounts moved to Level amount. Returns the previous adjustments. */
 export function applyBalance(b: Budget, period: Period, r: BalanceResult): Record<string, Cents> | undefined {
   const previous = b.overrides?.[period.start] ? { ...b.overrides[period.start] } : undefined;
   b.overrides = b.overrides ?? {};
@@ -282,7 +264,7 @@ const fmt = (c: Cents) => `$${(c / 100).toLocaleString('en-NZ', { minimumFractio
 export const AUTO_PAYS = 12;
 
 /**
- * The payday amount balancing always gives an account, whatever you pick: Steady when every bill is a
+ * The payday amount balancing always gives an account, whatever you pick: Level amount when every bill is a
  * weekly transfer, and never a fixed amount for an account with bills on set dates or money put aside
  * ('not-fixed'). Undefined when the choice is yours (no costs, sent elsewhere, debts and savings goals).
  */
@@ -291,7 +273,7 @@ export function balancedMode(b: Budget, accountId: string): 'smooth' | 'not-fixe
   const items = b.items.filter((i) => i.accountId === accountId);
   if (!a || a.archived || a.kind !== 'bank' || a.id === b.settings.payAccountId || !items.length) return undefined;
   if ((b.savings ?? []).some((g) => g.accountId === a.id) || (b.debts ?? []).some((d) => d.accountId === a.id)) return undefined;
-  // Weekly bills (money put aside alongside them or not) → Steady. Bills on set dates, or only money put
+  // Weekly bills (money put aside alongside them or not) → Level amount. Bills on set dates, or only money put
   // aside (a car fund), are never a fixed amount: payday follows them, so it can't quietly send too little.
   const bills = items.filter((i) => !isHeldInAccount(i));
   return bills.length && bills.every((i) => i.frequency === 'weekly') ? 'smooth' : 'not-fixed';

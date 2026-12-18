@@ -152,7 +152,7 @@ export function planFor(b: Budget, period: Period, today: ISODate = todayISO()):
   const accounts = base.map(({ account, dues, breakdown, need, funded, hasCosts }): AccountPlan => {
     const f = account.id === payId ? leftover : funded;
     // With a balance entered, "short" means the account would actually go below $0 by the next payday's morning.
-    // Steady, or exact that tops up, with no balance entered: what it's projected to hold by then.
+    // Level amount, or exact that tops up, with no balance entered: what it's projected to hold by then.
     const entry = b.balances?.[account.id];
     const tracked = account.id !== payId && (entry ? account.kind === 'bank'
       : keepsBuffer(b, account.id) || topsUp(b, account.id));
@@ -193,7 +193,7 @@ export function splitShown(b: Budget, accounts: AccountPlan[], sentOf: (a: Accou
   return new Map(rows.map((a) => [a.account.id, Math.max(0, sentOf(a) - (holdOut.get(a.account.id) ?? 0))]));
 }
 
-/** Steady per-pay amount for an account: its items' long-run monthly average. */
+/** Long-run per-pay amount for an account: its items' long-run monthly average. */
 export function averageNeed(b: Budget, accountId: string): Cents {
   const mine = b.items.filter((i) => i.accountId === accountId && i.frequency !== 'once');
   // Costs with a skip-near-payday rule or breaks (school holidays): count the real dates over the next 12
@@ -230,7 +230,7 @@ export function averageSplit(b: Budget, accountId: string): Cents {
   const line = b.split.find((l) => l.accountId === accountId);
   if (!line) return 0;
   const mode = modeOf(line);
-  // Steady: its usual amount (not the next pay's, which can include a one-off catch-up).
+  // Level amount: its usual amount (not the next pay's, which can include a one-off catch-up).
   return mode === 'fixed' ? line.amount : averageNeed(b, accountId);
 }
 

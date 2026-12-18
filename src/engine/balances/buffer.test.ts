@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bufferLine, potBuffer, runningLow, usualBuffer } from './buffer';
-import { usualSteady } from './steady';
+import { bufferLine, potBuffer, runningLow } from './buffer';
+import { depositFor } from './deposits';
 import { billTracker } from './billTracker';
 import { periodContaining } from '../periods';
 import { budget } from '../../testing/fixtures';
@@ -55,7 +55,7 @@ describe('potBuffer', () => {
     const x = potBuffer(b, 'rent', thisPay(b), 35025, 1, TODAY);
     expect(x).toMatchObject({ buffer: 26075, free: 8950 });
     expect(x.lowest).toMatchObject({ pays: 1, need: 200000, deposit: 173925, morning: false });
-    expect(bufferLine(x)).toBe('$350.25 left after bills before 18 Dec · $260.75 held for the 18 Dec pay (needs $2,000, gets $1,739.25) · $89.50 free');
+    expect(bufferLine(x)).toBe('$350.25 left after bills before 18 Dec · $260.75 held for the 18 Dec pay (needs $2,000, gets $1,739.25) · $89.50 extra');
     expect(bufferLine(potBuffer(b, 'rent', thisPay(b), 10000, 1, TODAY))).toBe('$100 left after bills before 18 Dec · $260.75 needed for the 18 Dec pay (needs $2,000, gets $1,739.25) · $160.75 short');
   });
 
@@ -74,7 +74,7 @@ describe('potBuffer', () => {
     // 18 Dec's 5 rents and 19 Jan's 4 from two $1,739.25 pays, then 19 Feb's rent before its pay is in.
     expect(x.free).toBe(10000 - 52150);
     expect(bufferLine(x)).toBe('$100 left after bills before 18 Dec · $521.50 needed for the 19 Feb payday morning (the 3 pays to then need $4,000, get $3,478.50) · $421.50 short');
-    expect(bufferLine(x)).not.toContain('free');
+    expect(bufferLine(x)).not.toContain('extra');
   });
 
   it('uses what each pay will send: a bigger 19 Jan pay covers 19 Feb’s morning rent, so only 18 Dec’s is held', () => {
@@ -113,37 +113,29 @@ describe('potBuffer', () => {
   });
 });
 
-describe('usualBuffer: what a Steady or Build up account needs to hold at its usual payday amount', () => {
-  // Rent on Saturdays ($400), Build up: some pays have 5 of them. $350.25 left after this pay's bills.
-  const build = () => {
+describe('a Level amount account’s buffer, with what paydays will send', () => {
+  // Rent on Saturdays ($400), Level amount in $10 steps: some pays have 5 of them. $350.25 left after this pay's bills.
+  const level = () => {
     const b = rentBudget([{ id: 'rent', name: 'Rent', amount: 40000, frequency: 'weekly', start: '2026-11-21', accountId: 'rent' }]);
-    b.split = b.split.map((l) => (l.accountId === 'rent' ? { ...l, mode: 'build' } : l));
+    b.split = b.split.map((l) => (l.accountId === 'rent' ? { ...l, mode: 'smooth' } : l));
+    b.accounts.find((a) => a.id === 'rent')!.round = 1000;
     return b;
   };
+  const sends = (b: ReturnType<typeof budget>, x: ReturnType<typeof potBuffer>) => x.run.map((r) => depositFor(b, 'rent', r.period, TODAY));
 
-  it('by what payday really sends, all of it is needed (it sends less by it); at the usual amount, only what the 5-Saturday pays need', () => {
-    const b = build();
+  it('is what later pays need of what’s left; the extra beyond it can move out without any payday sending more', () => {
+    const b = level();
     const left = billTracker(b, 'rent', TODAY).spare;
     expect(left).toBe(35025);
-    expect(potBuffer(b, 'rent', thisPay(b), left, 12, TODAY).buffer).toBe(left);
-    const usual = usualSteady(b, 'rent');
-    const x = usualBuffer(b, 'rent', thisPay(b), left, TODAY);
-    expect(x.run.every((r) => r.deposit === usual)).toBe(true);
-    expect(x).toMatchObject({ buffer: 34639, free: 386 });
-    expect(bufferLine(x, usual)).toBe('$350.25 left after bills before 18 Dec · $346.39 held for the 19 Aug pay at the usual $1,739.29 a payday'
-      + ' (the 9 pays to then need $16,000, get $15,653.61) · $3.86 extra');
-  });
-
-  it('less than it needs isn’t short: Build up’s paydays send more than usual to make it up', () => {
-    const b = build();
-    const line = bufferLine(usualBuffer(b, 'rent', thisPay(b), 10000, TODAY), usualSteady(b, 'rent'));
-    expect(line).toContain('$246.39 less: paydays send more than usual to make it up');
-    expect(line).not.toContain('short');
-  });
-
-  it('a one-pay amount you set counts as that payday’s', () => {
-    const b = build();
-    b.overrides = { '2026-12-18': { rent: 200000 } };
-    expect(usualBuffer(b, 'rent', thisPay(b), 50000, TODAY).run[0].deposit).toBe(200000);
+    const x = potBuffer(b, 'rent', thisPay(b), left, 12, TODAY);
+    expect(x.buffer).toBeGreaterThan(0);
+    expect(x.free).toBeGreaterThanOrEqual(0);
+    const moved = structuredClone(b);
+    moved.balances!.rent.amount -= x.free;
+    expect(sends(moved, x)).toEqual(sends(b, x));
+    // A dollar more and a payday has to make it up.
+    const more = structuredClone(b);
+    more.balances!.rent.amount -= x.free + 100;
+    expect(sends(more, x).some((s, i) => s > sends(b, x)[i])).toBe(true);
   });
 });

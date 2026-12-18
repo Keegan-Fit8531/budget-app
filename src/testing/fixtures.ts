@@ -18,7 +18,7 @@ export function budget(): Budget {
 
 /**
  * A budget shaped like the real Food and gas account: pay lands in Everyday (…-00, the EFTPOS card), and
- * Food and gas (…-55, Steady) holds three envelopes: Food shop $200 a week (Thursdays), Car gas $250 a
+ * Food and gas (…-55, Level amount) holds three envelopes: Food shop $200 a week (Thursdays), Car gas $250 a
  * month, and Scooter gas $50 a month that only takes fills under $50. $1,250 in it on 22 Nov. Shopping is
  * often done on the Everyday card, then money moved over from Food and gas to cover it.
  */

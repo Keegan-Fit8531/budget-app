@@ -75,7 +75,7 @@ export function AccountsPage({ deposits }: { deposits?: string }) {
   const total = onDay.reduce((t, x) => t + (x.v ?? 0), 0);
   // What payday put into (or sends) those same accounts in the pay being looked at, to set beside it.
   const allocated = known.reduce((t, a) => t + depositFor(budget, a.id, view, today), 0);
-  // Money beyond what the Steady and Build up accounts need to hold (their Extra tiles), today only.
+  // Money beyond what the Level amount accounts need to hold (their Extra tiles), today only.
   const extra = live ? extraBeyondBuffers(budget, known.map((a) => a.id), today) : undefined;
 
   return (

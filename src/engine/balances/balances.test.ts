@@ -3,7 +3,7 @@ import { balanceToday, estimateBalance } from './estimate';
 import { billTracker } from './billTracker';
 import { depositFor, depositPending } from './deposits';
 import { freezePaySplit, freezePaySplitFrom, unfreezePaySplit } from './freeze';
-import { runStart } from './steady';
+import { runStart } from './runs';
 import { addDays } from '../../core/dates';
 import { periodContaining, shiftPeriod } from '../periods';
 import { balancePay } from '../rebalance';
@@ -135,7 +135,7 @@ describe('payday morning before the deposit lands', () => {
     // What's in the bank right now is still $500…
     expect(balanceToday(b, 'rent', '2026-11-19')).toBe(50000);
     // …but the period's end still counts today's deposit (to the cent), so it isn't falsely short.
-    // Steady ≈ $1,739.29; 4 × $400 out → ends $639.29.
+    // Level amount ≈ $1,739.29 (to the cent); 4 × $400 out → ends $639.29.
     expect(depositFor(b, 'rent', p, '2026-11-19')).toBe(173929);
     expect(estimateBalance(b, 'rent', p.end, '2026-11-19')).toBe(63929);
     expect(balancePay(b, p, '2026-11-19').shortAccounts).toEqual([]);
@@ -157,10 +157,10 @@ describe('payday morning before the deposit lands', () => {
     expect(b.balances?.rent).toEqual({ amount: 50000, asOf: '2026-11-18' });
   });
 
-  it('a Build up account counts a deposit still to land at what that pay sends, so the next pay stays even', () => {
+  it('a Level amount counts a deposit still to land at what that pay sends, so the next pay stays even', () => {
     const b = budget();
-    b.accounts.push({ id: 'store', name: 'Allowance', kind: 'bank', color: '#000', groupId: 'needs' });
-    b.split.push({ accountId: 'store', amount: 0, mode: 'build' });
+    b.accounts.push({ id: 'store', name: 'Allowance', kind: 'bank', color: '#000', groupId: 'needs', round: 1000 });
+    b.split.push({ accountId: 'store', amount: 0, mode: 'smooth' });
     b.items.push({ id: 'w', name: 'Weekly allowance', amount: 20000, frequency: 'weekly', start: '2026-01-07', accountId: 'store' });
     b.settings.budgetStart = '2026-10-19';
     const today = '2026-11-19';
@@ -169,7 +169,7 @@ describe('payday morning before the deposit lands', () => {
     const sent = depositFor(b, 'store', p, today);
     expect(depositPending(b, 'store', b.balances!.store, today)).toBe(true);
     expect(runStart(b, 'store', today, true).bal).toBe(sent);
-    expect(depositFor(b, 'store', shiftPeriod(p, 1, b.settings), today) % 1000).toBe(0); // was off by Steady's cents
+    expect(depositFor(b, 'store', shiftPeriod(p, 1, b.settings), today) % 1000).toBe(0); // in $10 steps, not the long-run usual's
   });
 
   it('once the deposit is in the balance, it is not counted twice', () => {

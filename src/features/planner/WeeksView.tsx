@@ -5,7 +5,6 @@ import type { Period } from '../../engine/periods';
 import type { PeriodPlan } from '../../engine/plan';
 import { accountMode, keepsBuffer } from '../../engine/balances/outflows';
 import { balanceOn } from '../../engine/balances/estimate';
-import { usualSteady } from '../../engine/balances/steady';
 import { isSetAside } from '../../engine/setAside';
 import { itemDates } from '../../engine/occurrences';
 import { shiftPeriod } from '../../engine/periods';
@@ -83,7 +82,7 @@ export function WeeksView({ budget, period, plan }: { budget: Budget; period: Pe
     const diff = ap.funded - ap.need;
     // What's in the account the day before payday and at the end: shows whether the extra this pay
     // builds the buffer or makes up for an earlier pay that left it short.
-    const buffered = keepsBuffer(budget, acc.id); // Steady or Build up
+    const buffered = keepsBuffer(budget, acc.id); // Level amount
     const before = buffered ? balanceOn(budget, acc.id, addDays(period.start, -1), today) : undefined;
     const after = buffered ? ap.endBalance : undefined;
     const known = before !== undefined && after !== undefined;
@@ -107,10 +106,8 @@ export function WeeksView({ budget, period, plan }: { budget: Budget; period: Pe
         : diff >= 0
           ? { text: `${cash(diff)} spare`, tone: 'pos' }
           : { text: `${cash(-diff)} short`, tone: 'neg' };
-    const usual = usualSteady(budget, acc.id);
     const how = `${count} ${day}s × (${what}) = ${cash(ap.need)} this pay. ${mode === 'smooth'
-      ? ap.funded === usual ? `Level amount ${cash(ap.funded)} each pay.` : `Sends ${cash(ap.funded)} this pay (usually ${cash(usual)})${shortBefore ? `, including ${cash(shortBefore)} ${prevPay} left short` : ap.funded > usual ? ', leaving enough for the next 5-week pay' : ''}.`
-      : mode === 'build' ? `Sends ${cash(ap.funded)} this pay, building up for the next 5-week pay.`
+      ? `Level amount: sends ${cash(ap.funded)} this pay${shortBefore ? `, including ${cash(shortBefore)} ${prevPay} left short` : ''}, the least that keeps the account above $0 on every payday for a year.`
       : mode === 'fixed' ? `Sending ${cash(ap.funded)}.` : ''}`;
     return { acc, message, how };
   }).filter((x): x is NonNullable<typeof x> => !!x);
@@ -209,7 +206,7 @@ export function WeeksView({ budget, period, plan }: { budget: Budget; period: Pe
           <Disclosure title="How these are worked out">
             {weekly.map(({ acc, how }) => <p key={acc.id} className="small muted"><b>{acc.name}:</b> {how}</p>)}
             {steadyShown && (
-              <p className="small muted">Level amount sends the same every pay. Pays with 4 {accountsShown[0]?.day ?? 'Wednesday'}s add a little to the account, and that covers the 5th one when it comes. Change it under Account settings → Payday split.</p>
+              <p className="small muted">Level amount sends about the same every pay. Pays with 4 {accountsShown[0]?.day ?? 'Wednesday'}s add a little to the account, and that covers the 5th one when it comes. Change it under Account settings → Payday split.</p>
             )}
           </Disclosure>
         </div>

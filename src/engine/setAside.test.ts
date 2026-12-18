@@ -174,7 +174,7 @@ describe('money put aside (a car fund)', () => {
     autoBalance(b, today);
     expect(b.split.find((l) => l.accountId === 'car')!.mode).toBe('exact');
     expect(depositFor(b, 'car', pay(b), today)).toBe(20000);
-    // A weekly bill alongside it makes it Steady.
+    // A weekly bill alongside it makes it a Level amount.
     b.items.push({ id: 'fuel', name: 'Petrol', amount: 6000, frequency: 'weekly', start: '2026-11-20', accountId: 'car' });
     expect(balancedMode(b, 'car')).toBe('smooth');
 

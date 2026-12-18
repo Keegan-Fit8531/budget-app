@@ -84,7 +84,7 @@ export function PlannerPage() {
     // Builds on what's there (your own one-pay changes stay), so it also works as Re-balance.
     // `pending` is the same calculation, already done for this budget and pay.
     const result = pending;
-    // Remember the payday amounts balancing changed (e.g. Fixed → Steady), so Reset to defaults can put them back.
+    // Remember the payday amounts balancing changed (e.g. Fixed → Level amount), so Reset to defaults can put them back.
     if (result.toSteady.length) rememberModes(period.start, result.toSteady);
     update((b) => { applyBalance(b, period, result); return b; });
     const earlier = balanced?.periodStart === period.start ? balanced.result.changes.filter((c) => !result.changes.some((x) => x.accountId === c.accountId)) : [];

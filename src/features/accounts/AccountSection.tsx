@@ -5,8 +5,7 @@ import { ColorPicker } from '../../ui/ColorPicker';
 import { fmtShort, ordinal, todayISO } from '../../core/dates';
 import { depositFor } from '../../engine/balances/deposits';
 import { exactNeed, modeOf } from '../../engine/balances/outflows';
-import { smoothAmount, usualSteady } from '../../engine/balances/steady';
-import { buildStep } from '../../engine/balances/build';
+import { levelSteps } from '../../engine/balances/level';
 import { topsUp } from '../../engine/balances/topUps';
 import { debtPerPay } from '../debts/logic/amounts';
 import { averageNeed } from '../../engine/plan';
@@ -21,10 +20,9 @@ import { useBudget } from '../../state/store';
 import { asideNames, balancedMode } from '../../engine/rebalance';
 import { PAYDAY_MODE_HINT, PAYDAY_MODE_LABEL } from './logic/paydayModes';
 import { ModeTable } from './ModeTable';
-import type { Account, Budget, Item, PaydayMode } from '../../core/types';
+import type { Account, Item, PaydayMode } from '../../core/types';
 import { askConfirm } from '../../ui/confirm';
 
-const items0 = (b: Budget, id: string) => b.items.some((i) => i.accountId === id);
 
 const FREQ_LABEL = { once: 'one-off', weekly: 'weekly', fortnightly: 'fortnightly', monthly: 'monthly', yearly: 'yearly' };
 
@@ -52,19 +50,19 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
   const mode = modeOf(line);
   // Balancing picks the payday amount for accounts with costs, so only the choices that stick are offered.
   const balanced = balancedMode(budget, a.id);
-  const steady = mode === 'smooth' || items0(budget, a.id) ? smoothAmount(budget, a.id) : 0;
+  // The Level amount's next payday and each pay it changes after (a year ahead).
+  const steps = mode === 'smooth' ? levelSteps(budget, a.id) : [];
   const hasBalance = !!budget.balances?.[a.id];
   const items = budget.items.filter((i) => i.accountId === a.id).sort((x, y) => x.name.localeCompare(y.name));
   const avgNeed = averageNeed(budget, a.id);
-  const usual = usualSteady(budget, a.id); // Steady's usual amount (rounded up if the account rounds)
   const today = todayISO();
   // Money put aside here (a WOF, tyres) stays in the account; the bills are what really comes out.
   const bills = items.filter((i) => !isSetAside(i) && !isEnvelope(i));
   const asides = items.filter(isSetAside);
-  // The choices offered: Level amount and Build up for anything spent (bills or envelopes like Food shop,
-  // which has 4- and 5-week pays too); Set amount only when balancing isn't choosing for you.
+  // The choices offered: Level amount for anything spent (bills or envelopes like Food shop, which has 4- and
+  // 5-week pays too); Set amount only when balancing isn't choosing for you.
   const offer = { fixed: !balanced || mode === 'fixed', level: items.some((i) => !isSetAside(i)), exact: items.length > 0 };
-  const modes = ([['fixed', offer.fixed], ['smooth', offer.level], ['build', offer.level], ['exact', offer.exact]] as const)
+  const modes = ([['fixed', offer.fixed], ['smooth', offer.level], ['exact', offer.exact]] as const)
     .filter(([, on]) => on).map(([m]) => m);
   const envelopes = items.filter(isEnvelope);
   const asidePerPay = asides.filter((i) => !i.end || i.end >= today).reduce((t, i) => t + setAsidePerPay(i), 0)
@@ -148,9 +146,6 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                       {PAYDAY_MODE_LABEL.smooth}{balanced === 'smooth' ? ' · recommended' : ''}
                     </button>
                   )}
-                  {offer.level && (
-                    <button aria-pressed={mode === 'build'} onClick={() => setMode('build')}>{PAYDAY_MODE_LABEL.build}</button>
-                  )}
                   {offer.exact && (
                     <button aria-pressed={mode === 'exact'} onClick={() => setMode('exact')}>
                       {PAYDAY_MODE_LABEL.exact}{balanced === 'not-fixed' ? ' · recommended' : ''}
@@ -195,33 +190,19 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                     <ul className="stack gap-4 small muted" style={{ margin: 0, paddingLeft: 18 }}>
                       {offer.fixed && <li><b>{PAYDAY_MODE_LABEL.fixed}</b>{mode === 'fixed' ? ' (in use)' : ''}: {PAYDAY_MODE_HINT.fixed}</li>}
                       {offer.level && <li><b>{PAYDAY_MODE_LABEL.smooth}</b>{mode === 'smooth' ? ' (in use)' : ''}{balanced === 'smooth' && mode !== 'smooth' ? ' · recommended' : ''}: {PAYDAY_MODE_HINT.smooth}</li>}
-                      {offer.level && <li><b>{PAYDAY_MODE_LABEL.build}</b>{mode === 'build' ? ' (in use)' : ''}: {PAYDAY_MODE_HINT.build}</li>}
                       {offer.exact && <li><b>{PAYDAY_MODE_LABEL.exact}</b>{mode === 'exact' ? ' (in use)' : ''}{balanced === 'not-fixed' && mode !== 'exact' ? ' · recommended' : ''}: {PAYDAY_MODE_HINT.exact}</li>}
                     </ul>
                   )}
-                  {mode === 'smooth' && (
+                  {mode === 'smooth' && steps.length > 0 && (
                     <div className="tip">
                       <Icon name="bulb" />
                       <span>
-                        {steady === usual
-                          ? <>Sends <b>{cash(steady)}</b> every payday.</>
-                          : <>Sends <b>{cash(steady)}</b> next payday, then usually <b>{cash(usual)}</b>. {steady > usual ? 'The extra covers earlier transfers and leaves enough for the next 5-week pay, so later pays stay level.' : 'A little less while there\u2019s extra in the account.'}</>}
-                        {' '}4-week periods leave a little over that covers the 5th week, so the account never goes below $0.
+                        {steps.length === 1
+                          ? <>Sends <b>{cash(steps[0].amount)}</b> every payday for the next year.</>
+                          : <>Sends <b>{cash(steps[0].amount)}</b> next payday, then <b>{cash(steps[1].amount)}</b> from {fmtShort(steps[1].start)}{steps.length > 2 ? ', and changes again as your costs do' : ''}.</>}
+                        {' '}That's the least that, sent every payday, keeps the account above $0 on every payday for a year: 4-week pays leave a little over for the 5-week ones.
                         {hasBalance
-                          ? ' Worked out from the balance in Accounts, and it updates when you change it.'
-                          : <> Add this account's balance in <a href="#/accounts">Accounts</a> for an exact figure.</>}
-                      </span>
-                    </div>
-                  )}
-
-                  {mode === 'build' && (
-                    <div className="tip">
-                      <Icon name="bulb" />
-                      <span>
-                        Pays before a 5-week pay send an even share,
-                        to the nearest {cash(buildStep(budget, a.id))}; the 5-week pay sends exactly what's left, so the account ends it at $0.
-                        {hasBalance
-                          ? ' Worked out from the balance in Accounts each payday, so money moved in or out changes the next amount.'
+                          ? ' Worked out from the balance in Accounts, so money moved in lowers the next paydays a little each, and money moved out raises them.'
                           : <> Add this account's balance in <a href="#/accounts">Accounts</a> for an exact figure.</>}
                       </span>
                     </div>

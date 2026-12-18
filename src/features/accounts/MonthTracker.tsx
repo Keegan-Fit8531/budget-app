@@ -43,7 +43,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // Where it stands (paid, to come, Spare / Short / Buffer / Put aside): `logic/standing.ts`, which the Planner adds up too.
   const st = accountStanding(budget, account.id, today);
   const { t, gasHeld, moveOut, aside, steady, names, maxAside, caps, rebuilding, earlyRows, early, keep, spareAmt,
-    overAsideMax, asideHeld, short, bufferFor, bufferShort, bufferShown, extra, bufferText, morningShort, spareNext, tileNote } = st;
+    overAsideMax, asideHeld, short, bufferLeft, bufferFor, bufferShort, bufferShown, extra, bufferText, morningShort, spareNext, tileNote } = st;
   const leftAmount = st.amount, leftLabel = st.label;
   const toCome = t.rows.filter((r) => r.status !== 'paid');
   const paid = t.rows.filter((r) => r.status === 'paid');
@@ -59,10 +59,10 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
     ? (gasHeld > 0 ? `after bills and ${envNames || 'envelopes'}` : 'this pay after bills')
     : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
     : morningShort !== undefined ? `for ${cash(early)} out on ${nextDay}, before pay is in`
+    : bufferShown !== undefined ? tileNote
     : overAsideMax ? (rebuilding ? `after ${cash(maxAside!)} put aside for ${names} since it was spent` : `above ${names} max ${cash(maxAside!)}`)
     : aside && maxAside !== undefined ? `for ${names} · max ${cash(maxAside)}`
     : aside ? `for ${names}`
-    : bufferShown !== undefined ? tileNote
     : gasHeld > 0 ? `after bills and ${envNames}`
     : steady ? 'this pay after bills'
     : 'this pay after bills';
@@ -72,7 +72,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const staysNote = stays.length ? `${stays.join(' and ')} ${stays.length > 1 ? 'stay' : 'stays'} here for the next pay: payday on ${nextDay}`
     + ` sends ${cash(t.next.deposit)} on top of ${stays.length > 1 ? 'them' : 'it'}.` : undefined;
   // What the put-aside money is for, in full, when the tile couldn't say it all.
-  const asideNote = aside && (names.length > 18 || maxAside !== undefined) && !overAsideMax
+  const asideNote = aside && (names.length > 18 || maxAside !== undefined) && (!overAsideMax || steady)
     ? <p className="small muted">Put aside for {names}{maxAside !== undefined ? `, up to ${cash(maxAside)}` : ''}.</p>
     : null;
   const color = tone(account.color);
@@ -80,9 +80,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   // part tappable, with a key underneath. A debt payment held here (Gem Visa) is its own part, so it reads as part
   // of the balance, not on top of it. When short, the needs run past the balance and the red part is what's missing.
   const asideParts = aside && !short ? asideSplit(budget, account.id, asideHeld, today) : [];
-  // A Steady or Build up account: its Buffer (what it needs at its usual payday amount) apart from the Extra beyond it, which is green.
-  const greenAmt = short || morningShort !== undefined ? 0 : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : bufferShort !== undefined ? spareAmt
-    : extra !== undefined ? Math.max(0, extra) : leftAmount;
+  // A Level amount account: its Buffer (what later pays need of it) apart from the Extra beyond it, which is green.
+  const greenAmt = short || morningShort !== undefined ? 0 : bufferShort !== undefined ? bufferLeft : extra !== undefined ? Math.max(0, extra)
+    : aside ? (overAsideMax ? spareAmt - maxAside! : 0) : leftAmount;
   const heldNames = [...new Set(toCome.filter((r) => r.debtId).map((r) => r.name))];
   const debtColor = sameColor(account.color, PALETTE[0]) ? 'var(--pal-sky)' : 'var(--pal-teal)';
   // Every bill is its own part (tap one to see it); the key adds them up by kind.
@@ -99,7 +99,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
     ...earlyRows.map((r) => ({ label: r.name, value: r.amount, color, key: 'Bills', note: `${fmtShort(r.date)}, before pay is in` })),
     ...aheadParts(keep.dues, keep.kept),
     { label: 'Buffer', value: bufferShort === undefined ? bufferShown ?? 0 : 0, color: 'var(--pal-slate)', noKey: true, note: tileNote },
-    { label: overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : bufferShort !== undefined ? 'Buffer' : extra !== undefined ? 'Extra' : leftLabel,
+    { label: bufferShort !== undefined ? 'Buffer' : extra !== undefined ? 'Extra' : overAsideMax ? (rebuilding ? 'Spare' : 'Spare above the max') : leftLabel,
       value: greenAmt, color: 'var(--good)', key: leftLabel, noKey: true },
   ];
   if (short || morningShort !== undefined) trimEnd(bar, leftAmount);
@@ -186,7 +186,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
               <p className="small muted">{cash(gasHeld)} still budgeted for {envNames} (assumed spent). Anything left when each one resets is yours.</p>
             )}
             {asideNote}
-            {overAsideMax && <p className="small muted">Put aside {cash(asideHeld)} for {names} (max {cash(caps!.full)}{rebuilding ? ', building back up since it was spent' : ''}); the rest after bills is spare.</p>}
+            {overAsideMax && !steady && <p className="small muted">Put aside {cash(asideHeld)} for {names} (max {cash(caps!.full)}{rebuilding ? ', building back up since it was spent' : ''}); the rest after bills is spare.</p>}
             {staysNote && <p className="small muted">{staysNote}</p>}
             {leftLabel !== 'Short' && <OverNotes t={t} account={account} short={false} />}
             {!short && <MovesSummary t={t} />}

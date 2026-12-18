@@ -1,9 +1,7 @@
 import { fmtShort, todayISO, type ISODate } from '../../../core/dates';
 import type { Budget, Cents } from '../../../core/types';
 import { billTracker, type BillTracker } from '../../../engine/balances/billTracker';
-import { BUFFER_PAYS, bufferLine, potBuffer, usualBuffer } from '../../../engine/balances/buffer';
-import { usualSteady } from '../../../engine/balances/steady';
-import { cash } from '../../../core/money';
+import { BUFFER_PAYS, bufferLine, potBuffer } from '../../../engine/balances/buffer';
 import { keepsBuffer } from '../../../engine/balances/outflows';
 import { envelopeHeld } from '../../../engine/envelope';
 import { asideNames } from '../../../engine/rebalance';
@@ -15,7 +13,7 @@ export type StandingLabel = 'Short' | 'Spare' | 'Put aside' | 'Buffer';
 
 /**
  * Where an account stands in the pay you're in: the live tracker (`billTracker`) with what it holds back for envelopes,
- * money put aside, a Steady account's Buffer, the next payday's morning bills and others' money for a later bill.
+ * money put aside, a Level amount account's Buffer, the next payday's morning bills and others' money for a later bill.
  * `label` and `amount` are its third tile on Accounts (Spare $40, Short $95, Buffer $300); the Planner's
  * "So far this pay" adds up the same figures (`features/planner/logic/soFar.ts`), so the two pages agree. An account that
  * tops up: Spare is the next pay's "already there" (`features/planner/logic/plannerFigures.ts` → `alreadyThere`).
@@ -31,13 +29,16 @@ export interface Standing {
   /** Money is put aside here (a car fund); `names` says for what. */
   aside: boolean;
   names: string;
-  /** A Steady or Build up account (Rent): what's left is its Buffer, not spare. */
+  /**
+   * A Level amount account (Rent): what's left is its Buffer, not spare. One that also puts money aside counts the
+   * money put aside first, then the Buffer, when every set-aside has a max (Misc bills: Haircut up to $60).
+   */
   steady: boolean;
   /** Every set-aside has a max (Haircut $60): the most put aside now, and whether it's building back up after a spend. */
   maxAside?: Cents;
   caps?: { now: Cents; full: Cents };
   rebuilding: boolean;
-  /** The next payday's morning bills, paid from this pay's money (not a Steady account's: its Buffer counts them). */
+  /** The next payday's morning bills, paid from this pay's money (not a Level amount account's: its Buffer counts them). */
   earlyRows: BillTracker['next']['early'];
   early: Cents;
   /** Others' money here for a later pay's shared bill (`keptAhead`). */
@@ -52,20 +53,20 @@ export interface Standing {
   overAsideMax: boolean;
   asideHeld: Cents;
   short: boolean;
+  /** What a Level amount account's Buffer is worked out from: `spareAmt`, less money put aside here. */
+  bufferLeft: Cents;
   pot?: ReturnType<typeof potBuffer>;
   bufferFor?: NonNullable<ReturnType<typeof potBuffer>>['lowest'];
   bufferShort?: Cents;
-  /** A Steady or Build up account that isn't short: the Buffer tile, what's held of `needed`. */
+  /** A Level amount account that isn't short: the Buffer tile, what's held of `needed`. */
   bufferShown?: Cents;
   /**
-   * A Steady or Build up account that isn't short: the buffer it needs (what later pays need at its usual payday amount,
-   * `usualBuffer`), and `extra`, what's left beyond it: the Extra tile.
-   * Negative: it has less than that, and the paydays send more than usual to make it up. `usual` says it in words.
+   * A Level amount account that isn't short: the buffer it needs (what later pays need of it with what paydays will
+   * send, `potBuffer`), and `extra`, what's left beyond it (money you could move out without any payday sending more): the Extra tile.
    */
   needed?: Cents;
   extra?: Cents;
-  usual?: ReturnType<typeof potBuffer>;
-  /** The buffer in words, behind Details (`bufferLine`): at the usual payday amount, or what it's short of with what paydays really send. */
+  /** The buffer in words, behind Details (`bufferLine`). */
   bufferText?: string;
   morningShort?: Cents;
   label: StandingLabel;
@@ -81,50 +82,50 @@ export function accountStanding(budget: Budget, accountId: string, today: ISODat
   const gasHeld = envelopeHeld(budget, accountId, today);
   const afterReserved = t.spare - gasHeld;
   const moveOut = t.toMove.reduce((s, m) => s + m.amount, 0);
-  // A steady account (e.g. rent) builds a buffer for pays with an extra week; what's left isn't spare.
+  // A Level amount account (e.g. rent) builds a buffer for pays with an extra week; what's left isn't spare.
   // Money put aside here (a car fund: WOF, tyres) builds up until it's needed; it isn't spare either —
   // unless every set-aside has a max (Haircut $60) and the account is already over it.
   const aside = hasSetAsides(budget, accountId);
-  const steady = !aside && keepsBuffer(budget, accountId);
   const names = aside ? asideNames(budget, accountId) : '';
   // Below its max after money was spent on it (Haircut $0 the day it's paid): building back up, a pay at a time.
   const caps = aside ? asideMaxes(budget, accountId, today) : undefined;
   const maxAside = caps?.now, rebuilding = !!caps && caps.now < caps.full;
+  // With money put aside, a Buffer only when every set-aside has a max: a car fund's balance is all put aside.
+  const steady = keepsBuffer(budget, accountId) && (!aside || maxAside !== undefined);
   // The next payday's bills come out that morning, before its pay is in, so what's left pays them first, like this
-  // pay's (a Steady account's Buffer counts them itself). Counted as spare, a payday's internet bill read as money to move out.
+  // pay's (a Level amount account's Buffer counts them itself). Counted as spare, a payday's internet bill read as money to move out.
   const earlyRows = steady ? [] : t.next.early;
   const early = earlyRows.reduce((s, r) => s + r.amount, 0);
-  // Others' money here for a later pay's shared bill is theirs for it, not spare (a Steady account's Buffer counts it itself).
+  // Others' money here for a later pay's shared bill is theirs for it, not spare (a Level amount account's Buffer counts it itself).
   const keep = keptAhead(steady ? [] : t.ahead, afterReserved - early);
   const spareAmt = Math.max(0, afterReserved - early - keep.kept);
   const ownLeft = afterReserved - early - keep.kept - t.waiting;
   const overAsideMax = maxAside !== undefined && spareAmt > maxAside;
   const asideHeld = maxAside !== undefined ? Math.min(spareAmt, maxAside) : spareAmt;
   const short = afterReserved < 0;
-  // Steady: "Buffer" is what later pays need of what's left after this pay's bills (and gas), as a running
-  // balance (`engine/balances/buffer.ts`). More than is left with what paydays really send: short by that much, for a later pay.
-  const pot = steady && !short ? potBuffer(budget, accountId, t.period, spareAmt, BUFFER_PAYS, today) : undefined;
+  // Level amount: "Buffer" is what later pays need of what's left after this pay's bills (and gas), as a running
+  // balance with what paydays will send (`engine/balances/buffer.ts`), the same as the Planner's. More than is left: short by that much, for a later pay.
+  // Money put aside (Haircut, up to its max) isn't there for the bills: the Buffer is from what's left after it.
+  const bufferLeft = spareAmt - (aside ? asideHeld : 0);
+  const pot = steady && !short ? potBuffer(budget, accountId, t.period, bufferLeft, BUFFER_PAYS, today) : undefined;
   const bufferShort = pot && pot.free < 0 ? -pot.free : undefined;
-  // The buffer it needs is measured at its usual payday amount, not at what paydays will send: they count on what's here
-  // (send less by it), so by them all of it is needed and nothing is ever extra.
-  const usual = pot && bufferShort === undefined ? usualBuffer(budget, accountId, t.period, spareAmt, today) : undefined;
-  const needed = usual?.buffer;
-  const extra = needed !== undefined ? spareAmt - needed : undefined;
-  const bufferFor = bufferShort !== undefined ? pot!.lowest : usual && usual.buffer > 0 ? usual.lowest : undefined;
-  const bufferShown = needed !== undefined ? Math.min(spareAmt, needed) : undefined;
-  const bufferText = bufferShort !== undefined ? bufferLine(pot!) : usual && bufferLine(usual, usualSteady(budget, accountId));
+  const needed = pot && bufferShort === undefined ? pot.buffer : undefined;
+  const extra = needed !== undefined ? bufferLeft - needed : undefined;
+  const bufferFor = pot && pot.buffer > 0 ? pot.lowest : undefined;
+  const bufferShown = needed !== undefined ? Math.min(bufferLeft, needed) : undefined;
+  const bufferText = pot && bufferLine(pot);
   const morningShort = !short && afterReserved < early ? early - afterReserved : undefined;
   const amount = short ? Math.abs(afterReserved)
     : bufferShort !== undefined ? bufferShort
     : morningShort !== undefined ? morningShort
+    : bufferShown !== undefined ? bufferShown
     : overAsideMax ? spareAmt - maxAside!
     : aside && maxAside !== undefined ? asideHeld
-    : bufferShown !== undefined ? bufferShown
     : spareAmt;
   const label: StandingLabel = short || bufferShort !== undefined || morningShort !== undefined ? 'Short'
+    : bufferShown !== undefined ? 'Buffer'
     : overAsideMax ? 'Spare'
     : aside ? 'Put aside'
-    : bufferShown !== undefined ? 'Buffer'
     : 'Spare';
   // An exact account that tops up (Misc bills): what's spare stays for the next pay, whose payday sends that much less.
   // Said on the tile, or a bill moved to the next pay (its money sent already) reads as money to spend.
@@ -136,20 +137,19 @@ export function accountStanding(budget: Budget, accountId: string, today: ISODat
     : bufferShort !== undefined && bufferFor ? `for ${fmtShort(bufferFor.period.start)}`
     : morningShort !== undefined ? `for ${nextDay}`
     : spareNext ? `toward ${nextDay}`
+    : bufferShown !== undefined ? (bufferFor ? `for ${fmtShort(bufferFor.period.start)}` : 'none needed')
     : overAsideMax ? (rebuilding ? 'not put aside' : 'above the max')
     : aside ? `for ${namesShort}`
-    : extra !== undefined && extra < 0 ? `of ${cash(needed!)}`
-    : bufferShown !== undefined ? (bufferFor ? `for ${fmtShort(bufferFor.period.start)}` : 'none needed')
     : gasHeld > 0 ? 'after envelopes'
     : 'after bills';
   return {
     t, gasHeld, afterReserved, moveOut, aside, names, steady, maxAside, caps, rebuilding, earlyRows, early, keep, ownLeft, spareAmt,
-    overAsideMax, asideHeld, short, pot, bufferFor, bufferShort, bufferShown, needed, extra, usual, bufferText, morningShort, label, amount, tileNote, spareNext,
+    overAsideMax, asideHeld, short, bufferLeft, pot, bufferFor, bufferShort, bufferShown, needed, extra, bufferText, morningShort, label, amount, tileNote, spareNext,
   };
 }
 
 
-/** The Extra tiles of the Steady and Build up accounts among `accountIds`, added up (the Accounts page's figure), and whose. */
+/** The Extra tiles of the Level amount accounts among `accountIds`, added up (the Accounts page's figure), and whose. */
 export function extraBeyondBuffers(budget: Budget, accountIds: string[], today: ISODate = todayISO()): { total: Cents; names: string[] } {
   const extras = accountIds.map((id) => ({ id, extra: accountStanding(budget, id, today).extra ?? 0 })).filter((x) => x.extra > 0);
   return {
