@@ -7,8 +7,7 @@ import type { Budget, Cents } from '../../core/types';
 import { paySplitLocked } from './freeze';
 import { topsUp, exactTopUp, sentBeforeBudget } from './topUps';
 import { bills, modeOf, exactNeed } from './outflows';
-import { usualSteady, steadyFor, steadyPlain } from './steady';
-import { buildFor, buildPlain } from './build';
+import { usualLevel, levelFor, levelPlain } from './level';
 
 /**
  * What payday sends to an account in a period, by its mode. The Planner and every balance projection
@@ -46,8 +45,7 @@ export function liveDepositFor(b: Budget, accountId: string, p: Period, today: I
   const line = b.split.find((l) => l.accountId === accountId);
   const mode = modeOf(line);
   if (mode === 'exact') return topsUp(b, accountId) ? exactTopUp(b, accountId, p, today) : exactNeed(b, accountId, p);
-  if (mode === 'smooth') return steadyFor(b, accountId, p, today);
-  if (mode === 'build') return buildFor(b, accountId, p, today);
+  if (mode === 'smooth') return levelFor(b, accountId, p, today);
   const amount = line?.amount ?? 0;
   // A debt never gets more than it still owes (e.g. once a card is paid off, stop sending money).
   const debt = (b.debts ?? []).find((d) => d.accountId === accountId);
@@ -62,10 +60,10 @@ export function liveDepositFor(b: Budget, accountId: string, p: Period, today: I
 }
 
 /**
- * What payday is meant to send, without reading balance-based steady/exact runs. Used to tell whether
+ * What payday is meant to send, without reading balance-based level/exact runs. Used to tell whether
  * a payday-morning balance already includes the deposit, and how much to count (calling depositFor here
- * would recurse through runStart). Steady and Build up: what `depositFor` sends the balance's own pay, the
- * run without the balance; counted at Steady's usual, Allowance storage's next Build up pay sent the gap.
+ * would recurse through runStart). Level amount: what `depositFor` sends the balance's own pay, the run without
+ * the balance; counted at the long-run usual instead, Allowance storage's next pay sent the gap.
  */
 export function depositSansBalance(b: Budget, accountId: string, p: Period, today: ISODate = todayISO()): Cents {
   if (isHoldDisplayAccount(b, accountId)) {
@@ -84,7 +82,7 @@ export function depositSansBalance(b: Budget, accountId: string, p: Period, toda
   const line = b.split.find((l) => l.accountId === accountId);
   const mode = modeOf(line);
   if (mode === 'exact') return exactNeed(b, accountId, p);
-  if (mode === 'smooth' || mode === 'build') return (mode === 'build' ? buildPlain : steadyPlain)(b, accountId, p, today) ?? usualSteady(b, accountId);
+  if (mode === 'smooth') return levelPlain(b, accountId, p, today) ?? usualLevel(b, accountId);
   return Math.max(line?.amount ?? 0, setAsideOn(b, accountId, p.start) + envelopeOn(b, accountId, p.start));
 }
 
@@ -115,7 +113,7 @@ export function paydayMoney(b: Budget, accountId: string, entry: { amount: Cents
  * split into this account may not have run. True when the balance still looks like the pre-deposit amount.
  * Every projection and the bill tracker ask this, so they agree. Landed and then that day's bills left before the
  * bank shows their lines ($1,000 sent, the $200 weekly transfer out: $800), the balance is up by the deposit less
- * those bills, so it's in; counted again, the Planner's end and Steady's amounts had the deposit twice.
+ * those bills, so it's in; counted again, the Planner's end and Level amounts had the deposit twice.
  */
 export function depositPending(b: Budget, accountId: string, entry: { amount: Cents; asOf: ISODate }, today: ISODate = todayISO()): boolean {
   const p = periodContaining(entry.asOf, b.settings);

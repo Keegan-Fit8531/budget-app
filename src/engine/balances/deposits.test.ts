@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { estimateBalance, forecastBalances } from './estimate';
 import { billTracker } from './billTracker';
 import { depositFor, depositPending } from './deposits';
-import { runStart } from './steady';
+import { runStart } from './runs';
+import { freezePaySplit } from './freeze';
 import { periodContaining, shiftPeriod } from '../periods';
 import { setBalance } from '../../features/accounts/logic/history';
 import { budget } from '../../testing/fixtures';
@@ -12,7 +13,7 @@ import { budget } from '../../testing/fixtures';
 describe('payday’s deposit landed, then that day’s bills left', () => {
   const today = '2026-11-19'; // a Thursday payday
   function storage() {
-    // Allowance storage, Steady: $200 moved to the weekly allowance every Thursday. $150 left the day before payday.
+    // Allowance storage, Level amount: $200 moved to the weekly allowance every Thursday. $150 left the day before payday.
     const b = budget();
     b.accounts.push({ id: 'store', name: 'Allowance storage', kind: 'bank', color: '#000', groupId: 'lifestyle' });
     b.split.push({ accountId: 'store', amount: 0, mode: 'smooth' });
@@ -21,10 +22,13 @@ describe('payday’s deposit landed, then that day’s bills left', () => {
     return b;
   }
 
-  it('is in: the Planner’s end, Next 6 pays, Steady and the tracker count it once', () => {
+  it('is in: the Planner’s end, Next 6 pays, the Level amount and the tracker count it once', () => {
     const b = storage();
     const p = periodContaining(today, b.settings);
     const next = shiftPeriod(p, 1, b.settings);
+    // The payslip is in, so payday's split is locked: what it sent is kept (`splitSent`).
+    b.payActuals[p.start] = 500000;
+    freezePaySplit(b, p, today);
     const sent = depositFor(b, 'store', p, today);
     const nextBefore = depositFor(b, 'store', next, today);
     // Payday sent its amount, then today's $200 left; the bank shows the balance but not the line yet.

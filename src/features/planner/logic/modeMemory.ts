@@ -1,7 +1,7 @@
 import type { BalanceResult } from '../../../engine/rebalance';
 
 // ---------------------------------------------------------------------------------------------
-// The payday amounts "Balance this pay" changed (e.g. Fixed → Steady), remembered per pay in this
+// The payday amounts "Balance this pay" changed (e.g. Fixed → Level amount), remembered per pay in this
 // browser (localStorage), so the Planner's "Reset to defaults" can put them back.
 // ---------------------------------------------------------------------------------------------
 

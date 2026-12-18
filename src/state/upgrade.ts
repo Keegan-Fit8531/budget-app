@@ -24,6 +24,12 @@ export function tidy(b: Budget, notes?: string[]): Budget {
   for (const line of b.split) {
     if (!line.mode) line.mode = line.auto ? 'exact' : 'fixed';
     delete line.auto;
+    // Build up is now the Level amount. It sent $10 steps, so an account without its own rounding keeps them.
+    if ((line.mode as string) === 'build') {
+      line.mode = 'smooth';
+      const a = b.accounts.find((x) => x.id === line.accountId);
+      if (a && !a.round) a.round = 1000;
+    }
   }
   b.flags = b.flags ?? [];
   b.debts = b.debts ?? [];

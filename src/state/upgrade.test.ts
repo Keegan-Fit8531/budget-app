@@ -15,6 +15,21 @@ describe('tidy (loading an older save)', () => {
     expect(b.items.some((i) => 'monthEnvelope' in i || 'envelopeSpan' in i)).toBe(false);
   });
 
+  it('turns a Build up account into a Level amount in $10 steps, keeping a rounding of its own', () => {
+    const b = budget();
+    b.accounts.push(
+      { id: 'rent', name: 'Rent', kind: 'bank', color: '#000', groupId: 'needs' },
+      { id: 'car', name: 'Car', kind: 'bank', color: '#000', groupId: 'needs', round: 100 },
+    );
+    b.split.push(
+      { accountId: 'rent', amount: 0, mode: 'build' as never },
+      { accountId: 'car', amount: 0, mode: 'build' as never },
+    );
+    tidy(b);
+    expect(b.split.slice(-2).map((l) => l.mode)).toEqual(['smooth', 'smooth']);
+    expect(b.accounts.slice(-2).map((a) => a.round)).toEqual([1000, 100]);
+  });
+
   it('gives Scooter gas its $40 limit once, and leaves your later change alone', () => {
     const b = budget();
     b.items.push({ id: 's', name: 'Scooter gas', amount: 5000, frequency: 'monthly', start: '2026-11-01', accountId: 'x', envelope: 'month' });

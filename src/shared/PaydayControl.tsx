@@ -51,7 +51,7 @@ export function PaydayControl({ accountId, autoLabel, autoHint, sends, needs, se
   );
 }
 
-/** An account's rounding: when balancing changes what payday sends, or for a Steady amount, it lands on a round amount (e.g. $50, or whole dollars). */
+/** An account's rounding: when balancing changes what payday sends, or for a Level amount, it lands on a round amount (e.g. $50, or whole dollars). */
 export function RoundSetting({ accountId }: { accountId: string }) {
   const { budget, update } = useBudget();
   const round = budget.accounts.find((a) => a.id === accountId)?.round ?? 0;
@@ -67,7 +67,7 @@ export function RoundSetting({ accountId }: { accountId: string }) {
         </select>
       </label>
       {round > 0 && (
-        <p className="small muted">If a pay is short and this is trimmed, it still sends a round {cash(round)} amount; the few dollars over stay as leftover. A top-up rounds up, and so does a Steady amount.</p>
+        <p className="small muted">If a pay is short and this is trimmed, it still sends a round {cash(round)} amount; the few dollars over stay as leftover. A top-up rounds up, and so does a Level amount.</p>
       )}
     </div>
   );

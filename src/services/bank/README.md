@@ -19,7 +19,7 @@ the device and never sent anywhere.
 - `merchant` and `category` come only from the bank connection, not from CSV exports.
 - Where CSV imports and the bank connection overlap, one payment comes with different text ("VT SPARK PAY MO" and "Spark Pay Mo Card number …"). An import skips the bank's (`services/reader/check/transactions.ts` → `newTransactions`), and older twins are dropped on load (`state/upgrade.ts`, `export-twins`); matching code still uses each transaction once (`engine/billMatch.ts`).
 - Pending rows (`budget.pendingTransactions`) can post days later under a different date; the synced balance already includes them.
-- An unchanged balance synced on payday is dated the day before (`bank.ts`): dated payday it reads as not having the deposit yet (`depositPending`), and left on an older date, an envelope week that ended since still counted as to be spent, so Build up sent it again.
+- An unchanged balance synced on payday is dated the day before (`bank.ts`): dated payday it reads as not having the deposit yet (`depositPending`), and left on an older date, an envelope week that ended since still counted as to be spent, so a Level amount sent it again.
 - The balance can move before the transactions behind it arrive (an account at $0 whose transactions still add up to $200): the bank sends some transfers out a day or two late, in neither list. Don't fix the app for it; test the case on a copy with the missing rows added (`scripts/real-budget.md`).
 
 ## Watch out for

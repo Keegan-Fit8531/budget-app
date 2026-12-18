@@ -67,7 +67,7 @@ describe('paySoFar: where the pay you are in stands', () => {
   });
 
   it('on payday morning, before the split lands, adds up the same figures as Accounts (not short by the deposits)', () => {
-    // Bills: $300 fixed, $60 in it, Power $250 on the 25th. Rent: Steady, $500 in it, $400 every Monday.
+    // Bills: $300 fixed, $60 in it, Power $250 on the 25th. Rent: Level amount, $500 in it, $400 every Monday.
     // Both synced on payday (19 Nov) at the day before's amounts: the split isn't in yet.
     const b = budget();
     b.accounts.push(

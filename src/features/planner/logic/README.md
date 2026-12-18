@@ -10,10 +10,10 @@ Plain functions behind the Planner (no React).
 - `weeks.ts`: the weeks view: `calendarWeeks` (Mon–Sun weeks spanning a pay) and `weeklyCoverage` (weekly costs switched on for it).
 - `thisPay.ts`: amounts for one pay only: `recordPay` (the pay received, from the Pay pop-up), `setThisPay` (Change, and Back to auto with null) and `resetPay` (Reset to defaults), keeping a locked pay's frozen split in step; `setForThisPay` (an amount you set is in play, even one balancing lowered: Back to auto is offered). `thisPay.test.ts`: before and after payday.
 - `soFar.ts`: the pay you're in, for the top card from the day after payday (on payday the Planner shows payday's plan): `paySoFar` (days to payday, Accounts' Spare less Short tiles over `plannedAccounts`, bills paid and to come, accounts with no balance) and `coverShorts` (each short account covered from the ones with Spare, most first). `soFar.test.ts`.
-- `modeMemory.ts`: the payday modes "Balance this pay" changed (e.g. Fixed → Steady), remembered per pay in localStorage so "Reset to defaults" can put them back: `rememberModes`, `takeModes`, `modesChangedIn`.
+- `modeMemory.ts`: the payday modes "Balance this pay" changed (e.g. Fixed → Level amount), remembered per pay in localStorage so "Reset to defaults" can put them back: `rememberModes`, `takeModes`, `modesChangedIn`.
 
 ## Watch out for
-- `coverShorts` takes only Spare, never a Buffer: Build up spreads a top-up over several pays, so $70 taken from Rent's buffer left it short for the next pay.
+- `coverShorts` takes only Spare, never a Buffer: a Level amount spreads a top-up over several pays, so $70 taken from Rent's buffer left it short for the next pay.
 - Optimise only runs on a balanced pay (nothing short, nothing left to re-balance) with at least $1 left.
 - An account that tops up (Misc bills) shows what payday sends as a sum (`topUpSum`): "$180 of bills + $50 on 19 Jan − $60 already there". It must add up and match the cost list below it and Accounts' Spare, so the next payday's morning bills are a part of their own (`AccountPlan.early`: this pay pays them); netted into "already there", that read less than Spare. A pay's own payday-morning bills are in its cost list but paid by the pay before, so they count as already there (`alreadyThere`).
 - One-pay amounts go in `budget.overrides` (accounts) or a debt's `DebtPay.byPeriod`; every-pay amounts change the account's usual amount.

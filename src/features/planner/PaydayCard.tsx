@@ -72,7 +72,7 @@ export function PaydayCard({ budget, a, view, why, isOpen, onOpen, onClose, onEd
   const gasHeld = rawEnds !== undefined ? envelopeSpentBy(budget, a.account.id, period.end, today) : 0;
   const ends = rawEnds !== undefined ? rawEnds - gasHeld : undefined;
   const diff = ends !== undefined ? null : a.diff === null || auto ? null : funded - need;
-  // Steady (e.g. rent): "Buffer" is what the pays after this one need of what it ends with, as a running
+  // Level amount (e.g. rent): "Buffer" is what the pays after this one need of what it ends with, as a running
   // balance from this pay's end (which includes what earlier pays built up) — not the whole ending balance.
   const pot = ends !== undefined && ends > 0 && keepsBuffer(budget, a.account.id)
     ? potBuffer(budget, a.account.id, period, ends, BUFFER_PAYS, today) : undefined;

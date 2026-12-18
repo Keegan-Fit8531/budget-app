@@ -10,7 +10,7 @@ import { billsBudget, budget, foodGasBudget, heldGemBudget } from '../testing/fi
 describe('automatic balancing', () => {
   it('a short pay saves less before it trims Food and gas: envelope money each payday funds is spent, not spare', () => {
     const b = foodGasBudget();
-    b.split.find((l) => l.accountId === 'food')!.mode = 'build';
+    b.split.find((l) => l.accountId === 'food')!.mode = 'smooth';
     b.accounts.push({ id: 'sv', name: 'Savings', kind: 'bank', color: '#000', groupId: 'savings' });
     b.split.push({ accountId: 'sv', amount: 450000, mode: 'fixed' });
     const today = '2026-11-23';
@@ -18,11 +18,11 @@ describe('automatic balancing', () => {
     expect(r.changes.map((c) => c.accountId)).toEqual(['sv']);
   });
 
-  it('a short pay doesn’t trim a Build up or Level account for money already in it: its own amount already counts that', () => {
-    // Build up on payday with the balance from two days before; Level with well over what its envelopes need.
-    for (const [mode, amount, asOf, today] of [['build', 40000, '2026-12-16', '2026-12-18'], ['smooth', 200000, '2026-11-22', '2026-11-23']] as const) {
+  it('a short pay doesn’t trim a Level account for money already in it: its own amount already counts that', () => {
+    // On payday with the balance from two days before; and with well over what its envelopes need.
+    for (const [amount, asOf, today] of [[40000, '2026-12-16', '2026-12-18'], [200000, '2026-11-22', '2026-11-23']] as const) {
       const b = foodGasBudget();
-      b.split.find((l) => l.accountId === 'food')!.mode = mode;
+      b.split.find((l) => l.accountId === 'food')!.mode = 'smooth';
       b.balances = { food: { amount, asOf } };
       b.accounts.push({ id: 'sv', name: 'Savings', kind: 'bank', color: '#000', groupId: 'savings' });
       b.split.push({ accountId: 'sv', amount: 450000, mode: 'fixed' });
@@ -34,7 +34,7 @@ describe('automatic balancing', () => {
 
   it('a short pay takes savings back before Food and gas, even an amount set for that pay (the extra first)', () => {
     const b = foodGasBudget();
-    b.split.find((l) => l.accountId === 'food')!.mode = 'build';
+    b.split.find((l) => l.accountId === 'food')!.mode = 'smooth';
     b.accounts.push({ id: 'sv', name: 'Wedding', kind: 'external', color: '#000', groupId: 'savings' });
     b.split.push({ accountId: 'sv', amount: 300000, mode: 'fixed' });
     const today = '2026-11-23';
@@ -164,8 +164,8 @@ describe('automatic balancing', () => {
   });
 });
 
-describe('putting leftover aside in a Steady account', () => {
-  // Rent $400 every Friday, Steady, after the 20 Nov rent. 18 Dec and 19 Feb are Friday paydays: their rent
+describe('a Level amount account with a buffer short of the next year', () => {
+  // Rent $400 every Friday, Level amount, after the 20 Nov rent. 18 Dec and 19 Feb are Friday paydays: their rent
   // comes out before the pay is in, so the 19 Jan pay's money pays 5 rents (to 19 Feb's).
   const rentBudget = (balance: number, round = 0) => {
     const b = budget();
@@ -177,12 +177,22 @@ describe('putting leftover aside in a Steady account', () => {
     return autoBalance(b, '2026-11-22');
   };
 
-  it('adds nothing when the buffer lasts the next year', () => {
-    expect(rentBudget(175000).overrides?.['2026-12-18']?.rent).toBeUndefined();
+  it('balancing adds nothing: the level amount already covers every pay in the next year', () => {
+    for (const balance of [152500, 175000]) expect(rentBudget(balance).overrides?.['2026-12-18']?.rent).toBeUndefined();
   });
 
-  it('adds just what the buffer is short within the next year', () => {
-    expect(rentBudget(152500).autoBalanced?.['2026-12-18']?.rent?.reason).toMatch(/aside for the next 5-week pay/);
+  it('sends more first, then never more than the pay before, and never leaves a payday’s rent short', () => {
+    const b = rentBudget(152500, 1000);
+    let p = periodContaining('2026-12-18', b.settings);
+    let last = Infinity;
+    for (let i = 0; i < 12; i++) {
+      const sent = depositFor(b, 'rent', p, '2026-11-22');
+      expect(sent).toBeLessThanOrEqual(last);
+      const morning = bills(b, 'rent', p.nextPayday, p.nextPayday).reduce((t, o) => t + o.amount, 0);
+      expect(estimateBalance(b, 'rent', p.end, '2026-11-22')).toBeGreaterThanOrEqual(morning);
+      last = sent;
+      p = shiftPeriod(p, 1, b.settings);
+    }
   });
 
   it('an account set to whole dollars sends whole dollars every pay, and keeps the next payday morning’s rent', () => {
@@ -203,7 +213,7 @@ describe('a pay payday has already split', () => {
   it('tops up an account short by next payday’s 3am rent once, not again each time it’s balanced', () => {
     const b = budget();
     b.accounts.push({ id: 'rent', name: 'Rent', kind: 'bank', color: '#000', groupId: 'needs' });
-    b.split.push({ accountId: 'rent', amount: 0, mode: 'build' });
+    b.split.push({ accountId: 'rent', amount: 0, mode: 'smooth' });
     b.items.push({ id: 'r', name: 'Rent', amount: 40000, frequency: 'weekly', start: '2026-01-09', accountId: 'rent' });
     b.balances = { rent: { amount: 76000, asOf: '2026-12-06' } };
     const today = '2026-12-07';
