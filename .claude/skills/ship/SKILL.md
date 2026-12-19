@@ -31,7 +31,7 @@ If the change is visible, look at it: `npm run dev`, then `npm run screenshot` (
 
 Go through your list from step 1. For each item, make the smallest fix where the next agent looks **first**:
 - **Wrong or out of date** → rewrite it as it is now (no "since", "used to", dates). Delete what's said twice.
-- **Missing and cost you time** → one bullet in the folder README's **Watch out for** (AGENTS.md only if most tasks need it), with its rule and why.
+- **Missing, cost you time, and would cost the next agent in that folder time too** (not a one-off snag) → one bullet in the folder README's **Watch out for** (AGENTS.md only if most tasks need it), with its rule and why.
 - **A rule you broke or nearly broke that a test could catch** → add the check (`src/testing/structure.test.ts`, `notes.test.ts`) rather than a sentence.
 - **A slow manual step you'd repeat** (a long command, a jq query, a screenshot recipe) → a line in `scripts/README.md`, or an `npm run` script if it's used often.
 - **This skill itself** was wrong or slow → fix this file too.
