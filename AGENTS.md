@@ -73,6 +73,8 @@ each account is for). How-to and gotchas: `scripts/real-budget.md`.
 - `npm run dev`, then `npm run screenshot -- '#/accounts' --today <NZ date> --width 400 --dark`: the page as the owner sees it on their phone;
   `npm run crawl -- planner` clicks every button and pop-up and reports crashes. Don't edit code while either runs.
   A change to pop-ups, Back or focus: check `npm run build` + `npx vite preview` too: development mode hides some bugs (`ui/README.md`).
+- `npm run compare`: each word and figure a change altered, on any page or pop-up (`scripts/README.md`). Run it for a change to
+  `engine/` or shared code: a difference you didn't mean is a bug.
 - For a card's plans, the card's own app is the truth: ask the owner for a screenshot and compare plan by plan.
 
 That output is private: never put it in code, notes, fixtures, commit messages, PR text or comments. `testing/privacy.test.ts`, git (`.githooks/`)
@@ -151,7 +153,6 @@ npx tsc -b         # type-check (app code is ES2020: no .at())
 npm run lint
 npm run build      # production build in dist/ (pushing to main deploys it)
 npm run uses -- envelopeHeld   # every file and line that uses a name (or a file's exports)
-# inspect, screenshot, crawl (the real budget): above; live (after merging): Making a change live
 ```
 
 Edit code with the Edit and Write tools, not a Python or sed heredoc in Bash: a heredoc holding JS (`delete x[k]`, `${…}`) can be refused by Claude Code's removal check.
@@ -166,4 +167,3 @@ Several chats merge often. History before the repo's first commit (and PR number
 
 Every change ends live without the owner asking: follow the `ship` skill (`.claude/skills/ship/SKILL.md`; other tools: read it) from the start.
 It improves the notes, then pushes, opens a PR into `main`, waits for green Checks, merges and checks the published app.
-It says when to stop short (the owner said not to, a decision is theirs, a check stays red).

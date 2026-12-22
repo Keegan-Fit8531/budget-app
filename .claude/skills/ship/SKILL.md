@@ -40,6 +40,7 @@ Keep the notes short (AGENTS.md → **Keeping the notes short**): adding means e
 Nothing learned? Change nothing: don't pad the notes.
 
 Then run the checks and fix anything red: `npm test`, `npx tsc -b`, `npm run lint` (warnings are OK), and `npm run build` if you touched config or imports.
+If the change could alter a figure or a page, run `npm run compare` in the background too (scripts/README.md): every difference it lists must be one you meant.
 
 ## 4. Go live
 

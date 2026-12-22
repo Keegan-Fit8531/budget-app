@@ -17,7 +17,9 @@
     "inspect": "vite-node scripts/inspect.ts --",
     "screenshot": "node scripts/screenshot.mjs",
     "live": "node scripts/live.mjs",
-    "crawl": "node scripts/crawl.mjs"
+    "crawl": "node scripts/crawl.mjs",
+    "compare": "vite-node scripts/compare.ts --",
+    "speed": "vite-node scripts/speed.ts --"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
