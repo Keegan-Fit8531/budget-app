@@ -16,9 +16,8 @@
 // The page has no sync set up, so nothing is written back to the repo. What shows only with the bank
 // connection (Debts cards' sync buttons) doesn't appear: for that, use a throwaway script that also sets
 // localStorage['paydays.bank'] to { url: 'http://localhost:1/none', key: 'test-key-123456', lastSync: <now> }.
-// For what this can't do (drag, type, check a pop-up stays open), write a throwaway Playwright script in your
-// scratchpad set up the same way (budget in localStorage, timezoneId: 'Pacific/Auckland', page.clock.setFixedTime),
-// loading Playwright with createRequire(import.meta.url)('playwright').
+// For what this can't do (drag, type, check a pop-up stays open), write a throwaway script in your scratchpad that
+// opens a built app with `openApp` from browser.mjs (New Zealand time, the day, the budget and its passcode are done for you).
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
