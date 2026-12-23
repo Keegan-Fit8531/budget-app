@@ -13,7 +13,7 @@ day (Gem in Misc bills) is in `held/`. Read those READMEs only when your change 
 - `labels.ts`: `KIND_LABEL`, the name shown for each kind of debt (card, buy now pay later, person, loan).
 - `advice.ts`: the recommended payment per debt for a pay, each by the lowest that keeps every plan on track (`debtAdvice`, `DebtAdvice`, `offRecommended`).
 - `activity.ts`: what a card shows of its activity: `planProgress` (paid of total, months left; Gem counts as its "My plans" does), `planAt` (a plan at a later pay), `monthsUntil`, `paymentRows` (each payment Pending or Received, matched to the card's own credit of the same amount within a week), `paydayHistory` (what payday sent it, pays already sent).
-- `planList.ts`: `planList`, a debt's plans by the day each is next paid, then the ones with nothing left to pay, and what's paid of them all. `planList.test.ts`: every plan once, the same totals.
+- `planList.ts`: `planList`, a debt's plans by the day each is next paid, then the ones with nothing left to pay, and what's paid of them all; `planSays`, one plan in words for its pop-up. `planList.test.ts`: every plan once, the same totals, and the pop-up's next payment is the list's.
 - `gem/`: Gem Visa's payment rules, its 6-month plans built from the card's transactions, and Plan check (its own README).
 - `held/`: a debt whose payday money waits in another account until statement day (its own README).
 - Tests: `activity.test.ts`, `schedule.test.ts` (a paused plan), `payments.test.ts` (`paymentError`), `debtForm.test.ts`, and `debts.test.ts` (schedules, payments, Gem held until statement day, one-pay amounts on a held debt).

@@ -218,7 +218,7 @@ export function DebtsPage() {
 
             {/* The lists, one at a time, as on Accounts (ui/DetailParts.tsx). A loan from salary has no plans to add. */}
             <DetailTabs name={d.name} tabs={[
-              { id: 'plans', label: 'Plans', content: !(d.payroll && !d.plans.length) && <DebtPlans debt={d} schedules={schedules} period={period} onEdit={(p) => setPlanModal({ debt: d, plan: p })} /> },
+              { id: 'plans', label: 'Plans', content: !(d.payroll && !d.plans.length) && <DebtPlans debt={d} schedules={schedules} period={period} onEdit={(id) => setPlanModal({ debt: d, plan: d.plans.find((p) => p.id === id) })} /> },
               { id: 'payments', label: 'Payments', content: paymentRows(d, bankSync(budget, `debt:${d.id}`).linked, today).length > 0 && <DebtPayments debt={d} linked={bankSync(budget, `debt:${d.id}`).linked} /> },
               { id: 'bank', label: 'Transactions', content: ((d.transactions?.length ?? 0) > 0 || (d.pending?.length ?? 0) > 0) && <TransactionList items={d.transactions ?? []} pending={d.pending} /> },
               { id: 'payday', label: 'Payday', content: !d.payroll && <>

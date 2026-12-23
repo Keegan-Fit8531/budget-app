@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { dateError, fmtShort, todayISO } from '../../core/dates';
+import { dateError, todayISO } from '../../core/dates';
 import { GEM_PLAN_MONTHS, gemPlanEnds, gemPlanType } from './logic/gem/gem';
-import { exactForFirstPlan, recordHistory, suggestPlan } from './logic/amounts';
-import { PLAN_LABEL, planSchedule } from './logic/schedule';
+import { debtPay, exactForFirstPlan, recordHistory, suggestPlan } from './logic/amounts';
+import { planSays } from './logic/planList';
+import { debtSchedules, PLAN_LABEL, planSchedule, type PlanSchedule } from './logic/schedule';
 import { periodContaining } from '../../engine/periods';
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
@@ -30,7 +31,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
   const [ends, setEnds] = useState(plan?.ends ?? '');
   const [startsOn, setStartsOn] = useState(plan?.startsOn ?? '');
   const [err, setErr] = useState('');
-  const dirty = useChanged({ name, amount, date, type, months, remaining, payment, ends, startsOn });
+  const repaid = useChanged({ amount, date, type, months, remaining, payment, ends, startsOn }), dirty = useChanged({ name }) || repaid;
   const isPerson = debt.kind === 'person' || debt.kind === 'loan';
 
   const orig = parseMoney(amount);
@@ -69,7 +70,10 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
     startsOn: pausable && startsOn ? startsOn : undefined,
     instalments: plan?.instalments && remaining.trim() === centsToInput(plan.remaining) ? plan.instalments : undefined,
   } : null;
-  const preview = draft ? planSchedule(debt, draft, budget.settings) : null;
+  // As it's saved, a plan is paid along with the debt's others, on the days the list says. Once you change its figures: as it would be on its own.
+  const saved = useMemo(() => plan && debtSchedules(debt, budget.settings, debtPay(budget, debt)).find((x) => x.plan.id === plan.id), [budget, debt, plan]);
+  const preview = saved && !repaid ? saved : draft ? planSchedule(debt, draft, budget.settings) : null;
+  const says = (x: PlanSchedule) => planSays(x, periodContaining(today, budget.settings).start, today, debt.rules === 'gem');
 
   function save() {
     if (!name.trim()) return setErr(isPerson ? 'Enter what it’s for.' : 'Enter what you bought.');
@@ -102,10 +106,8 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
     onClose();
   }
 
-  const nextPay = preview?.payments.find((p) => p.date >= periodContaining(today, budget.settings).start);
-
   return (
-    <Modal title={plan ? `Edit ${plan.name}` : `${debt.name}: ${isPerson ? 'add amount owed' : 'add purchase'}`} onClose={onClose} inline={embedded} dirty={dirty}>
+    <Modal title={plan ? `Edit ${plan.name}` : `${debt.name}: ${isPerson ? 'add amount owed' : 'add purchase'}`} sub={saved && says(saved).done} onClose={onClose} inline={embedded} dirty={dirty}>
       <label className="field">{isPerson ? 'What it’s for' : 'What you bought'}
         <input autoFocus={!plan} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder={isPerson ? 'Scooter' : 'Couch'} />
       </label>
@@ -158,13 +160,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
         <div className="tip">
           <Icon name="bulb" />
           <span>
-            {preview.payments.length === 0 && !preview.warning ? 'Nothing left to pay.' : null}
-            {preview.payments.length > 0 && `${preview.payments.length} payment${preview.payments.length === 1 ? '' : 's'}`}
-            {nextPay ? `, next ${cash(nextPay.amount)} on ${fmtShort(nextPay.date)}` : ''}
-            {preview.paidOffBy ? `. Paid off by ${fmtShort(preview.paidOffBy)} ${preview.paidOffBy.slice(0, 4)}` : ''}
-            {preview.deadline && type !== 'afterpay' ? `, before interest-free ends ${fmtShort(preview.deadline)} ${preview.deadline.slice(0, 4)}` : ''}
-            {preview.interest ? `. About ${cash(preview.interest)} interest` : ''}
-            {preview.payments.length > 0 ? '.' : ''}
+            {says(preview).toPay}
             {preview.warning && <span className="error block">{preview.warning}</span>}
           </span>
         </div>
