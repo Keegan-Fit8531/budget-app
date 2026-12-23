@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Dot, Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 import { allocationTargets, allowancePerWeek, applyAllocation, existingExtras, typedError, undoAllocation, type AllocationUndo, type AllocMode } from './logic/allocate';
 import { fmtShort, monthName, todayISO } from '../../core/dates';
 import { planFor } from '../../engine/plan';
@@ -76,6 +77,7 @@ export function OptimiseModal({ period, leftover: leftNow, previous: record, onC
     return first ? { [first.id]: centsToInput(leftover) } : {};
   });
   const [err, setErr] = useState('');
+  const dirty = useChanged({ mode, ticked, amounts });
   const cents = (id: string) => (ticked.includes(id) ? Math.max(0, parseMoney(amounts[id] ?? '') ?? 0) : 0);
   const allocated = targets.reduce((t, x) => t + cents(x.id), 0);
   const left = leftover - allocated;
@@ -121,7 +123,7 @@ export function OptimiseModal({ period, leftover: leftNow, previous: record, onC
   }
 
   return (
-    <Modal title={previous ? `Change where ${cash(leftover)} goes` : `Put ${cash(leftover)} to work`} onClose={onClose}>
+    <Modal title={previous ? `Change where ${cash(leftover)} goes` : `Put ${cash(leftover)} to work`} onClose={onClose} dirty={dirty}>
       <p className="small muted">Left over from the {fmtShort(period.start)} pay after everything's budgeted. Choose where it goes.</p>
 
       <div className="seg" role="group" aria-label="How often" style={{ alignSelf: 'flex-start' }}>

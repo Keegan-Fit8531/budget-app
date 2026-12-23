@@ -9,6 +9,7 @@ import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Debt } from '../../core/types';
 import { Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 
 /** Record money paid to a debt; it pays off whatever is due soonest first. */
 export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; onClose: () => void; /** A "which debt" chooser, when opened from the Add button. */ pick?: React.ReactNode; embedded?: boolean }) {
@@ -21,6 +22,7 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
   const [date, setDate] = useState(today);
   const stmtDay = debt.statementDay ? `${today.slice(0, 8)}${String(debt.statementDay).padStart(2, '0')}` : '';
   const [err, setErr] = useState('');
+  const dirty = useChanged({ text, date });
   const amount = parseMoney(text);
 
   const due = debtSchedules(debt, s, debtPay(budget, debt)).flatMap((x) => x.payments).sort((a, b) => a.date.localeCompare(b.date));
@@ -51,7 +53,7 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
   }
 
   return (
-    <Modal title={<>{debt.name}: record a payment</>} onClose={onClose} inline={embedded}>
+    <Modal title={<>{debt.name}: record a payment</>} onClose={onClose} inline={embedded} dirty={dirty}>
       {pick}
       <p className="small muted">Pays off what's due soonest first, then the next due date, and so on. {cash(total)} owed.</p>
       <div className="row wrap gap-8">

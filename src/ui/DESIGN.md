@@ -21,8 +21,9 @@ The edit button opens one pop-up with a tab per thing to change (`.modal-tabs` >
 ## A pop-up — `components.tsx`, `confirm.tsx` ✓
 `Modal` always. Buttons in `ModalFoot`: Delete or Remove on the left, then Cancel, then the main button.
 "Are you sure?" is `askConfirm`, never the browser's. A form shown as another pop-up's tab is `inline`.
-A form with a Save button passes `dirty={useChanged({ …its fields })}`: Back is a swipe from the phone's edge,
-so closing it any way but its own buttons asks before typing is lost.
+A form with a Save button passes `dirty={useChanged({ …its fields })}`, or calls `useUnsaved({ … })` when it's drawn
+inside another pop-up: Back is a swipe from the phone's edge, so closing it any way but its own buttons asks before
+typing is lost.
 
 ## Choices and things that open ✓
 - Up to four short choices: `.seg`. Names (accounts, debts, goals) or longer lists: `<select>`.

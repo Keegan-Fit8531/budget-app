@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '../../ui/Icon';
 import { ModalFoot } from '../../ui/components';
 import { TabsModal } from '../../ui/TabsModal';
+import { useUnsaved } from '../../ui/unsaved';
 import { fmtShort, todayISO } from '../../core/dates';
 import { debtPerPay, owed, plannedOwed, recordHistory, unplanned } from './logic/amounts';
 import { cash, centsToInput, parseMoney } from '../../core/money';
@@ -31,6 +32,7 @@ export function BalanceEditor({ debt: d, used, on, onAddPlan, editing: startEdit
   const [owedText, setOwedText] = useState(centsToInput(o));
   const [availText, setAvailText] = useState(d.limit ? centsToInput(d.limit - o) : '');
   const [err, setErr] = useState('');
+  useUnsaved({ owedText, availText });
 
   // Typing one fills in the other (owed + available = limit).
   function onOwed(v: string) {

@@ -13,7 +13,8 @@ words, colour and size. The pieces below are what it's built from.
 - `ColorPicker.tsx`: `ColorPicker`, a colour from the palette (a button that opens the swatches; Escape closes just them).
 - `DetailParts.tsx`: what a card's Details is made of: `DateRow` (every list's row: date and its note, what and its note, amount, a mark or button) and `DetailTabs` (the lists one at a time; a tab with nothing in it is left out).
 - `confirm.tsx`: `askConfirm({ title, text, yes, danger })`, the app's own "Are you sure?" (resolves true for yes), drawn by `ConfirmHost` in `app/App.tsx`. Never the browser's `confirm()` (a test fails on it).
-- `useModalFocus.ts`: what `Modal` does with focus and Back: `useModalFocus` (focus moves in, Tab stays inside, focus goes back on close; a phone's Back closes the top pop-up, through a history entry of its own).
+- `unsaved.ts`: whether a form holds typing that isn't saved: `useChanged` (its `Modal`'s `dirty`), `useUnsaved` (a form with no `Modal` of its own: the pop-up around it asks).
+- `useModalFocus.ts`: what `Modal` does with focus, Back and keys: `useModalFocus` (focus moves in, and goes back on close; a phone's Back closes the top pop-up, through a history entry of its own), `popUpKeys` (Tab stays inside; an Enter that saves and closes doesn't also press the button focus goes back to). `useModalFocus.test.ts`.
 - `DraftInput.tsx`: `DraftInput`, a text box that hands over what's typed once (on leaving it, Enter, or when it goes), for a value that's slow to save; Escape puts back what was there. `check` keeps a mistyped value in the box, marked, with why under it.
 - `Icon.tsx`: `Icon`, the app's line icons by name.
 - `Ring.tsx`: `Ring`, one share of a whole as a ring with a label inside (the Planner's % of pay left); colours passed in as tokens.

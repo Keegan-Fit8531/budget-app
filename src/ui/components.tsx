@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { fmtShort, todayISO } from '../core/dates';
 import { tone } from '../core/colors';
 import { Icon } from './Icon';
-import { keepEntry, trapTab, useModalFocus } from './useModalFocus';
+import { ReportDirty, useReport } from './unsaved';
+import { keepEntry, popUpKeys, useModalFocus } from './useModalFocus';
 
 /**
  * The shared building blocks every page is made of. Sizes, colours and spacing all come from the
@@ -162,8 +163,6 @@ const reducedMotion = () => { try { return window.matchMedia('(prefers-reduced-m
 
 // Pop-ups open on top of each other (a cost over Deposits): Escape closes the top one only.
 const openModals: symbol[] = [];
-/** How a form shown inline (a tab of another pop-up) tells that pop-up it holds unsaved work. */
-const ReportDirty = createContext<((dirty: boolean) => void) | null>(null);
 
 /**
  * A pop-up: the page dims and the panel rises in (from the bottom on a phone), and both go back out
@@ -178,7 +177,7 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
   /** Back closes it (a history entry of its own). Off for a pop-up that has its own address (Deposits). */
   history?: boolean;
   /**
-   * It holds unsaved work (`useChanged`): ✕, Escape, Back or a tap outside asks before throwing it away (a
+   * It holds unsaved work (`useChanged`, in unsaved.ts): ✕, Escape, Back or a tap outside asks before throwing it away (a
    * swipe from the phone's edge is Back). Its own buttons don't ask. An inline form's counts for its pop-up.
    */
   dirty?: boolean;
@@ -198,11 +197,7 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
   // Unsaved work, its own or an inline form's: closing it any way but its own buttons asks first.
   const report = useContext(ReportDirty);
   const [innerDirty, setInnerDirty] = useState(false);
-  useEffect(() => {
-    if (!inline || !report) return;
-    report(dirty);
-    return () => report(false);
-  }, [inline, report, dirty]);
+  useReport(dirty, inline);
   const unsaved = useRef(false);
   unsaved.current = dirty || innerDirty;
   // `back`: Back took its history entry away, so it's put back if you keep editing.
@@ -226,7 +221,7 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
     };
   }, [dismiss, inline, me]);
   const panel = (
-    <div ref={panelRef} tabIndex={inline ? undefined : -1} onKeyDown={inline ? undefined : trapTab}
+    <div ref={panelRef} tabIndex={inline ? undefined : -1} onKeyDown={inline ? undefined : popUpKeys}
       className={`modal${className ? ` ${className}` : ''}`} role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true}
       aria-labelledby={id} style={{ maxWidth: width }} onClick={(e) => e.stopPropagation()}>
       <div className="modal-head">
@@ -262,13 +257,6 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
     </div>,
     document.body,
   );
-}
-
-/** Whether a form's values differ from what it opened with: its `Modal`'s `dirty`. */
-export function useChanged(values: unknown): boolean {
-  const now = JSON.stringify(values);
-  const [first] = useState(now);
-  return now !== first;
 }
 
 /**

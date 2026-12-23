@@ -6,7 +6,8 @@ import { newId, useBudget } from '../../state/store';
 import type { Debt } from '../../core/types';
 import { addDebt, readDebtForm } from './logic/debtForm';
 import { KIND_LABEL } from './logic/labels';
-import { Modal, ModalFoot, useChanged } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 import { askConfirm } from '../../ui/confirm';
 
 export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; onClose: () => void; onDelete?: (d: Debt) => void; embedded?: boolean }) {

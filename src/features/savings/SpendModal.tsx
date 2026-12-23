@@ -5,6 +5,7 @@ import { cash, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
 import { Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 
 /** Spend money from the goal: pick a cost (or add a new one); comes off the saved balance and that cost. */
 export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () => void }) {
@@ -21,6 +22,7 @@ export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
   const [newCat, setNewCat] = useState(() => (COST_CATEGORIES.includes('Other') ? 'Other' : COST_CATEGORIES[0] ?? '__new'));
   const [newCatName, setNewCatName] = useState('');
   const [err, setErr] = useState('');
+  const dirty = useChanged({ amount, date, note, costId, newName, newCat, newCatName });
   const c = parseMoney(amount);
   const target = costs.find((x) => x.id === costId);
 
@@ -42,7 +44,7 @@ export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
   }
 
   return (
-    <Modal title={<>{goal.name}: spend money</>} onClose={onClose}>
+    <Modal title={<>{goal.name}: spend money</>} onClose={onClose} dirty={dirty}>
       <div className="form-grid">
         <label className="field">Amount spent
           <input autoFocus inputMode="decimal" value={amount} placeholder="200.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }} />
