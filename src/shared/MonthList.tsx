@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { todayISO } from '../core/dates';
 import { dayMark } from '../core/order';
+import { useKept } from '../ui/kept';
 import { ListGroup, ListLine } from '../ui/List';
 import { monthGroups, monthTitle, openMonths, rowSearch, type MonthRow } from './monthRows';
 
@@ -18,7 +19,7 @@ type Total<R> = (rows: readonly R[], open: boolean) => string | undefined;
  */
 export function MonthList<R extends ShownRow>({ rows, what, total }: { rows: readonly R[]; what: string; total?: Total<R> }) {
   const search = useMemo(() => rowSearch(rows), [rows]);
-  const [typed, setTyped] = useState('');
+  const [typed, setTyped] = useKept('search', '');
   const found = useMemo(() => search(typed), [search, typed]);
   if (!rows.length) return null;
   const searching = found !== rows;
@@ -30,20 +31,20 @@ export function MonthList<R extends ShownRow>({ rows, what, total }: { rows: rea
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); /* puts a phone's keyboard away */ }} />
       )}
       {searching && <ListGroup title={found.length ? `${found.length} found` : 'Nothing found'} total={total?.(found, true)} />}
-      <Months key={String(searching)} rows={found} total={total} />
+      <Months key={String(searching)} name={searching ? '' : 'months'} rows={found} total={total} />
     </div>
   );
 }
 
-function Months<R extends ShownRow>({ rows, total }: { rows: readonly R[]; total?: Total<R> }) {
+function Months<R extends ShownRow>({ name, rows, total }: { name: string; rows: readonly R[]; total?: Total<R> }) {
   const groups = useMemo(() => monthGroups(rows), [rows]);
   const first = useMemo(() => openMonths(groups), [groups]);
   // The months you've opened or folded yourself.
-  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [picked, setPicked] = useKept<Record<string, boolean>>(name, {});
   const today = todayISO();
   return groups.map((g) => {
     const lines = () => g.rows.map((r, i) => (
-      <ListLine key={r.id} day={dayMark(g.rows, i)} name={r.name} note={r.note} muted={r.muted} amount={r.show} more={r.more} onClick={r.onClick} />
+      <ListLine key={r.id} id={r.id} day={dayMark(g.rows, i)} name={r.name} note={r.note} muted={r.muted} amount={r.show} more={r.more} onClick={r.onClick} />
     ));
     if (g.key === 'pending') return <ListGroup key={g.key} title="Pending" total={total?.(g.rows, false)}>{lines()}</ListGroup>;
     const open = picked[g.key] ?? first.has(g.key);

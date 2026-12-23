@@ -4,6 +4,7 @@ import { addDays, fmtDay, todayISO } from '../core/dates';
 import { periodContaining, shiftPeriod, type Period } from '../engine/periods';
 import { useBudget } from '../state/store';
 import { Icon } from '../ui/Icon';
+import { useKept } from '../ui/kept';
 import { payLine } from './payLine';
 
 export interface DayView {
@@ -56,7 +57,7 @@ export function DayPicker({ dv, title, children }: { dv: DayView; title: string;
   const { offset, view, day, today, dayIdx, picked, goPay, setDay } = dv;
   const setIdx = (i: number) => setDay(addDays(view.start, Math.max(0, Math.min(view.days - 1, i))));
   const moved = offset > 0 || day !== today;
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useKept('picking a day', false);
   // The day slider opens only when asked for (or a day has been picked), not on every change of pay,
   // and the buttons beside the title are always there, so nothing shifts as you step through pays.
   const open = picking || picked;
@@ -78,7 +79,7 @@ export function DayPicker({ dv, title, children }: { dv: DayView; title: string;
           <button className="icon-btn plain" aria-label="Next pay" onClick={() => goPay(offset + 1)}><Icon name="right" /></button>
         </div>
       </header>
-      <Collapse open={open}>
+      <Collapse open={open} stacked>
         <div className="card stack gap-4" style={{ padding: 'var(--s-3) var(--s-4)' }}>
           <div className="row nowrap gap-8">
             <button className="icon-btn plain" aria-label="Previous day" onClick={() => setIdx(dayIdx - 1)} disabled={dayIdx === 0}><Icon name="left" /></button>

@@ -16,6 +16,7 @@ import { periodContaining, shiftPeriod, type Period } from '../../engine/periods
 import { cash, parseMoney } from '../../core/money';
 import { moveAmong } from '../../core/order';
 import { AccIcon, CardColumns, Collapse, DetailsToggle, MoveButtons, ReorderToggle, useFlip } from '../../ui/components';
+import { useKept } from '../../ui/kept';
 import { ListGroup } from '../../ui/List';
 import { bankSync } from '../../services/bank/bank';
 import { setBalance } from './logic/history';
@@ -152,7 +153,7 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
   const today = todayISO();
   const entry = budget.balances?.[a.id];
   const [editing, setEditing] = useState(false);
-  const [open, setOpen] = useState(false); // every card starts closed
+  const [open, setOpen] = useKept('open', false); // every card starts closed
   const sync = bankSync(budget, `account:${a.id}`);
 
   // Today: what's in the account before today's payments come out, the same figure as the tracker's
@@ -241,7 +242,7 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
 function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.ReactNode }) {
   const { budget } = useBudget();
   const today = todayISO();
-  const [open, setOpen] = useState(false); // every card starts closed
+  const [open, setOpen] = useKept('open', false); // every card starts closed
   const [editing, setEditing] = useState(false);
   const txns = budget.accountTransactions?.[a.id] ?? [];
   const isPay = a.id === budget.settings.payAccountId;
@@ -298,7 +299,7 @@ function SixPays({ forecast, lowest, view, onPick }: {
           <thead><tr><th>Pay</th><th>In</th><th>Out</th><th>Ends with</th></tr></thead>
           <tbody>
             {forecast.map((r, i) => (
-              <tr key={r.period.start} role="button" tabIndex={0} title="See this pay day by day" style={{ cursor: 'pointer' }}
+              <tr key={r.period.start} role="button" tabIndex={0} style={{ cursor: 'pointer' }}
                 className={view?.start === r.period.start ? 'picked' : undefined}
                 onClick={() => onPick(i)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(i)}>
                 <td>{monthName(r.period.start).slice(0, 3)} {r.period.start.slice(2, 4)}</td>

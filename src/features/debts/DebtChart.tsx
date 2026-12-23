@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { columnPath, Crosshair, GridLines, niceMax, TipRow, useWidth } from '../../ui/chart';
 import { Disclosure } from '../../ui/components';
+import { useKept } from '../../ui/kept';
 import { tone } from '../../core/colors';
 import { monthName, todayISO } from '../../core/dates';
 import { debtPay, historyOwed, owed, paidIn, projectedOwed } from './logic/amounts';
@@ -27,8 +28,9 @@ export function DebtChart({ budget }: { budget: Budget }) {
   const debts = budget.debts ?? [];
   const s = budget.settings;
   const today = todayISO();
-  const [ahead, setAhead] = useState(12);
-  const [sel, setSel] = useState('all');
+  const [ahead, setAhead] = useKept('ahead', 12);
+  const [picked, setSel] = useKept('of', 'all');
+  const sel = debts.some((d) => d.id === picked) ? picked : 'all'; // it may have been deleted
   const [hovered, setHover] = useState<number | null>(null);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
 
@@ -116,7 +118,7 @@ export function DebtChart({ budget }: { budget: Budget }) {
       </div>
       <div className="row wrap gap-8">
         {/* Names of any length and number: a dropdown, so the time range stays in view beside it. */}
-        <select aria-label="Which debt" value={sel} onChange={(e) => setSel(e.target.value)} style={{ width: 'auto' }}>
+        <select className="plain" aria-label="Which debt" value={sel} onChange={(e) => setSel(e.target.value)}>
           <option value="all">All debts</option>
           {debts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>

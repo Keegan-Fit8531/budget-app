@@ -105,7 +105,7 @@ export function SettingsPage() {
           {history.map(([start, net]) => {
             const slip = budget.payslips?.[start], took = (what: string, c?: number) => (c === undefined ? undefined : `${what} ${cash(c)}`);
             return (
-              <ListLine key={start} name={`${monthName(start)} ${start.slice(0, 4)}`} note={slip ? undefined : 'typed in'} amount={money(net)} more={() => (
+              <ListLine key={start} id={start} name={`${monthName(start)} ${start.slice(0, 4)}`} note={slip ? undefined : 'typed in'} amount={money(net)} more={() => (
                 <>
                   {slip && <span>{[`Paid ${fmtDay(slip.payDay)}`, took('PAYE', slip.paye), took('student loan', slip.studentLoan), took('KiwiSaver', slip.kiwisaver), took('employer KiwiSaver', slip.employerKiwisaver)].filter(Boolean).join(' · ')}</span>}
                   <button className="btn small" onClick={() => void forget(start)}>Remove</button>

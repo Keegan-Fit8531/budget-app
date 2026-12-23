@@ -2,7 +2,7 @@
 
 Every page is put together from the same few pieces, in the same order, so a new screen looks like the
 old ones without anyone deciding again. Values (colours, sizes, spacing, corners) are tokens in
-`styles/tokens.css`; the pieces are in this folder. `testing/structure.test.ts` fails on the ones marked ✓.
+`styles/tokens.css`; the pieces are in this folder. `testing/structure.test.ts` and `phone.test.ts` fail on the ones marked ✓.
 
 ## A page
 `PayNav` (or `DayPicker` for a page that looks at a day) → the page's figures (`.stats`) → its cards →
@@ -47,9 +47,10 @@ typing is lost.
   undone), and `{ say: '' }` only where the page itself shows it.
 
 ## Choices and things that open ✓
-- Up to four short choices: `.seg`. Names (accounts, debts, goals) or longer lists: `<select>`.
+- Up to four short choices: `.seg`. Names (accounts, debts, goals) or longer lists: `<select>`; one that picks what a card shows is `className="plain"`, words and a chevron with no box.
 - `Disclosure` (a row that opens), `Section` (a whole card that opens), `DetailsToggle` (a card's foot).
   One may hold another kind, never its own kind. Never a native `<details>`.
+- What's open, picked or searched for on a page is `useKept` (`kept.ts`), not `useState`, so it's as you left it when you come back. A pop-up opens the same way every time.
 
 ## Words
 - "pay" for the span between paydays (not period or cycle); "Payday split" for what payday sends where;
@@ -66,5 +67,9 @@ typing is lost.
 - Type: the `--fs-*` scale only (`.xs`, `.small`, `.h1`–`.h3`, `.fig`, `.big`); a new size is a new token. Three weights: 400, 600 (what
   stands out in a line), 700 (titles and big figures). No capitals for a label.
 - A box inside a card is for something you type in or press. Figures, rows and notes sit on the card, split by space or a thin line.
-- Spacing `--s-*`, corners `--r-*`. Touch targets at least `--tap` (44px); small buttons get it on a phone.
-- Read on a phone first: 400px wide, dark mode. No sideways scroll.
+- Spacing `--s-*`, corners `--r-*`.
+- A finger gets `--tap` (44px) both ways of everything it can tap: a smaller button keeps its look and gets the rest around it
+  (`styles/popups.css` → Touch targets). Leave `--s-2` between small buttons, `--s-4` between two 28px ones, or those areas
+  overlap and a tap lands on the wrong one. `npm run crawl` measures it.
+- A box you type in or pick from has 16px text (`--fs-lg`, its look by default): an iPhone zooms in on anything smaller.
+- Nothing is said only on hover: a tip names an icon. Read on a phone first: 400px wide, dark mode. No sideways scroll.

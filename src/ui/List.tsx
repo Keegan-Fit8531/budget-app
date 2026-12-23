@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Chevron } from './components';
+import { useKept } from './kept';
 
 // ---------------------------------------------------------------------------------------------
 // A list laid out like a bank statement (DESIGN.md → A list): one line a row, straight on the card, under headings
@@ -38,8 +39,8 @@ export const Words = ({ name, note, clip, end }: { name: ReactNode; note?: React
 );
 
 /** What's finished, at the end of a list: folded until its heading is tapped. */
-export function ListRest({ title, total, children }: { title: ReactNode; total?: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function ListRest({ title, total, children }: { title: string; total?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useKept(title, false);
   return <ListGroup title={title} total={total} open={open} onToggle={() => setOpen(!open)}>{children}</ListGroup>;
 }
 
@@ -60,11 +61,13 @@ export interface Line {
   onClick?: () => void;
   href?: string;
   more?: () => ReactNode;
+  /** With `more`: its name in the list, so it's still open when you come back to the page. */
+  id?: string;
 }
 
 /** One row: the day in the left margin, what it is, the amount on the right. */
-export function ListLine({ day, mark, name, note, amount, after, muted, onClick, href, more }: Line) {
-  const [open, setOpen] = useState(false);
+export function ListLine({ day, mark, name, note, amount, after, muted, onClick, href, more, id = '' }: Line) {
+  const [open, setOpen] = useKept(id && `row ${id}`, false);
   const cls = `line${muted ? ' muted' : ''}`;
   const row = (
     <>

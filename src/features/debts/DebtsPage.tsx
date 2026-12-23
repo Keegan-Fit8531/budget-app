@@ -26,6 +26,7 @@ import type { Cents, Debt, DebtPlan } from '../../core/types';
 import { BalanceEditor, type DebtTab, DebtEditModal } from './DebtEditModal';
 import { DetailTabs } from '../../ui/DetailParts';
 import { DraftInput } from '../../ui/DraftInput';
+import { useKept } from '../../ui/kept';
 import { paymentRows } from './logic/activity';
 import { PlanModal } from './PlanModal';
 import { DebtModal } from './DebtModal';
@@ -53,7 +54,7 @@ export function DebtsPage() {
   const flip = useFlip(order.join());
   const move = (id: string, dir: -1 | 1) => { flip.capture(); update((b) => { moveAmong(b.debts ?? [], order, id, dir); return b; }, { say: '' }); };
   // Every card starts closed.
-  const [open, setOpen] = useState<string[]>([]);
+  const [open, setOpen] = useKept<string[]>('open', []);
   const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
   const [editDebt, setEditDebt] = useState<{ debt: Debt; tab?: DebtTab } | null>(null);
   // Big card purchases the bank can't say the plan of: asked about in a pop-up that opens by itself.

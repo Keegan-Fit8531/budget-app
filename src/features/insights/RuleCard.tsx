@@ -1,7 +1,8 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Dot } from '../../ui/components';
 import { tone } from '../../core/colors';
 import { cash, money } from '../../core/money';
+import { useKept } from '../../ui/kept';
 import { ListGroup, ListLine } from '../../ui/List';
 import { DEBT_RATIO_GUIDE } from '../../engine/rebalance';
 import type { Budget } from '../../core/types';
@@ -17,7 +18,7 @@ export function RuleCard({ budget, split, unit }: { budget: Budget; split: PaySp
   const { pay, byGroup, byBucket, tips } = split;
   // The piece of a rule bar being looked at: its accounts show underneath. A tap or click alone opens and closes it
   // (opening on focus or hover too made a phone's one tap open and close it at once).
-  const [openPart, setOpenPart] = useState<string | null>(null);
+  const [openPart, setOpenPart] = useKept<string | null>('part', null);
   const detailId = useId();
   const pctOf = (c: number) => (pay ? Math.round((c / pay) * 100) : 0);
   const debtAccounts = new Set((budget.debts ?? []).map((d) => d.accountId));

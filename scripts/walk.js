@@ -26,6 +26,9 @@
   document.head.appendChild(document.createElement('style')).textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }';
   const later = window.setTimeout.bind(window);
   window.setTimeout = (f, ms = 0, ...rest) => later(f, ms < 1000 ? 0 : ms, ...rest);
+  // Going away and back has to show a page as it first opens, so what the app keeps for then ("/accounts/rent/open", ui/kept.ts) isn't kept here.
+  const keep = Map.prototype.set;
+  Map.prototype.set = function (k, v) { return typeof k === 'string' && k[0] === '/' ? this : keep.call(this, k, v); };
   // New things get the same ids in every walk, and a passcode the same scrambling.
   let ids = 0;
   crypto.randomUUID = () => `new-${String(++ids).padStart(4, '0')}`;

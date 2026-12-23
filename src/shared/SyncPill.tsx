@@ -31,7 +31,7 @@ export function SyncPill({ source, at, canSync }: { source: 'bank' | 'entered' |
       aria-label={syncing ? 'Syncing with your bank' : source === 'entered' ? `Updated ${ago(at!)}. Sync with your bank` : `From your bank ${at ? ago(at) : ''}. Sync again now`}
       onClick={(e) => { e.stopPropagation(); void syncBank(update, true); }}>
       <span className="sync-icon" aria-hidden="true"><Icon name="sync" size={13} stroke={2.2} /></span>
-      {/* On a phone a current pill is just its icon: the card's name gets the room. */}
+      {/* On the smallest phones a current pill is just its icon: the card's name gets the room. */}
       <span className="sync-when">{syncing ? 'Syncing' : at ? ago(at) : 'Sync'}</span>
     </button>
   );

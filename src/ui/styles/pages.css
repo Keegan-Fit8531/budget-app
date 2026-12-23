@@ -8,9 +8,9 @@
 .acct { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
 .acct-head { display: flex; align-items: flex-start; gap: var(--s-3); min-width: 0; }
 .acct-head .h2 { line-height: 1.2; }
-.acct-side { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+.acct-side { display: flex; align-items: center; gap: var(--s-1); flex: 0 0 auto; margin-left: auto; }
 /* The card's actions sit with its pill: the same height, in a row. */
-.acct-side .icon-btn.mini, .acct-side .move-btns .icon-btn { width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--muted); }
+.acct-side .icon-btn.mini { width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--muted); }
 @media (hover: hover) { .acct-side .icon-btn.mini:hover { color: var(--ink); } }
 .acct-fig { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; min-height: 36px; }
 .acct-fig .fig, .fig.lg { font-size: var(--fs-card); letter-spacing: -0.01em; }
@@ -36,8 +36,10 @@
 .acct-body.sections > * + * { border-top: 1px solid var(--line); padding-top: var(--s-3); }
 .acct-body.sections > .disc + .disc { padding-top: 0; }
 @media (max-width: 899px) { .acct-fig .fig, .fig.lg { font-size: var(--fs-card-sm); } .acct { gap: var(--s-3); } }
-/* Reordering: each card gets up and down buttons. */
+/* Reordering: each card gets up and down buttons, in place of what's beside its name. */
+.reordering .acct-side > :not(.move-btns) { display: none; }
 .move-btns { display: inline-flex; gap: 2px; flex: 0 0 auto; }
+@media (pointer: coarse) { .move-btns { gap: var(--s-4); } }   /* 44px from one to the next */
 .reordering [data-flip] { box-shadow: 0 0 0 1px var(--line); }
 
 /* The check pop-ups (Bill check, Plan check): a question each, a thin line between them. */
@@ -133,7 +135,7 @@
 .rv-foot p { margin: 0; }
 
 /* ---------- Add menu ---------- */
-.add-choice { display: flex; align-items: center; gap: var(--s-3); width: 100%; text-align: left; font: inherit; color: inherit; background: var(--soft); border: 1px solid transparent; border-radius: var(--r-lg); padding: var(--s-3); cursor: pointer; }
+.add-choice { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--tap); text-align: left; font: inherit; color: inherit; background: var(--soft); border: 1px solid transparent; border-radius: var(--r-lg); padding: var(--s-3); cursor: pointer; }
 .add-choice:focus-visible { border-color: var(--brand-2); }
 @media (hover: hover) { .add-choice:hover { border-color: var(--brand-2); } }
 .add-choice:active { box-shadow: inset 0 0 0 100vmax var(--press); }

@@ -47,7 +47,7 @@ function AskAmount({ ask, onSave, onCancel }: { ask: Ask; onSave: (amount: numbe
   return (
     <div className="stack gap-6">
       <span className="small">{ask.prompt}</span>
-      <div className="row wrap gap-6">
+      <div className="row wrap gap-8">
         <NumberInput style={{ maxWidth: 140 }} autoFocus value={text} aria-label={ask.prompt}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ok && onSave(amount!)} />
         <button className="btn small ghost" onClick={onCancel}>Cancel</button>
@@ -97,7 +97,7 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
                       const main = !!c.edit?.main;
                       const edit = c.edit && <button className={`btn small ${main ? 'primary' : 'ghost'}`} onClick={() => setEditing(c)}>{c.edit.label}</button>;
                       return (
-                        <div className="row wrap gap-6">
+                        <div className="row wrap gap-8">
                           {main && edit}
                           {c.apply && <button className={`btn small${main ? '' : ' primary'}`} onClick={() => answer(c, true)}>{c.apply.label}</button>}
                           {c.skip && <button className={`btn small${c.apply || main ? ' ghost' : c.asks ? ' primary' : ''}`} onClick={() => answer(c, false)}>{c.skip}</button>}

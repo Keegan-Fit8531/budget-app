@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { axisMoney, Crosshair, GridLines, niceMax, useWidth } from '../../ui/chart';
 import { AccIcon, Modal, ModalFoot } from '../../ui/components';
+import { useKept } from '../../ui/kept';
 import { useChanged } from '../../ui/unsaved';
 import { Donut } from '../../ui/Donut';
 import { Icon } from '../../ui/Icon';
@@ -154,7 +155,7 @@ const monthYear = (d: ISODate) => `${fmtShort(d).replace(/^\d+\s/, '')} ${d.slic
  */
 function KiwiChart({ goal, months: all, color }: { goal: SavingsGoal; months: KiwiMonth[]; color: string }) {
   const today = todayISO();
-  const [range, setRange] = useState(0);
+  const [range, setRange] = useKept('range', 0);
   const [hovered, setHover] = useState<number | null>(null);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
 

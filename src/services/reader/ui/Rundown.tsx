@@ -176,7 +176,7 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
                     {total ? ` · ${cash(total)} order` : ''}{o.purchaseDate ? ` · bought ${fmtShort(o.purchaseDate)}` : ''}
                   </span>
                   {/* Small: it's right nearly always, so it doesn't fill the card. */}
-                  <select className="select-sm" aria-label={`Which order ${o.merchant || 'this'} is`} value={o.planId && ap.plans.some((p) => p.id === o.planId) ? o.planId : o.planId === NOT_MINE ? NOT_MINE : ''} onChange={(e) => edit((d) => { d.afterpay.orders[i].planId = e.target.value; })}>
+                  <select className="plain" aria-label={`Which order ${o.merchant || 'this'} is`} value={o.planId && ap.plans.some((p) => p.id === o.planId) ? o.planId : o.planId === NOT_MINE ? NOT_MINE : ''} onChange={(e) => edit((d) => { d.afterpay.orders[i].planId = e.target.value; })}>
                     <option value="">Automatic</option>
                     {ap.plans.map((p) => <option key={p.id} value={p.id}>Your {p.name} · {cash(p.remaining)} left</option>)}
                     <option value={NOT_MINE}>A new order</option>

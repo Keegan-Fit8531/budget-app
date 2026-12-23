@@ -9,8 +9,7 @@
 .page-head > .pay-nav-steps { order: 9; }
 /* ‹ November pay › inside a pop-up (Deposits) */
 .pay-nav { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
-.pay-nav.compact { background: var(--card); border-radius: var(--r-md); padding: 6px 6px 6px var(--s-3); gap: var(--s-2); }
-.pay-nav.compact .icon-btn { width: 36px; height: 36px; border-color: transparent; }
+.pay-nav.compact { background: var(--card); border-radius: var(--r-md); padding: 2px 2px 2px var(--s-3); gap: var(--s-2); }
 @media (max-width: 899px) {
   .h1 { font-size: var(--fs-2xl); }
   .page-sub { display: none; }                 /* what a page is for doesn't need saying on a phone */
@@ -20,9 +19,9 @@
   .page-title { flex: 1 1 0; }
   .page-head > .seg, .page-head > .page-actions { width: 100%; order: 10; }
   .page-head > .page-actions { flex-wrap: nowrap; }
-  .page-head > .page-actions > .btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 var(--s-2); font-size: var(--fs-sm); }
+  .page-head > .page-actions > .btn { flex: 1 1 0; min-width: 0; padding: 0 var(--s-2); font-size: var(--fs-sm); }
   .page-head .pay-nav-steps .btn { padding: 0 var(--s-2); }
-  .pay-nav-steps .icon-btn { width: 36px; }
+  .pay-nav-steps { gap: 0; }
   .acc-head .h2 { font-size: var(--fs-lg); }
 }
 
@@ -73,7 +72,7 @@
 .seg::-webkit-scrollbar { display: none; }
 .seg button { min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
 @media (hover: hover) { .seg button:hover { color: var(--ink); } }
-.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--soft); color: var(--ink); font-weight: 600; }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background-color: var(--soft); color: var(--ink); font-weight: 600; }
 .seg.fill { display: flex; }
 .seg.fill button { flex: 1 1 0; padding: 0 6px; }
 @media (max-width: 899px) {
@@ -129,8 +128,9 @@ button.sync-pill:disabled { cursor: default; }
 .sync-pill.busy .sync-icon { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sync-pill.busy .sync-icon { animation: none; } }
-/* Phone: a current bank pill shows only its icon (its time is in the tooltip and label), so names aren't cut off. */
-@media (max-width: 899px) { button.sync-pill.fresh { width: 28px; padding: 0; justify-content: center; } button.sync-pill.fresh .sync-when { display: none; } }
+@media (max-width: 899px) { .sync-pill.fresh { padding: 0; } }   /* no box there, so it lines up with the card's edge */
+/* The smallest phones: names and titles get the room. */
+@media (max-width: 359px) { .sync-pill.fresh { margin-right: var(--s-4); } .sync-pill.fresh .sync-when { display: none; } .pay-nav-steps .icon-btn { width: 36px; } }
 .conv { display: flex; flex-wrap: wrap; gap: 2px var(--s-4); font-size: var(--fs-sm); color: var(--muted); }
 
 /* ---------- Messages ---------- */
@@ -151,7 +151,8 @@ button.sync-pill:disabled { cursor: default; }
 /* A short list with no headings runs in two columns on a laptop. */
 @media (min-width: 900px) { .list.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-8); } }
 .list-group { scroll-margin-top: var(--stick); }
-.list-head { position: sticky; top: var(--stick); z-index: 2; display: flex; align-items: center; gap: var(--s-4); min-height: 40px; background: var(--card); font-size: inherit; font-weight: 600; }
+.list-head { position: sticky; top: var(--stick); z-index: 2; display: flex; align-items: center; gap: var(--s-4); background: var(--card); font-size: inherit; font-weight: 600; }
+h3.list-head { min-height: 40px; }
 .list-head .muted { font-weight: 400; }
 .list-group ~ .list-group > .list-head { border-top: 1px solid var(--line); }
 button.list-head, .line { width: 100%; padding: 0; border: 0; text-align: left; }
@@ -175,6 +176,7 @@ button.list-head:active, button.line:active, a.line:active { box-shadow: inset 0
 /* What a tap on a row shows, under it (in line with the names when there are days). */
 .line-more { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding-bottom: var(--s-3); overflow-wrap: anywhere; }
 .line-more.in { padding-left: 32px; }
+.list-group > .stack { padding-bottom: var(--s-2); }   /* a question, clear of the heading after it */
 .line-amt { font-weight: 600; }
 .line-after { flex: 0 0 64px; text-align: right; }
 .line.muted { color: var(--muted); }
@@ -198,12 +200,13 @@ button.list-head:active, button.line:active, a.line:active { box-shadow: inset 0
 .bar .target { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--ink); border-radius: 1px; }
 /* A bar made of labelled parts (paid / still to come / spare), with a 2px gap between them */
 /* PartsBar: the same 8px bar (6px thin); the padding is the area you point or tap in (the part is picked by how far along). */
-.parts-bar { position: relative; z-index: 1; display: flex; gap: 2px; padding-block: 12px; margin-block: -12px; touch-action: pan-y; cursor: pointer; }
+.parts-bar { position: relative; display: flex; gap: 2px; padding-block: 12px; margin-block: -12px; touch-action: pan-y; cursor: pointer; }
 .parts-bar > button { flex-basis: 0; min-width: 4px; padding: 0; border: 0; background: none; cursor: inherit; }
 .parts-bar > button > span { display: block; height: 8px; transition: opacity .15s; }
 .parts-bar.thin > button > span { height: 6px; }
 .parts-bar > button:first-of-type > span { border-top-left-radius: var(--r-pill); border-bottom-left-radius: var(--r-pill); }
 .parts-bar > button:last-of-type > span { border-top-right-radius: var(--r-pill); border-bottom-right-radius: var(--r-pill); }
+.parts-bar.dim { z-index: 3; }   /* its tip, over what's around it */
 .parts-bar.dim > button:not(.on) > span { opacity: .35; }
 .parts-bar > button:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 2px; border-radius: var(--r-pill); }
 .parts-tip { position: absolute; bottom: calc(100% - 6px); white-space: nowrap; z-index: 5; display: inline-flex; align-items: center; gap: 6px; }
@@ -218,8 +221,8 @@ button.list-head:active, button.line:active, a.line:active { box-shadow: inset 0
 
 /* ---------- Forms ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); color: var(--muted); min-width: 0; }
-/* A box you type in looks the same wherever it is (a tick box, a slider and a file aren't boxes). */
-input:where(:not([type="checkbox"], [type="range"], [type="file"])), textarea, .field select {
+/* A box you type in or pick from looks the same wherever it is (a tick box, a slider and a file aren't boxes). Under 16px, an iPhone zooms in on it. */
+input:where(:not([type="checkbox"], [type="range"], [type="file"])), textarea, select {
   min-height: var(--tap); padding: 0 var(--s-3); border-radius: var(--r-md); border: 1px solid var(--line); background-color: var(--card); color: var(--ink); font-size: var(--fs-lg); min-width: 0; width: 100%;
 }
 textarea { padding: 10px var(--s-3); min-height: 72px; }
@@ -229,7 +232,7 @@ textarea { padding: 10px var(--s-3); min-height: 72px; }
    given a fixed height), and the empty value keeps that line so an empty field is the same size. */
 input[type="date"] { -webkit-appearance: none; appearance: none; display: block; height: auto; min-height: var(--tap); padding-top: 8px; padding-bottom: 8px; line-height: 24px; text-align: left; max-width: 100%; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 24px; line-height: 24px; }
-input:where(:not([type="checkbox"], [type="range"], [type="file"])):focus, textarea:focus, .field select:focus { outline: 2px solid var(--brand-2); outline-offset: 1px; }
+input:where(:not([type="checkbox"], [type="range"], [type="file"])):focus, textarea:focus, select:focus { outline: 2px solid var(--brand-2); outline-offset: 1px; }
 /* A box whose content can't be used (`aria-invalid`, set by `DraftInput`'s check and the forms): the reason sits under it in `.error`. */
 input[aria-invalid="true"] { border-color: var(--bad); }
 .amt { flex: 0 0 auto; width: 116px; text-align: right; font-variant-numeric: tabular-nums; }   /* an amount at the end of a row */
@@ -240,16 +243,12 @@ select {
   -webkit-appearance: none; appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23566367' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px;
-  padding-right: 36px !important; text-overflow: ellipsis;
-  /* A dropdown on its own (not in a .field) gets the same box as the app's other controls. */
-  min-height: 36px; padding-left: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md);
-  background-color: var(--card); color: var(--ink); font-size: var(--fs-sm); cursor: pointer; max-width: 100%;
+  padding-right: 36px; text-overflow: ellipsis; cursor: pointer; max-width: 100%;
 }
 @media (hover: hover) { select:hover { border-color: var(--muted); } }
-select:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 1px; }
 select::-ms-expand { display: none; }
-/* A small dropdown inside a row (a shop's category): a compact chip with a smaller chevron. */
-select.select-sm { min-height: 30px; padding-left: 10px; padding-right: 28px !important; border-radius: var(--r-sm); font-size: var(--fs-xs); background-position: right 8px center; background-size: 14px 14px; background-color: var(--card); }
+/* Picks what a chart or a list shows, rather than something that's saved: words and a chevron, no box. */
+select.plain { width: auto; padding: 0 22px 0 0; border-color: transparent; background-color: transparent; background-position: right 0 center; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239FADAF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");

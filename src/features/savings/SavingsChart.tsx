@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { columnPath, Crosshair, GridLines, niceMax, TipRow, useWidth } from '../../ui/chart';
 import { Disclosure } from '../../ui/components';
+import { useKept } from '../../ui/kept';
 import { tone } from '../../core/colors';
 import { monthName, todayISO } from '../../core/dates';
 import { budgetPeriod, shiftPeriod, type Period } from '../../engine/periods';
@@ -20,8 +21,9 @@ const RANGES = [{ n: 12, label: '1 year' }, { n: 24, label: '2 years' }, { n: 36
  */
 export function SavingsChart({ budget, goals }: { budget: Budget; goals: SavingsGoal[] }) {
   const today = todayISO();
-  const [sel, setSel] = useState('all');
-  const [pays, setPays] = useState(24);
+  const [picked, setSel] = useKept('of', 'all');
+  const sel = goals.some((g) => g.id === picked) ? picked : 'all'; // it may have been deleted
+  const [pays, setPays] = useKept('pays', 24);
   const [hovered, setHover] = useState<number | null>(null);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
 
@@ -105,7 +107,7 @@ export function SavingsChart({ budget, goals }: { budget: Budget; goals: Savings
       </div>
       <div className="row wrap gap-8">
         {/* Names of any length and number: a dropdown, so the time range stays in view beside it. */}
-        <select aria-label="Which goal" value={sel} onChange={(e) => setSel(e.target.value)} style={{ width: 'auto' }}>
+        <select className="plain" aria-label="Which goal" value={sel} onChange={(e) => setSel(e.target.value)}>
           <option value="all">All goals</option>
           {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
         </select>

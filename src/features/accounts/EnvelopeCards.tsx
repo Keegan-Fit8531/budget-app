@@ -136,7 +136,7 @@ function TransferQuestion({ budget, account, t, envelopes, onDone }: {
         <b>{text}.</b> Was it to pay for something from an envelope?
         {reason ? <span className="muted"> {reason} looks like it.</span> : null}
       </p>
-      <div className="row wrap gap-6">
+      <div className="row wrap gap-8">
         {order.map((e) => (
           <button key={e.item.id} className="btn small" onClick={() => pick(e.item.id)}>{e.item.name}</button>
         ))}

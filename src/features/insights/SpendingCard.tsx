@@ -11,6 +11,7 @@ import { useBudget } from '../../state/store';
 import type { Txn } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { Dot } from '../../ui/components';
+import { useKept } from '../../ui/kept';
 import { ListLine } from '../../ui/List';
 
 const RANGES = [{ days: 30, label: '30 days' }, { days: 91, label: '3 months' }, { days: 365, label: '12 months' }] as const;
@@ -25,9 +26,10 @@ export function SpendingCard() {
     ...(budget.debts ?? []).filter((d) => d.transactions?.length).map((d) => ({ id: `debt:${d.id}`, name: d.name, txns: d.transactions! })),
     ...budget.accounts.filter((a) => budget.accountTransactions?.[a.id]?.length).map((a) => ({ id: `account:${a.id}`, name: a.name, txns: budget.accountTransactions![a.id] })),
   ];
-  const [source, setSource] = useState('all');
-  const [days, setDays] = useState<number>(91);
-  const [open, setOpen] = useState<string | null>(null);
+  const [picked, setSource] = useKept('from', 'all');
+  const source = sources.some((x) => x.id === picked) ? picked : 'all'; // it may have been deleted
+  const [days, setDays] = useKept('days', 91);
+  const [open, setOpen] = useKept<string | null>('open', null);
   const [sorting, setSorting] = useState(false);
   const unsorted = otherShops(allTxns(budget), budget);
   async function sortNow() {
@@ -72,7 +74,7 @@ export function SpendingCard() {
           {RANGES.map((r) => <button key={r.days} aria-pressed={days === r.days} onClick={() => setDays(r.days)}>{r.label}</button>)}
         </div>
         {sources.length > 1 && (
-          <select className="select-sm" aria-label="Which card or account" value={source} onChange={(e) => setSource(e.target.value)}>
+          <select className="plain" aria-label="Which card or account" value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="all">All uploads</option>
             {sources.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
@@ -85,8 +87,7 @@ export function SpendingCard() {
           <div className="bar-list" role="list">
             {s.categories.map((c, i) => (
               <div key={c.category} role="listitem" className="stack gap-6">
-                <button className="bar-list-row plain" style={{ width: '100%', textAlign: 'left', cursor: 'pointer', background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit' }}
-                  aria-expanded={open === c.category} onClick={() => setOpen(open === c.category ? null : c.category)}>
+                <button className="bar-list-row" aria-expanded={open === c.category} onClick={() => setOpen(open === c.category ? null : c.category)}>
                   <span className="row gap-8 min0"><Dot color={colorAt(i)} /><span className="clip">{CATEGORY_LABEL[c.category]}</span></span>
                   <span className="num muted">{cash(c.total, { whole: true })}</span>
                   <b className="num right">{Math.round((c.total / (s.total || 1)) * 100)}%</b>
@@ -112,12 +113,12 @@ export function SpendingCard() {
 
 /** A category's shops, the most spent first. A tap on one puts it in another category from now on. */
 function Shops({ category, shops, note, onMove }: { category: SpendCategory; shops: { shop: string; total: number; count: number }[]; note: string; onMove: (shop: string, to: SpendCategory) => void }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKept(`all ${category}`, false);
   return (
     <div className="list">
       <p className="small muted">{note}</p>
       {(all ? shops : shops.slice(0, 10)).map((x) => (
-        <ListLine key={x.shop} name={x.shop} note={x.count > 1 ? `${x.count} times` : undefined} amount={money(x.total)} more={() => (
+        <ListLine key={x.shop} id={x.shop} name={x.shop} note={x.count > 1 ? `${x.count} times` : undefined} amount={money(x.total)} more={() => (
           <label className="field">Its category from now on
             <select value={category} onChange={(e) => onMove(x.shop, e.target.value as SpendCategory)}>
               {(Object.keys(CATEGORY_LABEL) as SpendCategory[]).map((k) => <option key={k} value={k}>{CATEGORY_LABEL[k]}</option>)}
