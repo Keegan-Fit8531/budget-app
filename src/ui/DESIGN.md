@@ -20,6 +20,7 @@ The edit button opens one pop-up with a tab per thing to change (`.modal-tabs` >
 
 ## A pop-up — `components.tsx`, `confirm.tsx` ✓
 `Modal` always. Buttons in `ModalFoot`: Delete or Remove on the left, then Cancel, then the main button.
+Deleting anything saved asks first, from a list's ✕ too: `askDelete(what, what else that changes)`. Any other
 "Are you sure?" is `askConfirm`, never the browser's. A form shown as another pop-up's tab is `inline`.
 A form with a Save button passes `dirty={useChanged({ …its fields })}`, or calls `useUnsaved({ … })` when it's drawn
 inside another pop-up: Back is a swipe from the phone's edge, so closing it any way but its own buttons asks before

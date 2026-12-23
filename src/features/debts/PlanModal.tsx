@@ -9,6 +9,7 @@ import { cash, centsToInput, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { Debt, DebtPlan, PlanType } from '../../core/types';
 import { Modal, ModalFoot } from '../../ui/components';
+import { askDelete } from '../../ui/confirm';
 import { useChanged } from '../../ui/unsaved';
 
 export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: Debt; plan?: DebtPlan; prefill?: number; onClose: () => void; embedded?: boolean }) {
@@ -88,10 +89,13 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
     });
     onClose();
   }
-  function remove() {
+  async function remove() {
+    if (!plan) return;
+    const owes = debt.balance ? 0 : Math.max(0, plan.remaining); // a balance you entered stays as it is
+    if (!await askDelete(plan.name, `Its payments stop being planned${owes ? `, and ${cash(owes)} comes off what you owe` : ''}.`)) return;
     update((b) => {
       const d = (b.debts ?? []).find((x) => x.id === debt.id);
-      if (d) { d.plans = d.plans.filter((x) => x.id !== plan?.id); recordHistory(d, todayISO()); }
+      if (d) { d.plans = d.plans.filter((x) => x.id !== plan.id); recordHistory(d, todayISO()); }
       return b;
     });
     onClose();

@@ -26,6 +26,10 @@ export function askConfirm(ask: ConfirmAsk): Promise<boolean> {
   });
 }
 
+/** Before anything saved is deleted. `changes`: what else that changes, as a sentence ("Its payments stop being planned."). */
+export const askDelete = (what: string, changes: string): Promise<boolean> =>
+  askConfirm({ title: `Delete ${what}?`, text: `${changes} To get it back, add it again or use Settings → Saved copies.`, yes: 'Delete', danger: true });
+
 export function ConfirmHost() {
   const [ask, setAsk] = useState<Open | null>(null);
   useEffect(() => {

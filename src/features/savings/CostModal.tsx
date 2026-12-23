@@ -9,6 +9,7 @@ import { PersonPicker } from './GoalGifts';
 import { addPerson, paidShares, peopleOf } from './logic/contributions';
 import { Icon } from '../../ui/Icon';
 import { Modal, ModalFoot } from '../../ui/components';
+import { askDelete } from '../../ui/confirm';
 import { useChanged } from '../../ui/unsaved';
 
 export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: GoalCost; onClose: () => void }) {
@@ -87,10 +88,13 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
     });
     onClose();
   }
-  function remove() {
+  async function remove() {
+    if (!cost) return;
+    const spent = spentOn(cost);
+    if (!await askDelete(cost.name, `It comes off the list${spent ? ` with the ${cash(spent)} spent on it` : ''}, and the saved balance stays as it is.`)) return;
     update((b) => {
       const g = (b.savings ?? []).find((x) => x.id === goal.id);
-      if (g?.costs) g.costs = g.costs.filter((x) => x.id !== cost?.id);
+      if (g?.costs) g.costs = g.costs.filter((x) => x.id !== cost.id);
       return b;
     });
     onClose();
