@@ -70,6 +70,7 @@ try {
   await browser.close();
   process.exit(1);
 }
+await page.waitForSelector('.page-head', { timeout: 10_000 }).catch(() => {}); // its code comes after the app's
 await page.waitForTimeout(1500);
 for (const { how, sel } of steps) {
   try {

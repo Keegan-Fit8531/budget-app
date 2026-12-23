@@ -1,11 +1,9 @@
 import { addDays, addMonths, fmtDay, todayISO, type ISODate } from '../../../core/dates';
+import { dollars } from '../../../core/money';
 import { periodContaining, shiftPeriod, type Period } from '../../../engine/periods';
 import type { Cents, Debt, DebtPlan, PlanType, Settings } from '../../../core/types';
 import { planEnds, gemPlan } from './gem/gem';
 import { unplanned } from './amounts';
-
-/** $1,234.56, for the warnings and reasons written in the debt files. */
-export const fmt = (c: Cents) => `$${(c / 100).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export interface Payment {
   date: ISODate; amount: Cents; debtId: string; planId: string;
@@ -17,7 +15,7 @@ export interface PlanSchedule {
   plan: DebtPlan;
   /** A stand-in for purchases that aren't in any plan (Gem's "other purchases"). */
   synthetic?: boolean;
-  payments: Payment[];
+  payments: readonly Payment[];
   /** Date of the last payment, if it gets paid off within the horizon. */
   paidOffBy?: ISODate;
   /** Interest-free deadline, for interest-free / equal / afterpay plans. */
@@ -176,7 +174,7 @@ export function planSchedule(debt: Debt, plan: DebtPlan, s: Settings): PlanSched
  * Each plan's payments. `perPay` is what payday sends to this debt (undefined = the recommended amount);
  * it only matters for cards like Gem where one payment is split across plans by the card's own rules.
  */
-export function debtSchedules(debt: Debt, s: Settings, perPay?: PerPay): PlanSchedule[] {
+export function debtSchedules(debt: Debt, s: Settings, perPay?: PerPay): readonly PlanSchedule[] {
   if (debt.rules === 'gem') return gemPlan(debt, s, perPay).schedules;
   const list = debt.plans.map((p) => planSchedule(debt, p, s));
   const other = unplanned(debt);
@@ -227,7 +225,7 @@ function mastercardBalanceSchedules(debt: Debt, s: Settings, other: Cents, perPa
     const live = items.filter((x) => x.left > 0).sort((a, b) => a.plan.ends!.localeCompare(b.plan.ends!));
     for (const x of live) {
       if (x.plan.ends! <= p.start) {
-        if (!x.warned) x.warned = `${fmt(x.left)} was still owed when interest-free ended on ${x.plan.ends}, so interest is charged on it from then.`;
+        if (!x.warned) x.warned = `${dollars(x.left)} was still owed when interest-free ended on ${x.plan.ends}, so interest is charged on it from then.`;
         const i = Math.round(x.left * monthlyRate); x.left += i; x.interest += i;
       }
     }

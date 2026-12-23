@@ -5,11 +5,11 @@ bank doesn't send and are rebuilt from the card's own transactions. Come here fo
 Plan check, or a card linked to the bank (then `services/bank/README.md`).
 
 ## Files
-- `gem.ts`: Gem's rules from its Conditions of Use, clause 14: how a payment is split (instalments due, then expiring interest-free purchases by expiry date…), the minimum payment, plan lengths (`GEM_PLAN_MONTHS`, `gemPlanType`, `gemPlanEnds`), `gemPlan` (the recommended payment, statement by statement: `gemDue`), `gemApply` (a payment before the statement that clears this pay's statement payment logs it in `debt.paid`, so the hold account counts it paid), `gemTakeOff` (Gem's order, with no payment recorded), `beforeStatement`.
+- `gem.ts`: Gem's rules from its Conditions of Use, clause 14: how a payment is split (instalments due, then expiring interest-free purchases by expiry date…), the minimum payment, plan lengths (`GEM_PLAN_MONTHS`, `gemPlanType`, `gemPlanEnds`), `gemPlan` (the recommended payment, statement by statement: `gemDue`; kept until something in its key changes), `gemApply` (a payment before the statement that clears this pay's statement payment logs it in `debt.paid`, so the hold account counts it paid), `gemTakeOff` (Gem's order, with no payment recorded), `beforeStatement`.
 - `cardPlans.ts`: Gem's 6-month plans from the card's own transactions: one `card-` plan per statement month, named as Gem does, "Purchases from Oct 2026 – Nov 2026" (`syncCardPlans`, `cycleName`; months made: `Debt.cardPlans`), holding purchases moved in it (`movedOnPlan`; `beforeTransfers`: older ones too) and those Gem will move (`awaitingPurchases`). A screenshot's plan is used instead. `planForPurchase`: a purchase's own plan. `pendingPlans`: a pending purchase's plan is whole. Guessed plans (`isGuess`: `card-`, Plan check's `ask-`) are fitted to the balance afresh (`refitPlans`).
 - `planCheck.ts`: Plan check: `planQuestions` (a $250+ Gem purchase posted with no plan transfer after a few days, not answered, not already a 12+ month plan), `answerPlan` (only the length; sets up or corrects its plan, then `refitPlans`, which makes the month plans again: the purchase leaves its month's plan at once; kept in `Debt.planAnswers`), `undoPlanAnswer`, `planAnswers` (each with what's left now).
 - `repair.ts`: `repairGemPlans`, run once by `state/upgrade.ts`: end dates made a month short, and a deal made twice by Plan check.
-- `cardPlans.test.ts` (through `applyBank`, as a sync does), `planCheck.test.ts`, `repair.test.ts`.
+- `gem.test.ts` (when `gemPlan` is worked out again), `cardPlans.test.ts` (through `applyBank`, as a sync does), `planCheck.test.ts`, `repair.test.ts`.
 
 ## Watch out for
 - What the bank doesn't show about Gem (checked against the owner's "My plans" screen):

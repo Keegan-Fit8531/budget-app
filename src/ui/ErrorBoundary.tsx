@@ -2,17 +2,20 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Modal } from './components';
 
 /**
- * Whether an error is this tab running an older copy of the app than the one now online: a new version
- * was put up while it was open, so a part of the app it hasn't loaded yet (the upload screen, say) is
- * no longer there. Reloading gets the new version.
+ * Why a part of the app that's downloaded later (another page, the upload screen) couldn't be: there's no connection, or
+ * this tab has an older copy of the app than the one now online, so that part is no longer there. Undefined: some other error.
+ * Reloading is the way out of both: a browser may remember a failed download until then.
  */
-export function isStaleBuild(e: unknown): boolean {
+export function failedDownload(e: unknown): 'offline' | 'updated' | undefined {
   const msg = e instanceof Error ? `${e.name} ${e.message}` : String(e);
-  return /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|ChunkLoadError|Loading chunk/i.test(msg);
+  if (!/dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|ChunkLoadError|Loading chunk/i.test(msg)) return undefined;
+  return typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'updated';
 }
 
-const STALE_TITLE = 'Paydays has been updated';
-const STALE_BODY = 'This tab still has the older version open. Reload the app to get the new one (your budget is saved), then try again.';
+const FAILED = {
+  offline: { title: 'You’re offline', body: 'This part of the app isn’t on this device yet. Connect, then reload the app (your budget is saved).' },
+  updated: { title: 'Paydays has been updated', body: 'This tab still has the older version open. Reload the app to get the new one (your budget is saved), then try again.' },
+};
 
 /**
  * If a page hits something it can't show, say so in its place (the menu keeps working) instead of the
@@ -34,12 +37,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onClose?: ()
     const { error } = this.state;
     if (!error) return this.props.children;
     const { onClose } = this.props;
-    const stale = isStaleBuild(error);
-    const heading = stale ? STALE_TITLE : onClose ? 'This couldn’t be shown' : 'This page couldn’t be shown';
+    const why = failedDownload(error);
+    const failed = why && FAILED[why];
+    const heading = failed ? failed.title : onClose ? 'This couldn’t be shown' : 'This page couldn’t be shown';
     const body = (
       <section className={onClose ? 'stack gap-12' : 'card stack gap-12'} role="alert">
         {!onClose && <h1 className="h2">{heading}</h1>}
-        {stale ? <p className="small muted">{STALE_BODY}</p> : (
+        {failed ? <p className="small muted">{failed.body}</p> : (
           <>
             <p className="small muted">
               Something on it went wrong. Your budget is still saved. Try again, or open another page from the menu.
@@ -49,7 +53,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onClose?: ()
           </>
         )}
         <div className="row wrap gap-8">
-          {stale
+          {failed
             ? <button className="btn primary" onClick={() => window.location.reload()}>Reload the app</button>
             : <>
               {!onClose && <button className="btn primary" onClick={() => this.setState({ error: null })}>Try again</button>}

@@ -2,6 +2,7 @@ import type { Cents } from './types';
 
 const nzd = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' });
 const nzd0 = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD', maximumFractionDigits: 0 });
+const twoPlaces = new Intl.NumberFormat('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function money(c: Cents, opts: { whole?: boolean; sign?: boolean } = {}): string {
   const f = opts.whole ? nzd0 : nzd;
@@ -14,6 +15,9 @@ export function money(c: Cents, opts: { whole?: boolean; sign?: boolean } = {}):
 export function cash(c: Cents, opts: { whole?: boolean; sign?: boolean } = {}): string {
   return money(c, { ...opts, whole: opts.whole || c % 100 === 0 });
 }
+
+/** $1,234.56, always with its cents: for the reasons and warnings the maths writes, thousands at a time (`toLocaleString` is 40 times slower). */
+export const dollars = (c: Cents): string => `$${twoPlaces.format(c / 100)}`;
 
 /** Split into dollars and cents parts for the big-number display. */
 export function moneyParts(c: Cents): { main: string; cents: string } {

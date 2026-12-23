@@ -72,18 +72,37 @@ export function isTransferOut(t: TxnLike, mine?: Shops): boolean {
 export const transferKey = (accountId: string, t: Pick<Txn, 'amount' | 'description'>): string =>
   `${accountId}|${t.amount}|${t.description}`;
 
+const NONE: Txn[] = [];
+const sorted = new WeakMap<Txn[], { pending: Txn[]; count: number; lines: Txn[] }>();
+
+/**
+ * All of an account's posted and pending transactions, without repeats, newest first. Kept with the list it was made
+ * from: new transactions always come as a new list (`services/reader/apply.ts`), so it never goes out of date.
+ */
+function allTxns(b: Budget, accountId: string): Txn[] {
+  const posted = b.accountTransactions?.[accountId] ?? NONE, pending = b.pendingTransactions?.[accountId] ?? NONE;
+  const count = posted.length + pending.length;
+  const had = sorted.get(posted);
+  if (had && had.pending === pending && had.count === count) return had.lines;
+  const seen = new Set<string>();
+  const lines = [...posted, ...pending].filter((t) => {
+    const key = `${t.date}|${t.amount}|${t.description}`;
+    return !seen.has(key) && seen.add(key);
+  }).sort((x, y) => y.date.localeCompare(x.date) || x.description.localeCompare(y.description));
+  sorted.set(posted, { pending, count, lines });
+  return lines;
+}
+
 /** Posted and pending transactions on an account between two dates, without repeats, newest first. */
 export function txnsIn(b: Budget, accountId: string, from: ISODate, to: ISODate): Txn[] {
-  const seen = new Set<string>();
-  const out: Txn[] = [];
-  for (const t of [...(b.accountTransactions?.[accountId] ?? []), ...(b.pendingTransactions?.[accountId] ?? [])]) {
-    if (t.date < from || t.date > to) continue;
-    const key = `${t.date}|${t.amount}|${t.description}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(t);
-  }
-  return out.sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
+  const all = allTxns(b, accountId);
+  /** How many come before the first that isn't newer than this (halving the list each time: it can be thousands long). */
+  const before = (newer: (date: ISODate) => boolean) => {
+    let lo = 0, hi = all.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (newer(all[mid].date)) lo = mid + 1; else hi = mid; }
+    return lo;
+  };
+  return all.slice(before((d) => d > to), before((d) => d >= from));
 }
 
 export interface TransferGuess {

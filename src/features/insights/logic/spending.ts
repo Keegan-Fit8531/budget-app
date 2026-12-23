@@ -1,4 +1,5 @@
 import type { ISODate } from '../../../core/dates';
+import { remember } from '../../../core/remember';
 import type { Cents, Txn } from '../../../core/types';
 
 // ---------------------------------------------------------------------------------------------
@@ -85,10 +86,15 @@ function shopName(d: string): string {
 /** Categories you've chosen for shops (Insights → tap a category → change a shop's), by shop name in lower case. */
 export type ShopCategories = Record<string, SpendCategory>;
 
-export function categorize(description: string, mine?: ShopCategories): { category: SpendCategory; shop: string } {
+/** What the rules alone make of a description. */
+const byRules = remember((description): { category: SpendCategory; shop: string } => {
   const d = cleanDescription(description); // so a deal's "No Interest" isn't taken for interest charged
-  let found: { category: SpendCategory; shop: string } = { category: 'other', shop: shopName(d) };
-  for (const [re, category, shop] of RULES) if (re.test(d)) { found = { category, shop: shop ?? shopName(d) }; break; }
+  const [, category, shop] = RULES.find(([re]) => re.test(d)) ?? [undefined, 'other' as const];
+  return { category, shop: shop ?? shopName(d) };
+});
+
+export function categorize(description: string, mine?: ShopCategories): { category: SpendCategory; shop: string } {
+  const found = byRules(description);
   const chosen = mine?.[found.shop.toLowerCase()];
   return chosen ? { ...found, category: chosen } : found;
 }

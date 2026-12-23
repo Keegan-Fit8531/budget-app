@@ -1,5 +1,5 @@
-// How long the built app takes at phone speed (4x CPU slowdown): the first download, opening the app, opening each
-// page from the Planner, and one change to the budget (a new balance for the first account, from Save until it shows).
+// How long the built app takes at phone speed (4x CPU slowdown): the first download (what it needs before it can draw),
+// opening the app, opening each page from the Planner a second later, and one change to the budget (a new balance for the first account, from Save until it shows).
 //   npm run build && npm run speed                    the build in dist/, with the real budget and a made-up one
 //   npm run speed -- --dist ../other/dist --runs 9    another build, more runs (the middle one counts)
 //   npm run speed -- --file full --today 2026-12-23   one budget: full (made up), or the path of a saved one
@@ -36,10 +36,11 @@ async function measure(file: string): Promise<string> {
     app.asked.length = 0;
     const page = await openApp(browser, { url: app.url, budget, today, slow: 4 });
     await page.waitForFunction('window.openedAt');
+    const first = [...app.asked]; // the other pages' code follows once this one is drawn
     note('open the app', await page.evaluate('window.openedAt'));
-    await page.waitForTimeout(500);
-    const kb = (k: 'bytes' | 'zipped') => (app.asked.reduce((t: number, f: Record<string, number>) => t + f[k], 0) / 1000).toFixed(0);
-    download ||= `${app.asked.length} files, ${kb('bytes')} KB, ${kb('zipped')} KB zipped`;
+    const kb = (k: 'bytes' | 'zipped') => (first.reduce((t: number, f: Record<string, number>) => t + f[k], 0) / 1000).toFixed(0);
+    download ||= `${first.length} files, ${kb('bytes')} KB, ${kb('zipped')} KB zipped`;
+    await page.waitForTimeout(1000);
     return page;
   };
   /** Tap `sel`, then wait until `done` (page code) is true and drawn. */

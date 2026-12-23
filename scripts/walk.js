@@ -35,7 +35,7 @@
   new MutationObserver((l) => { stirs += l.length; }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
   const frame = () => new Promise((ok) => requestAnimationFrame(() => later(ok, 0)));
   /** Wait for two frames in which nothing on the page changes. */
-  const settle = async () => { for (let i = 0, still = 0, was = stirs; i < 200 && still < 2; i++) { await frame(); still = was === stirs ? still + 1 : 0; was = stirs; } };
+  const settle = async () => { for (let i = 0, still = 0, was = stirs; i < 200 && still < 2; i++) { await frame(); still = was === stirs && document.querySelector('.page-head') ? still + 1 : 0; was = stirs; } };
   /** The same, and for what the app reads from the browser's database first: the saved copies, which can change the budget again. */
   const settleAll = async () => { await settle(); await new Promise((ok) => later(ok, 60)); await settle(); };
 
