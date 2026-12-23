@@ -10,6 +10,7 @@ describe('inspect (npm run inspect)', () => {
     expect(text).toContain('Food and gas (food, 12-3456-0654321-55)');
     expect(text).toContain('Food shop · week 19 Nov – 25 Nov · budget $200 · spent $0 · left $200 · 4 later weeks $800');
     expect(text).toContain('nothing nearby matches');
+    expect(text).toContain('On its card: Short $50 after envelopes');
     expect(text).toContain('card asks which envelope');
     expect(inspectAccount(b, 'nope', '2026-11-22')[0]).toContain('No account matches');
     expect(inspectAll(b, '2026-11-22').some((l) => l.startsWith('Food and gas (food)'))).toBe(true);

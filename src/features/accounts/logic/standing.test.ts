@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accountStanding, extraBeyondBuffers } from './standing';
-import { budget } from '../../../testing/fixtures';
+import { billsBudget, budget } from '../../../testing/fixtures';
 
 const TODAY = '2026-11-25';
 
@@ -28,5 +28,20 @@ describe('a Level amount account’s Buffer and Extra (Accounts)', () => {
     const s = accountStanding(rent(130000), 'rent', TODAY);
     expect([s.label, s.amount, s.extra, s.tileNote]).toEqual(['Buffer', 10000, 0, 'for 18 Dec']);
     expect(extraBeyondBuffers(rent(130000), ['rent'], TODAY).total).toBe(0);
+  });
+});
+
+describe('a bill due on the next payday itself (Accounts)', () => {
+  // Payday is Friday 18 Dec. A $90 bill goes out that morning, before pay lands, so the money for it has to be here the day before.
+  const eve = (balance: number) => accountStanding(billsBudget([{ name: 'Water', amount: 9000, start: '2026-12-18' }], {}, balance, '2026-12-17'), 'bills', '2026-12-17');
+
+  it('is Short the day before when what’s left doesn’t cover it, by what’s missing', () => {
+    const s = eve(5000);
+    expect([s.label, s.amount, s.tileNote]).toEqual(['Short', 4000, 'for 18 Dec']);
+  });
+
+  it('isn’t counted as spare when it does', () => {
+    const s = eve(12000);
+    expect([s.label, s.amount]).toEqual(['Spare', 3000]);
   });
 });

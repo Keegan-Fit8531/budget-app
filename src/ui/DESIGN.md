@@ -10,7 +10,7 @@ old ones without anyone deciding again. Values (colours, sizes, spacing, corners
 is the + button, never a page button (an empty page may offer its own Add).
 
 ## A card (an account, a debt, a goal) — `Card.tsx` ✓
-1. `CardHead`: colour mark (`AccIcon`), name, one line under it; on the right the `SyncPill`, then one `EditButton`.
+1. `CardHead`: colour mark (`AccIcon`), name, one line under it (cut off when it's long: a type and a rate, not a sentence); on the right the `SyncPill`, then one `EditButton`.
 2. The card's own figure (`.acct-fig` > `.fig`), with "Allocated this pay" or the like on the right.
 3. `Tiles` of two to four `Tile`s: label, figure, a note under ~15 characters.
 4. One line per item (envelopes, a bar from `PartsBar.tsx`), plus anything that needs doing.
