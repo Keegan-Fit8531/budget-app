@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../../ui/Icon';
 import { ModalFoot } from '../../ui/components';
+import { NumberInput } from '../../ui/NumberInput';
 import { TabsModal } from '../../ui/TabsModal';
 import { useUnsaved } from '../../ui/unsaved';
 import { fmtShort, todayISO } from '../../core/dates';
@@ -66,17 +67,16 @@ export function BalanceEditor({ debt: d, used, on, onAddPlan, editing: startEdit
       <div className="stack gap-8">
         <div className="form-grid">
           <label className="field">Owed now
-            <input inputMode="decimal" autoFocus value={owedText} onChange={(e) => onOwed(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+            <NumberInput autoFocus value={owedText} onChange={(e) => onOwed(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
           </label>
           {d.limit ? (
             <label className="field">Available credit
-              <input inputMode="decimal" value={availText} onChange={(e) => onAvail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+              <NumberInput value={availText} onChange={(e) => onAvail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
             </label>
           ) : null}
         </div>
         {d.limit ? <p className="small muted">Enter either one; the other fills in from your {cash(d.limit, { whole: true })} limit.</p> : null}
-        {err && <p className="error" role="alert">{err}</p>}
-        <ModalFoot remove={d.balance && <button className="btn ghost" onClick={clear}>Use plan totals</button>}>
+        <ModalFoot error={err} remove={d.balance && <button className="btn ghost" onClick={clear}>Use plan totals</button>}>
           <button className="btn" onClick={() => setEditing(false)}>Cancel</button>
           <button className="btn primary" onClick={save}>Save balance</button>
         </ModalFoot>

@@ -25,7 +25,7 @@ export function MonthList<R extends ShownRow>({ rows, what, total }: { rows: rea
   return (
     <div className="list">
       {rows.length > SEARCH_OVER && (
-        <input className="input" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" aria-label={`Search ${what}`}
+        <input type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" aria-label={`Search ${what}`}
           placeholder={`Search ${rows.length.toLocaleString('en-NZ')} ${what}`} value={typed} onChange={(e) => setTyped(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); /* puts a phone's keyboard away */ }} />
       )}

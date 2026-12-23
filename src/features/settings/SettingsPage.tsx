@@ -48,7 +48,7 @@ export function SettingsPage() {
     const slip = budget.payslips?.[start];
     const changes = `${slip ? 'Its payslip goes too, and the' : 'The'} plan goes back to an estimate.${slip?.studentLoan ? ' The student loan stays as it is.' : ''}`;
     if (!await askDelete(`${monthName(start)} ${start.slice(0, 4)}’s pay`, changes)) return;
-    update((b) => { removePay(b, start, todayISO()); return b; });
+    update((b) => { removePay(b, start, todayISO()); return b; }, { say: 'Removed' });
   }
 
   const costCount = (budget.costCategories ?? []).length;
@@ -76,7 +76,7 @@ export function SettingsPage() {
           {(['needs', 'wants', 'savings'] as RuleBucket[]).map((k) => (
             <label key={k} className="field">{k === 'savings' ? 'Savings, debt %' : `${k[0].toUpperCase()}${k.slice(1)} %`}
               {/* Saved on leaving the box (each change re-balances), as a whole number from 0 to 100. */}
-              <DraftInput type="number" min={0} max={100} value={String(s.rule[k])}
+              <DraftInput number value={String(s.rule[k])}
                 check={(t) => (/^\d{1,3}$/.test(t.trim()) && Number(t) <= 100 ? '' : 'Enter a whole number from 0 to 100.')}
                 onCommit={(v) => setS('rule', { ...s.rule, name: 'Custom', [k]: Math.min(100, Math.max(0, Math.round(Number(v)) || 0)) })} />
             </label>

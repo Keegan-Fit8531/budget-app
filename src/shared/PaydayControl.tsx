@@ -29,8 +29,7 @@ export function PaydayControl({ accountId, autoLabel, autoHint, sends, needs, se
   return (
     <div className="stack gap-8">
       <label className="check-row">
-        <input type="checkbox" checked={auto} onChange={(e) => set({ mode: e.target.checked ? 'exact' : 'fixed' })}
-          style={{ width: 20, height: 20, accentColor: 'var(--brand)' }} />
+        <input type="checkbox" checked={auto} onChange={(e) => set({ mode: e.target.checked ? 'exact' : 'fixed' })} />
         <span>
           <b>{autoLabel}</b>
           <span className="small muted block">{autoHint}</span>
@@ -42,7 +41,7 @@ export function PaydayControl({ accountId, autoLabel, autoHint, sends, needs, se
           : <p className="small">This pay sends <b>{cash(sends)}</b>.{sends !== needs && <span className="muted"> Its costs come to {cash(needs)}; the amount was adjusted for this pay.</span>}</p>
       ) : (
         <label className="field" style={{ maxWidth: 260 }}>Sent each payday (NZD)
-          <DraftInput inputMode="decimal" value={centsToInput(amount)} check={(t) => amountError(parseMoney(t), true)}
+          <DraftInput number value={centsToInput(amount)} check={(t) => amountError(parseMoney(t), true)}
             onCommit={(t) => { const c = parseMoney(t); if (c !== null && c >= 0) set({ amount: c }); }} />
         </label>
       )}

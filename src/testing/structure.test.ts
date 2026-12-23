@@ -208,10 +208,35 @@ describe('folder rules (AGENTS.md)', () => {
 
   it('a form with a Save button asks before it loses what’s typed (Back is a swipe from the edge of a phone)', () => {
     const bad = Object.entries(sources).filter(([f]) => f.endsWith('.tsx')).flatMap(([f, text]) => text.split(/^(?=(?:export )?(?:default )?function )/m)
-      .filter((part) => /<ModalFoot/.test(part) && /btn primary/.test(part) && /<(input|select|textarea)\b/.test(part) && !/\b(useChanged|useUnsaved)\(/.test(part)
+      .filter((part) => /<ModalFoot/.test(part) && /btn primary/.test(part) && /<(input|NumberInput|select|textarea)\b/.test(part) && !/\b(useChanged|useUnsaved)\(/.test(part)
         && f !== '/src/services/reader/ui/Rundown.tsx') // its pop-up (UploadFlow.tsx) counts any change to what was read
       .map((part) => `${f}: ${/function (\w+)/.exec(part)?.[1]} needs dirty={useChanged({ …its fields })} on its Modal, or useUnsaved({ … }) if it's drawn inside another pop-up`));
     expect(bad).toEqual([]);
+  });
+
+  it('a box for a number is ui/NumberInput (or a DraftInput with `number`): in any other, typing adds to the old amount', () => {
+    const bad = Object.entries(code)
+      .filter(([f]) => f.endsWith('.tsx') && f !== '/src/ui/NumberInput.tsx')
+      .flatMap(([f, text]) => [...text.matchAll(/<(?:input|DraftInput)\b(?:(?!<(?:input|DraftInput)\b)[^])*?(?:inputMode=|type="number")/g)]
+        .filter(([tag]) => !/type="password"/.test(tag)) // a passcode shows as dots: there's no amount to type over
+        .map(() => `${f} makes its own number box: use <NumberInput> from ui/NumberInput`));
+    expect(bad).toEqual([]);
+  });
+
+  it('what’s wrong with a form is said beside its buttons (ModalFoot → error): above them it can be scrolled out of sight', () => {
+    const bad = Object.entries(code)
+      .filter(([, text]) => /role="alert">\{\w+\}<\/\w+>\}\s*<ModalFoot/.test(text))
+      .map(([f]) => `${f} says it above the buttons: use <ModalFoot error={err}>`);
+    expect(bad).toEqual([]);
+  });
+
+  it('a change made by hand says so: only moving a card, and what says it another way, passes say: \'\'', () => {
+    const quiet = Object.entries(code).filter(([f, text]) => !f.endsWith('.test.ts') && /\{ say: '' \}/.test(text)).map(([f]) => f).sort();
+    expect(quiet).toEqual([
+      '/src/features/accounts/AccountsPage.tsx', '/src/features/debts/DebtsPage.tsx', '/src/features/savings/SavingsPage.tsx', // Reorder: the card moves
+      '/src/features/insights/MonthlyInsights.tsx', // the review itself opens
+      '/src/services/wedding/WeddingSync.tsx', // it says what came from the planner
+    ].sort());
   });
 
   it('a Delete or Remove asks first: it’s in the same row as Save, or a small ✕ on a phone, so a slip can’t lose anything', () => {
@@ -220,7 +245,7 @@ describe('folder rules (AGENTS.md)', () => {
     const crosses = (part: string) => [...part.matchAll(/aria-label=\{`Remove [^]{0,200}?onClick=\{([^]*?)\}>/g)]
       .map(([, run]) => run + (new RegExp(`function ${/(\w+)\(/.exec(run)?.[1]}\\([^]*?\\n  }\\n`).exec(part)?.[0] ?? ''));
     const bad = Object.entries(sources).filter(([f]) => f.endsWith('.tsx')).flatMap(([f, text]) => text.split(/^(?=(?:export )?(?:default )?function )/m)
-      .filter((part) => (/<ModalFoot remove=.*\bdanger\b/.test(part) && !asks.test(part)) || crosses(part).some((run) => /\bupdate\(/.test(run) && !asks.test(run)))
+      .filter((part) => (/<ModalFoot\b.*\bremove=.*\bdanger\b/.test(part) && !asks.test(part)) || crosses(part).some((run) => /\bupdate\(/.test(run) && !asks.test(run)))
       .map((part) => `${f}: ${/function (\w+)/.exec(part)?.[1]} needs askDelete(what, what else that changes), from ui/confirm, before it deletes`));
     expect(bad).toEqual([]);
   });

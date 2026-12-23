@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FocusEvent, type InputHTMLAttributes, type KeyboardEvent } from 'react';
+import { NumberInput } from './NumberInput';
 
 /**
  * A text box that holds what's typed and hands it over once: on leaving the box, on Enter, or when it goes
@@ -6,10 +7,10 @@ import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from 're
  * over a second each on a phone), so typing stays instant. Escape puts back what was there.
  * `check` says what's wrong with what's typed ('' when it's fine). Then nothing is handed over: the text stays,
  * the box is marked and the reason shows under it, so a mistyped amount is never quietly put back.
- * Put it in a `label.field` (or another column), so the reason sits under the box.
+ * Put it in a `label.field` (or another column), so the reason sits under the box. `number`: what's typed is a number (`NumberInput`).
  */
-export function DraftInput({ value, onCommit, check, onBlur, onKeyDown, ...rest }: {
-  value: string; onCommit: (v: string) => void; check?: (v: string) => string;
+export function DraftInput({ value, onCommit, check, number, onBlur, onKeyDown, ...rest }: {
+  value: string; onCommit: (v: string) => void; check?: (v: string) => string; number?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   const [draft, setDraft] = useState<string | null>(null);
   const [err, setErr] = useState('');
@@ -24,12 +25,13 @@ export function DraftInput({ value, onCommit, check, onBlur, onKeyDown, ...rest 
   };
   // Typed, then the box went before it was left (the pop-up closed): keep it all the same, unless it fails the check.
   useEffect(() => () => { const p = pending.current; if (p.draft !== null && p.draft !== p.value && !p.check?.(p.draft)) p.onCommit(p.draft); }, []);
+  const Box = number ? NumberInput : 'input';
   return (
     <>
-      <input {...rest} value={draft ?? value} aria-invalid={err ? true : undefined} aria-describedby={err ? errId : rest['aria-describedby']}
-        onChange={(e) => { setDraft(e.target.value); setErr(''); }}
-        onBlur={(e) => { commit(); onBlur?.(e); }}
-        onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape' && draft !== null) { e.stopPropagation(); setDraft(null); setErr(''); } onKeyDown?.(e); }} />
+      <Box {...rest} value={draft ?? value} aria-invalid={err ? true : undefined} aria-describedby={err ? errId : rest['aria-describedby']}
+        onChange={(e: ChangeEvent<HTMLInputElement>) => { setDraft(e.target.value); setErr(''); }}
+        onBlur={(e: FocusEvent<HTMLInputElement>) => { commit(); onBlur?.(e); }}
+        onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape' && draft !== null) { e.stopPropagation(); setDraft(null); setErr(''); } onKeyDown?.(e); }} />
       {err && <span id={errId} className="error small" role="alert">{err}</span>}
     </>
   );

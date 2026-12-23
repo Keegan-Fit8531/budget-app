@@ -1,19 +1,32 @@
 /* Pop-ups, charts, things that open, and touch targets: the end of components.css, in the same order (index.css imports it straight after). */
 
 /* ---------- Pop-ups ---------- */
-.modal-back { position: fixed; inset: 0; background: var(--scrim); z-index: 50; display: flex; align-items: center; justify-content: center; padding: var(--s-4); }
-.modal { --stick: calc(-1 * var(--s-6)); background: var(--card); border-radius: var(--r-xl); padding: var(--s-6); width: 100%; max-width: 540px; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--s-4); box-shadow: var(--shadow-pop); }
+/* --over and --under: how much of the screen a phone's keyboard hides (ui/useAboveKeyboard.ts), so the pop-up sits in what's left. */
+.modal-back { --edge: var(--s-4); position: fixed; inset: 0; background: var(--scrim); z-index: 50; display: flex; align-items: center; justify-content: center; padding: calc(var(--edge) + var(--over, 0px)) var(--edge) calc(var(--edge) + var(--under, 0px)); }
+.modal {
+  --pad: var(--s-6); --pad-x: var(--s-6); --pad-b: var(--s-6); --stick: calc(-1 * var(--pad));
+  background: var(--card); border-radius: var(--r-xl); padding: var(--pad) var(--pad-x) var(--pad-b); width: 100%; max-width: 540px; max-height: 92%;
+  overflow: auto; overscroll-behavior: contain; scroll-padding-bottom: calc(var(--tap) + var(--s-6) + var(--pad-b)); display: flex; flex-direction: column; gap: var(--s-4); box-shadow: var(--shadow-pop);
+}
 /* A tall modal scrolls; its parts keep their height (a scrolling .seg would otherwise be squashed flat). */
 .modal > * { flex-shrink: 0; }
 @media (max-width: 600px) {
-  .modal-back { align-items: flex-end; padding: 0; }
-  .modal { --stick: calc(-1 * var(--s-5)); border-radius: var(--r-xl) var(--r-xl) 0 0; padding: var(--s-5) var(--s-4) calc(var(--s-5) + env(safe-area-inset-bottom)); }
+  .modal-back { --edge: 0px; align-items: flex-end; }
+  /* The strip along an iPhone's bottom edge is behind the keyboard while that's up. */
+  .modal { --pad: var(--s-5); --pad-x: var(--s-4); --pad-b: calc(var(--s-5) + max(0px, env(safe-area-inset-bottom) - var(--under, 0px))); border-radius: var(--r-xl) var(--r-xl) 0 0; }
 }
 /* Opening and closing: the page dims while the panel rises in (up from the bottom on a phone), and back. */
 .modal-head { display: flex; align-items: flex-start; gap: var(--s-2); }
 .modal-head .icon-btn { margin: -6px -8px 0 0; }
-.modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); flex-wrap: wrap; }
+/* The buttons stay at the bottom edge while the form scrolls under them; the line shows only while there's more below. */
+.modal-foot {
+  position: sticky; bottom: calc(-1 * var(--pad-b)); z-index: 2; background: var(--card); margin: calc(-1 * var(--s-3)) calc(-1 * var(--pad-x)) calc(-1 * var(--pad-b)); padding: var(--s-3) var(--pad-x) var(--pad-b); border-top: 1px solid transparent;
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--s-3); flex-wrap: wrap; animation: foot-line linear both; animation-timeline: scroll();
+}
+@keyframes foot-line { 0%, 99% { border-color: var(--line); } }
 .modal-foot > .row { margin-left: auto; }
+.modal-foot > .ghost { margin: 0 auto 0 calc(-1 * var(--s-4)); }   /* its word lines up with the form's edge */
+.modal-foot > .error { flex: 1 0 100%; }
 .modal-back { animation: scrim-in .2s ease both; }
 .modal { animation: modal-in .26s var(--ease-out) both; }
 .modal-back.closing { animation: scrim-out .18s ease both; pointer-events: none; }
@@ -43,8 +56,8 @@
 /* Tabs at the top of a pop-up: each one a part of what's being edited. */
 .modal-tabs { position: sticky; top: var(--stick); z-index: 2; background: var(--card); padding: var(--s-2) 0; margin: calc(-1 * var(--s-2)) 0; }
 /* A pop-up with tabs keeps its place: pinned near the top on a wide screen, a steady height as a phone sheet. */
-@media (min-width: 601px) { .modal-back:has(> .modal.pinned) { align-items: flex-start; padding-top: 8vh; } .modal.pinned { max-height: 84vh; } }
-@media (max-width: 600px) { .modal.pinned { min-height: 70vh; } }
+@media (min-width: 601px) { .modal-back:has(> .modal.pinned) { align-items: flex-start; padding-top: calc(8vh + var(--over, 0px)); } }
+@media (max-width: 600px) { .modal.pinned { min-height: min(70vh, 92%); } }
 @media (prefers-reduced-motion: reduce) { .modal-back, .modal, .modal-back.closing, .modal-back.closing .modal { animation: none; } }
 
 /* Small floating labels and chart read-outs */
@@ -118,10 +131,6 @@
 .acc-head { width: 100%; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: none; border: 0; cursor: pointer; text-align: left; min-height: 64px; border-radius: var(--r-xl); }
 .acc-body { padding: 0 var(--s-4) var(--s-4); display: flex; flex-direction: column; gap: var(--s-4); }
 @media (min-width: 900px) { .acc-head { padding: var(--s-4) var(--s-6); } .acc-body { padding: 0 var(--s-6) var(--s-6); } }
-
-/* A payment plan inside a debt: tap to edit */
-/* A debt's plans read as rows of the list they're in (a line between), not cards inside the card. */
-
 
 /* ---------- Touch targets ---------- */
 /* Small controls keep their look, but a finger gets the full --tap (44px) around them. The swatches grow

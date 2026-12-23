@@ -29,6 +29,7 @@ import { GoalEditModal } from '../savings/GoalEditModal';
 import { BillCheckButton, BillCheckModal, useBillCheck } from './BillCheck';
 import { extraBeyondBuffers } from './logic/standing';
 import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
+import { NumberInput } from '../../ui/NumberInput';
 
 /** Balances: what's in each account, what it's for before next payday, and where it's heading. */
 export function AccountsPage({ deposits }: { deposits?: string }) {
@@ -60,7 +61,7 @@ export function AccountsPage({ deposits }: { deposits?: string }) {
   const accounts = shown.filter(isPlanned);
   const order = shown.map((a) => a.id);
   const flip = useFlip(order.join());
-  const move = (id: string, dir: -1 | 1) => { flip.capture(); update((b) => { moveAmong(b.accounts, order, id, dir); return b; }); };
+  const move = (id: string, dir: -1 | 1) => { flip.capture(); update((b) => { moveAmong(b.accounts, order, id, dir); return b; }, { say: '' }); };
 
   const today = todayISO();
   const period = periodContaining(today, budget.settings);
@@ -134,7 +135,7 @@ function BalanceInput({ initial, onSave, onCancel }: { initial: string; onSave: 
   return (
     <div className="stack gap-6">
       <div className="row nowrap gap-8">
-        <input className="input" style={{ maxWidth: 200 }} inputMode="decimal" value={text} autoFocus={!!onCancel} placeholder="0.00" aria-label="Balance right now"
+        <NumberInput style={{ maxWidth: 200 }} value={text} autoFocus={!!onCancel} placeholder="0.00" aria-label="Balance right now"
           onChange={(e) => { setText(e.target.value); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') onCancel?.(); }} />
         {onCancel && <button className="btn small ghost" onClick={onCancel}>Cancel</button>}
         <button className="btn primary small" onClick={save}>Save</button>

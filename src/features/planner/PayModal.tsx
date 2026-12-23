@@ -42,7 +42,7 @@ export function PayModal({ period, estimateWhy, left, onClose }: {
           <section className="stack gap-8" style={left ? { borderTop: '1px solid var(--line)', paddingTop: 'var(--s-4)' } : undefined}>
             <h3 className="h3">This pay, {fmtShort(period.start)}</h3>
             <label className="field">{slip ? 'Pay received (from your payslip)' : 'Pay received'}
-              <DraftInput inputMode="decimal" value={actual !== undefined ? centsToInput(actual) : ''} placeholder={centsToInput(expected)}
+              <DraftInput number value={actual !== undefined ? centsToInput(actual) : ''} placeholder={centsToInput(expected)}
                 check={(t) => (t.trim() === '' ? '' : amountError(parseMoney(t), true))} onCommit={save} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
             </label>
             <p className="small muted">

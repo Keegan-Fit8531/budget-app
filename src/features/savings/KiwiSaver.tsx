@@ -11,6 +11,7 @@ import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
 import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
+import { NumberInput } from '../../ui/NumberInput';
 
 // ---------------------------------------------------------------------------------------------
 // KiwiSaver on the Savings page. It isn't sent anything on payday and you can't add to it or take
@@ -122,7 +123,7 @@ export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoa
         {funds.map((f, i) => (
           <div key={i} className="row nowrap gap-8">
             <input aria-label="Fund" value={f.name} placeholder="High Growth" onChange={(e) => setFunds(funds.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-            <input aria-label={`${f.name || 'Fund'} value`} inputMode="decimal" value={f.value} placeholder="0.00" onChange={(e) => { setFunds(funds.map((x, j) => (j === i ? { ...x, value: e.target.value } : x))); setErr(''); }} />
+            <NumberInput className="amt" aria-label={`${f.name || 'Fund'} value`} value={f.value} placeholder="0.00" onChange={(e) => { setFunds(funds.map((x, j) => (j === i ? { ...x, value: e.target.value } : x))); setErr(''); }} />
             <button className="icon-btn plain" aria-label={`Remove ${f.name || 'fund'}`} onClick={() => setFunds(funds.filter((_, j) => j !== i))}><Icon name="x" size={16} /></button>
           </div>
         ))}
@@ -131,12 +132,11 @@ export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoa
       </div>
       {named.length === 0 && (
         <label className="field">Balance
-          <input inputMode="decimal" value={total} placeholder={centsToInput(goal.balance)} onChange={(e) => { setTotal(e.target.value); setErr(''); }} />
+          <NumberInput value={total} placeholder={centsToInput(goal.balance)} onChange={(e) => { setTotal(e.target.value); setErr(''); }} />
         </label>
       )}
       <p className="small muted">A statement or breakdown from your provider fills in what went in and what it earned too: upload it with Add → Upload a document.</p>
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot>
+      <ModalFoot error={err}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Add</button>
       </ModalFoot>

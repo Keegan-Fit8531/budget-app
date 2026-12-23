@@ -17,7 +17,6 @@ export interface AllocTarget {
   /** Weekly cost that gets bigger when money goes to the allowance (e.g. the $200 Wednesday transfer). */
   weeklyItemId?: string;
   color: string;
-  detail: string;
 }
 
 export type AllocMode = 'once' | 'every';
@@ -29,21 +28,21 @@ export function allocationTargets(b: Budget): AllocTarget[] {
   for (const g of b.savings ?? []) {
     const a = acc(g.accountId);
     if (!a || a.archived) continue;
-    out.push({ id: `goal-${g.id}`, kind: 'goal', name: g.name, accountId: a.id, color: a.color, detail: g.note ?? 'Savings goal' });
+    out.push({ id: `goal-${g.id}`, kind: 'goal', name: g.name, accountId: a.id, color: a.color });
   }
   // Weekly allowance: the account that funds a weekly transfer in the 'wants' bucket.
   const wants = new Set(b.groups.filter((g) => g.bucket === 'wants').map((g) => g.id));
   for (const a of b.accounts.filter((x) => !x.archived && x.kind === 'bank' && wants.has(x.groupId) && x.id !== b.settings.payAccountId)) {
     const weekly = b.items.find((i) => i.accountId === a.id && i.frequency === 'weekly' && !isHeldInAccount(i));
-    if (weekly) out.push({ id: `allow-${a.id}`, kind: 'allowance', name: 'Weekly allowance', accountId: a.id, weeklyItemId: weekly.id, color: a.color, detail: `${a.name} → ${weekly.name.toLowerCase()}` });
+    if (weekly) out.push({ id: `allow-${a.id}`, kind: 'allowance', name: 'Weekly allowance', accountId: a.id, weeklyItemId: weekly.id, color: a.color });
   }
   for (const d of b.debts ?? []) {
     if (owed(d) <= 0 || d.payroll) continue; // payroll-deducted (e.g. student loan): not from the split
     const a = acc(d.accountId);
-    out.push({ id: `debt-${d.id}`, kind: 'debt', name: d.name, accountId: d.accountId, color: a?.color ?? 'var(--muted)', detail: `Pay extra off ${d.name}` });
+    out.push({ id: `debt-${d.id}`, kind: 'debt', name: d.name, accountId: d.accountId, color: a?.color ?? 'var(--muted)' });
   }
   const pay = acc(b.settings.payAccountId);
-  out.push({ id: 'spend', kind: 'spend', name: 'Keep as spending money', color: pay?.color ?? 'var(--muted)', detail: `Stays in ${pay?.name ?? 'your main account'}` });
+  out.push({ id: 'spend', kind: 'spend', name: 'Keep as spending money', color: pay?.color ?? 'var(--muted)' });
   return out;
 }
 

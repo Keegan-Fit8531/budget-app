@@ -108,7 +108,7 @@ function CostLines({ goal, cost, note, done, onEdit }: { goal: SavingsGoal; cost
   const undoSpend = (putBack: boolean) => {
     if (!undo) return;
     const id = undo.id;
-    update((b) => { const g = (b.savings ?? []).find((y) => y.id === goal.id); if (g) removeSpend(b, g, cost.id, id, putBack); return b; });
+    update((b) => { const g = (b.savings ?? []).find((y) => y.id === goal.id); if (g) removeSpend(b, g, cost.id, id, putBack); return b; }, { say: 'Removed' });
     setUndo(null);
   };
   // What's in the fund now (the saved balance and the paydays since it was updated).

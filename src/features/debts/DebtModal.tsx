@@ -9,6 +9,7 @@ import { KIND_LABEL } from './logic/labels';
 import { Modal, ModalFoot } from '../../ui/components';
 import { useChanged } from '../../ui/unsaved';
 import { askConfirm } from '../../ui/confirm';
+import { NumberInput } from '../../ui/NumberInput';
 
 export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; onClose: () => void; onDelete?: (d: Debt) => void; embedded?: boolean }) {
   const { budget, update } = useBudget();
@@ -47,7 +48,7 @@ export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; 
         addDebt(b, newId(), { ...fields, ...(holdId ? { holdAccountId: holdId } : {}) });
       }
       return b;
-    });
+    }, debt ? undefined : { say: `${fields.name} added` });
     onClose();
   }
 
@@ -79,17 +80,17 @@ export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; 
       <div className="form-grid">
         {kind !== 'person' && (
           <label className="field">Credit limit (optional)
-            <input inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="8,000.00" />
+            <NumberInput value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="8,000.00" />
           </label>
         )}
         {kind === 'card' && (
           <label className="field">Statement day (optional)
-            <input inputMode="numeric" value={stmt} onChange={(e) => setStmt(e.target.value)} placeholder="21" />
+            <NumberInput whole value={stmt} onChange={(e) => setStmt(e.target.value)} placeholder="21" />
           </label>
         )}
         {kind !== 'bnpl' && (
           <label className="field">Interest rate % p.a. (optional)
-            <input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="0" />
+            <NumberInput value={rate} onChange={(e) => setRate(e.target.value)} placeholder="0" />
           </label>
         )}
       </div>
@@ -103,8 +104,7 @@ export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; 
         </label>
       )}
       {kind === 'card' && <p className="small muted">With a statement day, payments are planned for that day each month (Gem: the 21st). Store the payment in Misc bills (or similar) so payday still shows this card’s amount, but the money sits there until the {ordinal(Number(stmt.trim()) || 21)} — paying Gem earlier can go on the oldest plan instead of this month’s payment.</p>}
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot remove={debt && onDelete && <button className="btn ghost danger" onClick={async () => { if (await askConfirm({ title: `Remove ${debt.name} and its plans?`, yes: 'Remove debt', danger: true })) onDelete(debt); }}>Remove debt</button>}>
+      <ModalFoot error={err} remove={debt && onDelete && <button className="btn ghost danger" onClick={async () => { if (await askConfirm({ title: `Remove ${debt.name} and its plans?`, yes: 'Remove debt', danger: true })) onDelete(debt); }}>Remove debt</button>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>{debt ? 'Save' : 'Add'}</button>
       </ModalFoot>

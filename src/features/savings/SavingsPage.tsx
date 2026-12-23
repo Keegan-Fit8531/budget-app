@@ -46,7 +46,7 @@ export function SavingsPage() {
     const order = list.map((x) => x.id);
     const i = order.indexOf(g.id);
     return <MoveButtons name={g.name} first={i === 0} last={i === order.length - 1}
-      onMove={(dir) => { flip.capture(); update((b) => { moveAmong(b.savings ?? [], order, g.id, dir); return b; }); }} />;
+      onMove={(dir) => { flip.capture(); update((b) => { moveAmong(b.savings ?? [], order, g.id, dir); return b; }, { say: '' }); }} />;
   };
   // Its balance from the bank connection (KiwiSaver, an investment), when it's linked.
   const pill = (g: SavingsGoal) => {

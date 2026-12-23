@@ -66,7 +66,7 @@ export function WeddingAutoSync() {
       const now = readWeddingConfig();
       if (!goal || now?.key !== c.key) return; // disconnected or changed while it waited
       const checked = checkChanges(goal, ops);
-      if (checked.make.length) update((b) => { applyChanges(b, goal.id, checked.make, todayISO()); return b; });
+      if (checked.make.length) update((b) => { applyChanges(b, goal.id, checked.make, todayISO()); return b; }, { say: '' });
       if (checked.acks.length) writeWeddingConfig({ ...now, acks: [...(now.acks ?? []), ...checked.acks] });
       if (checked.done.length) showToast(`From the wedding planner: ${listed(checked.done)}.`);
       problems.current = checked.problems;

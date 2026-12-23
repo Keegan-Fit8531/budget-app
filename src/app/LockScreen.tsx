@@ -47,7 +47,7 @@ function LockScreen({ saved, onOpen }: { saved: string; onOpen: (remember: boole
           {err && <span id="lock-error" className="error small" role="alert">{err}</span>}
         </label>
         <label className="check-row">
-          <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           Remember this browser
         </label>
         <button className="btn primary" disabled={!code || checking}>{checking ? 'Checking…' : 'Unlock'}</button>

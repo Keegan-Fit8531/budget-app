@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { amountError, centsToInput, parseMoney } from '../../core/money';
 import type { Cents } from '../../core/types';
 import { Icon } from '../../ui/Icon';
+import { NumberInput } from '../../ui/NumberInput';
 import { useUnsaved } from '../../ui/unsaved';
 
 /**
@@ -29,7 +30,7 @@ export function ThisPayEdit({ name, amount, onSave, onCancel, children }: {
   return (
     <div className="stack gap-4">
       <div className="row nowrap gap-6">
-        <input className="input" inputMode="decimal" autoFocus aria-label={`${name} this pay`}
+        <NumberInput autoFocus aria-label={`${name} this pay`}
           aria-invalid={err ? true : undefined} aria-describedby={err ? errId : undefined}
           value={text} style={{ flex: '1 1 0', minWidth: 0, maxWidth: 130, fontWeight: 600 }}
           onChange={(e) => { setText(e.target.value); setErr(''); }}

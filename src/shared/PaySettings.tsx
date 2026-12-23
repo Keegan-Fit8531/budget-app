@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Disclosure } from '../ui/components';
 import { DraftInput } from '../ui/DraftInput';
 import { ListLine } from '../ui/List';
+import { NumberInput } from '../ui/NumberInput';
 import { fmtDay, ordinal, todayISO } from '../core/dates';
 import { periodContaining, shiftPeriod } from '../engine/periods';
 import { amountError, centsToInput, parseMoney } from '../core/money';
@@ -40,7 +41,7 @@ export function PaySettings() {
     <>
       <div className="form-grid roomy">
         <label className="field">Payday (day of month)
-          <input inputMode="numeric" value={dayText} aria-invalid={dayBad || undefined}
+          <NumberInput whole value={dayText} aria-invalid={dayBad || undefined}
             onChange={(e) => setDayDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape') setDayDraft(null); }}
             onBlur={() => { if (newDay === undefined) setDayDraft(null); }} />
@@ -72,7 +73,7 @@ export function PaySettings() {
           </div>
         </div>
         <label className="field">Expected pay (NZD)
-          <DraftInput inputMode="decimal" value={centsToInput(s.expectedPay)} check={(t) => amountError(parseMoney(t))}
+          <DraftInput number value={centsToInput(s.expectedPay)} check={(t) => amountError(parseMoney(t))}
             onCommit={(t) => { const c = parseMoney(t); if (c !== null && c > 0 && c !== s.expectedPay) setS('expectedPay', c); }} />
         </label>
         <label className="field">Pay lands in

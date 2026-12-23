@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Dot, Modal, ModalFoot } from '../../ui/components';
 import { askConfirm, askDelete } from '../../ui/confirm';
+import { NumberInput } from '../../ui/NumberInput';
 import { useChanged } from '../../ui/unsaved';
 import { addPerson, contributions, ME, peopleOf, removeError, removePerson, renamePerson, setPersonTotal, UNASSIGNED, type Contribution } from './logic/contributions';
 import { dateError, fmtShort, todayISO } from '../../core/dates';
@@ -50,7 +51,7 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
       if (s) changeSaved(b, g, -s, today);
       g.gifts = (g.gifts ?? []).filter((x) => x.id !== gift.id);
       return b;
-    });
+    }, { say: `${cash(gift.amount)} deleted` });
     onClose();
   }
 
@@ -58,7 +59,7 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
     <Modal title={gift ? (out ? 'Edit money taken out' : 'Edit deposit') : out ? `${goal.name}: take money out` : `${goal.name}: add deposit`} onClose={onClose} dirty={dirty}>
       <div className="form-grid">
         <label className="field">Amount
-          <input autoFocus inputMode="decimal" value={amount} placeholder="500.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
+          <NumberInput autoFocus value={amount} placeholder="500.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </label>
         <label className="field">Date
           <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
@@ -76,12 +77,11 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
         <p className="small muted">A future date makes it <b>expected</b>: it counts in the plan from {fmtShort(date)}, and you tap <b>Received</b> when it arrives.</p>
       ) : (
         <label className="check-row">
-          <input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--brand)' }} />
+          <input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} />
           Already in the account (adds it to the saved balance)
         </label>
       )}
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot remove={gift && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
+      <ModalFoot error={err} remove={gift && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>{gift ? 'Save' : out ? 'Take out' : 'Add deposit'}</button>
       </ModalFoot>
@@ -129,7 +129,7 @@ export function PersonModal({ goal, person, onClose }: { goal: SavingsGoal; pers
       const g = (b.savings ?? []).find((x) => x.id === goal.id);
       if (g) removePerson(g, person.person);
       return b;
-    });
+    }, { say: `${person.person} removed` });
     onClose();
   }
 
@@ -140,12 +140,12 @@ export function PersonModal({ goal, person, onClose }: { goal: SavingsGoal; pers
           <input autoFocus={!person} value={name} placeholder="Sam" onChange={(e) => { setName(e.target.value); setErr(''); }} />
         </label>
         <label className="field">Total put in so far
-          <input autoFocus={!!person && !auto} inputMode="decimal" value={auto ? (person?.remainder ? centsToInput(person.total) : 'Worked out') : total} disabled={auto} placeholder="0.00"
+          <NumberInput autoFocus={!!person && !auto} value={auto ? (person?.remainder ? centsToInput(person.total) : 'Worked out') : total} disabled={auto} placeholder="0.00"
             onChange={(e) => { setTotal(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </label>
       </div>
       <label className="check-row">
-        <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--brand)' }} />
+        <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
         <span>Gets whatever's left of the balance
           <span className="small muted block">
             {otherRemainder ? `Takes this over from ${personLabel(otherRemainder)}. ` : ''}Their total is the balance minus everyone else's, so it always adds up.
@@ -157,8 +157,7 @@ export function PersonModal({ goal, person, onClose }: { goal: SavingsGoal; pers
         {others ? `Their entries${person?.pay ? ' and pay' : ''} so far come to ${cash(others)}; the rest is counted as put in earlier. ` : ''}
         Money added or taken out later keeps adding to this total. This doesn't change the fund's balance.
       </p>}
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot remove={person && !isYou && <button className="btn ghost danger" onClick={remove}>Remove</button>}>
+      <ModalFoot error={err} remove={person && !isYou && <button className="btn ghost danger" onClick={remove}>Remove</button>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>{person ? 'Save' : 'Add'}</button>
       </ModalFoot>
@@ -203,19 +202,15 @@ export function SplitModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
           <label key={p.person} className="row gap-8">
             <Dot color={colorFor(goal, p.person)} />
             <span className="grow">{personLabel(p.person)}{p.person === rest && <span className="small muted block">Gets what's left</span>}</span>
-            <input inputMode="decimal" aria-label={`${personLabel(p.person)} put in`} value={p.person === rest ? centsToInput(cents(p.person) ?? 0) : vals[p.person] ?? ''} disabled={p.person === rest} placeholder="0.00"
+            <NumberInput aria-label={`${personLabel(p.person)} put in`} value={p.person === rest ? centsToInput(cents(p.person) ?? 0) : vals[p.person] ?? ''} disabled={p.person === rest} placeholder="0.00"
               onChange={(e) => { setVals((v) => ({ ...v, [p.person]: e.target.value })); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()}
-              className="input" style={{ width: 130, fontWeight: 600 }} />
+              className="amt" />
           </label>
         ))}
       </div>
-      <div className="between">
-        <button className="btn small" onClick={evenly}>Split evenly</button>
-        <b className={left < 0 ? 'neg' : left === 0 ? 'pos' : ''}>{left === 0 ? 'All assigned' : left > 0 ? `${cash(left)} left to assign` : `${cash(-left)} more than the balance`}</b>
-      </div>
+      <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={evenly}>Split evenly</button>
       <p className="small muted">Anything left over stays as "Not assigned" (e.g. fund returns). Someone missing? Add them with <b>+ Person</b> first. Your payday transfers keep adding to your total.</p>
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot>
+      <ModalFoot error={err} total={<b className={left < 0 ? 'neg' : left === 0 ? 'pos' : ''}>{left === 0 ? 'All assigned' : left > 0 ? `${cash(left)} left` : `${cash(-left)} too much`}</b>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Save</button>
       </ModalFoot>

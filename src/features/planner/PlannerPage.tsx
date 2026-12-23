@@ -41,7 +41,7 @@ export function PlannerPage() {
   // Undo puts back only what Optimise changed, so anything you've edited since stays.
   function undoOptimise() {
     if (!optUndo) return;
-    update((b) => { undoAllocation(b, optUndo); return b; });
+    update((b) => { undoAllocation(b, optUndo); return b; }, { say: 'Undone' });
     clearOptimiseUndo(); setOptUndo(null);
   }
   const [balanced, setBalanced] = useState<LastBalance | null>(null);

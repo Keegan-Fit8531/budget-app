@@ -9,6 +9,7 @@ import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Debt } from '../../core/types';
 import { Modal, ModalFoot } from '../../ui/components';
+import { NumberInput } from '../../ui/NumberInput';
 import { useChanged } from '../../ui/unsaved';
 
 /** Record money paid to a debt; it pays off whatever is due soonest first. */
@@ -48,7 +49,7 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
       const d = (b.debts ?? []).find((x) => x.id === debt.id);
       if (d) applyPayment(d, amount, b.settings, date);
       return b;
-    });
+    }, { say: `${cash(amount)} to ${debt.name} recorded` });
     onClose();
   }
 
@@ -65,7 +66,7 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
       </div>
       <div className="form-grid">
         <label className="field">Amount paid
-          <input inputMode="decimal" autoFocus value={text} placeholder="0.00" onChange={(e) => { setText(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
+          <NumberInput autoFocus value={text} placeholder="0.00" onChange={(e) => { setText(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </label>
         <div className="stack gap-6">
           <label className="field">Date paid
@@ -95,8 +96,7 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
           <span className="small muted">Left owing afterwards: {cash(Math.max(0, total - (amount ?? 0)))}</span>
         </div>
       )}
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot>
+      <ModalFoot error={err}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Record payment</button>
       </ModalFoot>

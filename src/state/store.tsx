@@ -6,6 +6,7 @@ import { periodContaining } from '../engine/periods';
 import { autoBalance } from '../engine/rebalance';
 import { seedBudget } from '../core/seed';
 import type { Budget } from '../core/types';
+import { showToast } from '../ui/toast';
 import { keepCopy, listCopies, morningCopy, readCopy, type SavedVersion } from './versions';
 import { bringUpToDate, tidy } from './upgrade';
 
@@ -78,8 +79,14 @@ export type SyncStatus =
   | { state: 'synced'; at: string }
   | { state: 'error'; message: string };
 
-/** Changes the budget. `'auto'`: the app does it by itself (the bank's news), so it's never newer than a change made by hand on another device (`stamp`). */
-export type Update = (fn: (b: Budget) => Budget, by?: 'auto') => void;
+/**
+ * How a change is made. By hand it says "Saved" once it's kept, or `say`'s words ('' where the page itself shows it: a card
+ * moving up). `'auto'`: the app does it by itself (the bank's news), so it says nothing, and is never newer than a change made
+ * by hand on another device (`stamp`).
+ */
+export type How = 'auto' | { say: string };
+/** Changes the budget. */
+export type Update = (fn: (b: Budget) => Budget, how?: How) => void;
 
 interface Store {
   budget: Budget;
@@ -111,7 +118,7 @@ const Ctx = createContext<Store | null>(null);
  * What the app does by itself (`'auto'`) is up to a second later than that copy instead: the bank's news on a laptop
  * that was weeks behind counted as the newest, and replaced everything done on the phone since.
  */
-export const stamp = (b: Budget, from = b, by?: 'auto'): Budget => {
+export const stamp = (b: Budget, from = b, by?: How): Budget => {
   const now = Date.now(), was = Date.parse(from.updatedAt ?? '') || 0;
   b.updatedAt = new Date(by === 'auto' ? was + 1 + (now % 1000) : Math.max(now, was + 1)).toISOString();
   return b;
@@ -148,9 +155,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [retry, setRetry] = useState(0);
 
   const [saveFailed, setSaveFailed] = useState(false);
+  // What to say once a change is kept: only then, as a full storage refuses it.
+  const say = useRef('');
   useEffect(() => {
-    // A full storage refuses the save: say so (App shows it), rather than lose the change on the next reload.
-    try { localStorage.setItem(KEY, JSON.stringify(budget)); setSaveFailed(false); } catch { setSaveFailed(true); }
+    // Refused: say so (App shows it), rather than lose the change on the next reload.
+    try { localStorage.setItem(KEY, JSON.stringify(budget)); setSaveFailed(false); if (say.current) showToast(say.current); } catch { setSaveFailed(true); }
+    say.current = '';
   }, [budget]);
 
   // Another tab of this app saved a newer budget: take it, so this tab's next save doesn't put the old one back.
@@ -264,7 +274,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [budget, reconcile, retry]);
 
-  const update = useCallback<Update>((fn, by) => setBudget((b) => { keepCopy(b); return stamp(autoBalance(fn(structuredClone(b))), b, by); }), []);
+  const update = useCallback<Update>((fn, how) => {
+    if (how !== 'auto') say.current = how ? how.say : 'Saved';
+    setBudget((b) => { keepCopy(b); return stamp(autoBalance(fn(structuredClone(b))), b, how); });
+  }, []);
   const replace = useCallback((b: Budget) => { const next = takeIn(b); setBudget((cur) => { keepCopy(cur, 'replaced'); return stamp(next, cur); }); }, [takeIn]);
   const reset = useCallback(() => {
     if (!readSyncConfig()) writeSyncBase(null); // connecting later takes the repo's budget, not this blank one
@@ -290,8 +303,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
  * A change whose result is needed after it (what a sync added). React can run a change a moment after `update`
  * returns, so a variable set inside it may still be empty on the next line: wait for this instead.
  */
-export const updateAndGet = <T,>(update: Update, fn: (b: Budget) => T, by?: 'auto'): Promise<T> =>
-  new Promise((done) => { update((b) => { done(fn(b)); return b; }, by); });
+export const updateAndGet = <T,>(update: Update, fn: (b: Budget) => T, how?: How): Promise<T> =>
+  new Promise((done) => { update((b) => { done(fn(b)); return b; }, how); });
 
 export function useBudget(): Store {
   const s = useContext(Ctx);

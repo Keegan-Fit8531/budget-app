@@ -10,6 +10,7 @@ import { useBudget } from '../../../state/store';
 import { Icon } from '../../../ui/Icon';
 import { Money } from './Rundown';
 import { Disclosure } from '../../../ui/components';
+import { NumberInput } from '../../../ui/NumberInput';
 
 /** A bank's list of accounts: each line's balance, and which of your accounts it goes to (matched by number or name, to check). */
 export function BalancesCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: Draft) => void) => void }) {
@@ -47,7 +48,7 @@ export function BalancesCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: Dr
                 </label>
                 <label className="field" style={{ width: 120, flex: '0 0 auto' }}>
                   <span className="sr-only">{r.name || 'This account'}’s balance</span>
-                  <input inputMode="decimal" value={r.balance} placeholder={r.available || '0.00'} aria-label={`${r.name || 'This account'} balance`} onChange={(e) => edit((d) => { d.balances.rows[i].balance = e.target.value; })} />
+                  <NumberInput value={r.balance} placeholder={r.available || '0.00'} aria-label={`${r.name || 'This account'} balance`} onChange={(e) => edit((d) => { d.balances.rows[i].balance = e.target.value; })} />
                   <span className="xs muted">{prev ? `was ${cash(prev.amount)}` : '\u00a0'}</span>
                 </label>
               </div>
@@ -87,7 +88,7 @@ export function KiwiSaverCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: D
         {k.funds.map((f, i) => (
           <div key={i} className="row nowrap gap-8">
             <input aria-label="Fund" value={f.name} placeholder="High Growth" onChange={(e) => edit((d) => { d.kiwisaver.funds[i].name = e.target.value; })} />
-            <input aria-label={`${f.name || 'Fund'} value`} inputMode="decimal" value={f.value} placeholder="0.00" onChange={(e) => edit((d) => { d.kiwisaver.funds[i].value = e.target.value; })} />
+            <NumberInput className="amt" aria-label={`${f.name || 'Fund'} value`} value={f.value} placeholder="0.00" onChange={(e) => edit((d) => { d.kiwisaver.funds[i].value = e.target.value; })} />
             <button className="icon-btn plain" aria-label={`Remove ${f.name || 'fund'}`} onClick={() => edit((d) => { d.kiwisaver.funds.splice(i, 1); })}><Icon name="x" size={16} /></button>
           </div>
         ))}
@@ -150,7 +151,7 @@ export function TransactionsCheck({ draft, edit }: { draft: Draft; edit: (fn: (d
       </label>
       {t.target && (
         <label className="field">{isDebt ? 'Owed now' : 'Balance now'}
-          <input inputMode="decimal" value={shown} placeholder={isDebt ? 'What your app says you owe' : 'What your banking app says'}
+          <NumberInput value={shown} placeholder={isDebt ? 'What your app says you owe' : 'What your banking app says'}
             onChange={(e) => edit((d) => { d.transactions.amount = e.target.value; })} />
           <span className="xs muted">{t.amount === null && suggested
             ? `${suggested.working} That’s as at ${fmtShort(suggested.asOf)}: check it against your app.`

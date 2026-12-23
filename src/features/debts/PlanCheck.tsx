@@ -55,7 +55,7 @@ export function PlanCheckModal({ questions, onClose }: { questions: PlanQuestion
             </div>
           )}
           <YourAnswers answers={answers.map((a) => ({
-            key: `${a.debtId}-${a.key}`, title: a.title, undo: () => update((b) => { undoPlanAnswer(b, a.debtId, a.key, today); return b; }),
+            key: `${a.debtId}-${a.key}`, title: a.title, undo: () => update((b) => { undoPlanAnswer(b, a.debtId, a.key, today); return b; }, { say: 'Undone' }),
           }))} />
           <ModalFoot>
             <button className="btn" onClick={close}>{questions.length ? 'Later' : 'Close'}</button>
