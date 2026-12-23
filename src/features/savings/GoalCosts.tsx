@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { colorAt } from '../../core/colors';
 import { addDays, fmtDay, fmtShort, todayISO } from '../../core/dates';
 import { periodContaining } from '../../engine/periods';
-import { costCategories, leftOn, removeSpend, savedToday, spentOn, summariseCosts } from './logic/goalcosts';
+import { costCategories, costGroups, costTotal, leftOn, removeSpend, savedToday, spentOn, summariseCosts } from './logic/goalcosts';
 import { cash } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { ReactNode } from 'react';
@@ -35,18 +35,7 @@ export function GoalCosts({ goal }: { goal: SavingsGoal }) {
   const cats = costCategories(budget);
   const catColor = (c: string) => colorAt(Math.max(0, cats.indexOf(c)));
 
-  const groups = cats.filter((cat) => costs.some((c) => (c.category ?? cats[0]) === cat)).map((cat) => {
-    const inCat = (c: GoalCost) => (c.category ?? cats[0]) === cat;
-    const open = s.checks.filter((c) => inCat(c.cost));
-    return {
-      cat, open,
-      done: costs.filter((c) => inCat(c) && leftOn(c) === 0),
-      total: costs.filter(inCat).reduce((t, c) => t + c.amount, 0),
-      left: costs.filter(inCat).reduce((t, c) => t + leftOn(c), 0),
-      short: open.reduce((t, c) => t + (c.by && !c.covered ? c.short : 0), 0),
-      undated: open.some((c) => !c.by),
-    };
-  });
+  const groups = costGroups(budget, goal, s.checks);
 
   return (
     <div className="stack gap-12">
@@ -160,7 +149,7 @@ function CostRow({ goal, cost, status, due, done, open, onToggle, onEdit }: {
           {(due || (spent > 0 && !done)) && <span className="small muted">{[due, spent > 0 && !done ? `${cash(spent)} spent of ${cash(cost.amount)}` : ''].filter(Boolean).join(' · ')}</span>}
         </button>
         <span style={{ textAlign: 'right', flex: '0 0 auto' }}>
-          <b style={{ display: 'block', whiteSpace: 'nowrap' }}>{cash(done ? Math.max(cost.amount, spent) : left, { whole: true })}</b>
+          <b style={{ display: 'block', whiteSpace: 'nowrap' }}>{cash(done ? costTotal(cost) : left, { whole: true })}</b>
           {spent > cost.amount ? <span className="small neg block">{cash(spent - cost.amount)} over</span> : status}
         </span>
         <button className="btn small ghost" onClick={onEdit} style={{ flex: '0 0 auto', paddingInline: 8 }} aria-label={`Edit ${cost.name}`}><Icon name="edit" size={16} /></button>

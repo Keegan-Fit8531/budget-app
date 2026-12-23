@@ -1,9 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { Budget } from '../../core/types';
 import { addGoalFor, applyBank, AUTO_EVERY_MS, BANK_URL, bankMessage, fetchBank, newCardLinks, readBankConfig, sinceFor, suggestLink, writeBankConfig, type BankConfig, type BankData, type BankResult } from './bank';
 import { cash } from '../../core/money';
 import { csvTargets } from '../reader/check/transactions';
-import { newId, useBudget } from '../../state/store';
+import { newId, updateAndGet, useBudget, type Update } from '../../state/store';
 import { showToast } from '../../ui/toast';
 import { Section } from '../../ui/components';
 
@@ -51,16 +50,14 @@ export function BankCard() {
     } catch (e) { setMsg({ ok: false, text: bankMessage(e) }); } finally { setBusy(false); }
   }
 
-  function save() {
+  async function save() {
     if (!data || !conf) return;
-    let result: BankResult[] = [];
-    update((b) => {
+    const result = await updateAndGet(update, (b) => {
       const chosen = { ...links };
       // A new savings goal for an account (KiwiSaver), made once and then linked to it.
       for (const a of data.accounts) if (chosen[a.id] === NEW_GOAL) chosen[a.id] = addGoalFor(b, a, newId(), newId());
       b.bankLinks = { ...(b.bankLinks ?? {}), ...chosen };
-      result = applyBank(b, data, chosen);
-      return b;
+      return applyBank(b, data, chosen);
     });
     const next = { ...(readBankConfig() ?? conf), lastSync: new Date().toISOString() };
     writeBankConfig(next); setConf(next);
@@ -107,7 +104,7 @@ export function BankCard() {
               {!a.transactions && <span className="xs muted">Only its balance comes through (an investment or KiwiSaver): link it to a savings goal to keep the goal’s balance up to date.</span>}
             </label>
           ))}
-          <div className="row end"><button className="btn primary" disabled={data.accounts.some((a) => !links[a.id])} onClick={save}>Save and sync</button></div>
+          <div className="row end"><button className="btn primary" disabled={data.accounts.some((a) => !links[a.id])} onClick={() => void save()}>Save and sync</button></div>
         </div>
       )}
       {msg && <p className={`small${msg.ok ? '' : ' error'}`} role="status">{msg.text}</p>}
@@ -128,31 +125,30 @@ export function useBankSyncing(): boolean {
   return useSyncExternalStore((f) => { watchers.add(f); return () => { watchers.delete(f); }; }, () => running);
 }
 
+/** Whether it's an hour since the last bank sync on this device. */
+const bankDue = (): boolean => { const last = readBankConfig()?.lastSync; return !last || Date.now() - Date.parse(last) >= AUTO_EVERY_MS; };
+
 /**
  * Sync with the bank now: ask it for the latest, and add what's new. `force` goes ahead even if it
  * synced within the hour (tapping a pill); otherwise it waits for the hour to pass. Says what it did.
  */
-export async function syncBank(update: (f: (b: Budget) => Budget) => void, force = false): Promise<void> {
+export async function syncBank(update: Update, force = false): Promise<void> {
   const conf = readBankConfig();
   if (!conf) { if (force) showToast('The bank connection isn’t set up on this device: connect it in Settings → Bank connection.'); return; }
   if (running) return;
-  if (!force && conf.lastSync && Date.now() - Date.parse(conf.lastSync) < AUTO_EVERY_MS) return;
+  if (!force && !bankDue()) return;
   setRunning(true);
   try {
     const d = await fetchBank(conf, sinceFor(conf), undefined, true);
-    let result: BankResult[] = [];
-    let linked: string[] = [];
-    let loose: string[] = [];
-    update((b) => {
+    const { result, linked, loose } = await updateAndGet(update, (b) => {
       // A card just added in Akahu that's clearly one of your debts (Gem Visa) is linked by itself.
       const add = newCardLinks(b, d.accounts);
-      linked = Object.values(add).map((l) => (b.debts ?? []).find((x) => `debt:${x.id}` === l)?.name ?? l);
+      const linked = Object.values(add).map((l) => (b.debts ?? []).find((x) => `debt:${x.id}` === l)?.name ?? l);
       if (linked.length) b.bankLinks = { ...(b.bankLinks ?? {}), ...add };
-      result = applyBank(b, d, b.bankLinks ?? {});
+      const result = applyBank(b, d, b.bankLinks ?? {});
       // At the bank but not linked to anything yet, and not clear enough to link by itself.
-      loose = d.accounts.filter((a) => !b.bankLinks?.[a.id]).map((a) => a.name);
-      return b;
-    });
+      return { result, linked, loose: d.accounts.filter((a) => !b.bankLinks?.[a.id]).map((a) => a.name) };
+    }, 'auto');
     const now = new Date().toISOString();
     const looseNote = loose.length ? ` New at the bank: ${loose.join(', ')}. Choose where ${loose.length === 1 ? 'it goes' : 'they go'} in Settings → Bank connection.` : '';
     writeBankConfig({ ...conf, lastSync: now, lastRefresh: now });
@@ -173,23 +169,22 @@ export async function syncBank(update: (f: (b: Budget) => Budget) => void, force
 }
 
 /** Everything the bank has (up to 2 years), for a card or account just linked: added once, like any sync. */
-async function backfill(update: (f: (b: Budget) => Budget) => void, conf: BankConfig): Promise<void> {
+async function backfill(update: Update, conf: BankConfig): Promise<void> {
   try {
     const d = await fetchBank(conf);
-    update((b) => { applyBank(b, d, b.bankLinks ?? {}); return b; });
+    update((b) => { applyBank(b, d, b.bankLinks ?? {}); return b; }, 'auto');
     synced();
   } catch { /* the next sync carries on from here */ }
 }
 
 /** Read what the bank has now, without asking it to refresh again (it was just asked). */
-async function syncAgain(update: (f: (b: Budget) => Budget) => void): Promise<void> {
+async function syncAgain(update: Update): Promise<void> {
   const conf = readBankConfig();
   if (!conf || running) return;
   setRunning(true);
   try {
     const d = await fetchBank(conf, sinceFor(conf));
-    let result: BankResult[] = [];
-    update((b) => { result = applyBank(b, d, b.bankLinks ?? {}); return b; });
+    const result = await updateAndGet(update, (b) => applyBank(b, d, b.bankLinks ?? {}), 'auto');
     writeBankConfig({ ...conf, lastSync: new Date().toISOString() });
     synced();
     showToast(`Bank sync: ${said(result)}`);
@@ -200,17 +195,29 @@ async function syncAgain(update: (f: (b: Budget) => Budget) => void): Promise<vo
  * Keeps the bank connection up to date while the app is open: when it opens or comes back on screen,
  * and every hour, once accounts are linked in Settings. Asks the bank for the latest (Akahu allows that
  * once an hour); what the bank sends then comes in on the next sync.
+ * GitHub is asked for the newest copy first, so the bank's news goes onto what was done on another device since.
  */
 export function BankAutoSync() {
-  const { budget, update } = useBudget();
+  const { budget, update, sync, syncNow } = useBudget();
   const hasLinks = budget.bankAuto !== false && !!budget.bankLinks && Object.keys(budget.bankLinks).length > 0;
+  const [due, setDue] = useState(false);
   useEffect(() => {
     if (!hasLinks) return;
-    const run = () => { if (document.visibilityState !== 'hidden') void syncBank(update); };
+    const run = () => {
+      if (document.visibilityState === 'hidden' || !readBankConfig() || !bankDue()) return;
+      setDue(true);
+      syncNow();
+    };
     run();
     const t = setInterval(run, 5 * 60 * 1000);
     document.addEventListener('visibilitychange', run);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', run); };
-  }, [hasLinks, update]);
+  }, [hasLinks, syncNow]);
+  // Then the bank, whether GitHub answered, didn't, or isn't set up.
+  useEffect(() => {
+    if (!due || sync.state === 'syncing') return;
+    setDue(false);
+    void syncBank(update);
+  }, [due, sync.state, update]);
   return null;
 }

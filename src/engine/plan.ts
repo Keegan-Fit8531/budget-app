@@ -169,6 +169,18 @@ export function planFor(b: Budget, period: Period, today: ISODate = todayISO()):
 }
 
 /**
+ * What one account gets in a pay: its `funded` in `planFor`, without working out every other account. For a page
+ * that asks about many pays: a goal dated years away, asking for each pay's whole plan until then, hung the app.
+ */
+export function fundedIn(b: Budget, accountId: string, period: Period, today: ISODate = todayISO()): Cents {
+  if (!b.accounts.some((a) => a.id === accountId && !a.archived)) return 0;
+  // The pay account gets what's left once all the others are sent theirs.
+  if (accountId === b.settings.payAccountId) return planFor(b, period, today).leftover;
+  freezePaySplit(b, period, today);
+  return depositFor(b, accountId, period, today);
+}
+
+/**
  * What payday sends to accounts in all, in the view's terms (`sentOf`: this pay's `funded`, or an average).
  * Leaves out the pay account, and a debt held in another account (Gem in Misc bills), whose money is
  * already in that account's send. The same rule as `PeriodPlan.totalSplit`.
@@ -180,17 +192,21 @@ export function sendsTotal(b: Budget, accounts: AccountPlan[], sentOf: (a: Accou
 
 /**
  * Each account's part of a pay as charts and lists show it (not the pay account; nothing below $0). A held
- * debt (Gem in Misc bills) shows as its own amount, taken out of the account holding it, so it's counted once.
+ * debt (Gem in Misc bills) shows as its own amount, taken out of the account holding it, so it's counted once:
+ * at most what that account is sent, as some of the payment can be sitting there already.
  */
 export function splitShown(b: Budget, accounts: AccountPlan[], sentOf: (a: AccountPlan) => Cents): Map<string, Cents> {
   const rows = accounts.filter((a) => a.account.id !== b.settings.payAccountId);
-  const holdOut = new Map<string, Cents>();
+  const shown = new Map(rows.map((a) => [a.account.id, Math.max(0, sentOf(a))]));
   for (const a of rows) {
-    if (!isHoldDisplayAccount(b, a.account.id)) continue;
-    const holds = new Set((b.debts ?? []).filter((d) => d.accountId === a.account.id && d.holdAccountId).map((d) => d.holdAccountId!));
-    for (const h of holds) holdOut.set(h, (holdOut.get(h) ?? 0) + Math.max(0, sentOf(a)));
+    const holder = isHoldDisplayAccount(b, a.account.id) && (b.debts ?? []).find((d) => d.accountId === a.account.id && d.holdAccountId)?.holdAccountId;
+    const inHolder = holder ? shown.get(holder) : undefined;
+    if (!holder || inHolder === undefined) continue;
+    const held = Math.min(shown.get(a.account.id)!, inHolder);
+    shown.set(a.account.id, held);
+    shown.set(holder, inHolder - held);
   }
-  return new Map(rows.map((a) => [a.account.id, Math.max(0, sentOf(a) - (holdOut.get(a.account.id) ?? 0))]));
+  return shown;
 }
 
 /** Long-run per-pay amount for an account: its items' long-run monthly average. */

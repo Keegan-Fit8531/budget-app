@@ -5,6 +5,7 @@ import { fmtDay, ordinal, todayISO } from '../core/dates';
 import { periodContaining, shiftPeriod } from '../engine/periods';
 import { amountError, centsToInput, parseMoney } from '../core/money';
 import { useBudget } from '../state/store';
+import { accountChoices } from './accountChoices';
 import type { Budget } from '../core/types';
 
 /**
@@ -75,7 +76,7 @@ export function PaySettings() {
         </label>
         <label className="field">Pay lands in
           <select value={s.payAccountId} onChange={(e) => setS('payAccountId', e.target.value)}>
-            {budget.accounts.filter((a) => a.kind === 'bank' && !a.archived).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            {accountChoices(budget, budget.settings.payAccountId, (a) => a.kind === 'bank').map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
       </div>

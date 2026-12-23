@@ -135,6 +135,29 @@ describe('folder rules (AGENTS.md)', () => {
     expect(bad).toEqual([]);
   });
 
+  it('a form with a date box checks it with core/dates → dateError: cleared or half typed, it put up the error screen', () => {
+    // The document reader checks its own (services/reader/check/figures.ts → validDate).
+    const bad = Object.entries(code)
+      .filter(([f, text]) => f.endsWith('.tsx') && !f.startsWith('/src/services/reader/') && /type="date"/.test(text) && !/dateError\(/.test(text))
+      .map(([f]) => `${f} has a date box: check it with dateError before Save, and before a preview works with it`);
+    expect(bad).toEqual([]);
+  });
+
+  it('a value set inside update(…) isn’t read after it: React can run the change later, so use state/store → updateAndGet', () => {
+    const bad: string[] = [];
+    for (const [f, text] of Object.entries(code)) {
+      for (const m of text.matchAll(/(?<![\w.])update\(\(/g)) {
+        let end = m.index + 'update'.length, depth = 0;
+        do { depth += text[end] === '(' ? 1 : text[end] === ')' ? -1 : 0; end++; } while (depth && end < text.length);
+        const inside = text.slice(m.index, end), before = text.slice(0, m.index);
+        for (const [, name] of inside.matchAll(/(?<![\w.])([a-z]\w*) = /g)) {
+          if (new RegExp(`\\blet ${name}\\b`).test(before) && !new RegExp(`\\b(let|const) ${name}\\b`).test(inside)) bad.push(`${f}:${before.split('\n').length} sets ${name} inside update()`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it("asks with ui/confirm → askConfirm, never the browser's confirm(): an installed phone app titles that with the web address", () => {
     const bad = Object.entries(code)
       .filter(([f, text]) => !f.endsWith('.test.ts') && /(?<![\w.])confirm\(/.test(text))

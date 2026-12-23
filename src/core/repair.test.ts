@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { budget } from '../testing/fixtures';
-import { isDay, repairBudget } from './repair';
+import { repairBudget } from './repair';
 import type { Budget } from './types';
 
 // Damage that passes looksLikeBudget but used to blank the budget, show an error screen or "$NaN" (all made up).
@@ -61,9 +61,5 @@ describe('repairBudget: what no page can use is fixed or set aside, and said', (
     const before = structuredClone(b);
     expect(repairBudget(b)).toEqual([]);
     expect(b).toEqual(before);
-  });
-  it('isDay is a real day only', () => {
-    expect(['2026-02-28', '2028-02-29'].every(isDay)).toBe(true);
-    expect(['2026-02-29', '2026-13-01', 'soon', null, 20261101].some(isDay)).toBe(false);
   });
 });

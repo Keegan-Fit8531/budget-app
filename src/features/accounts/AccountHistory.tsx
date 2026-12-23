@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { balanceToday } from '../../engine/balances/estimate';
 import { depositFor } from '../../engine/balances/deposits';
-import { fmtShort, todayISO } from '../../core/dates';
+import { dateError, fmtShort, todayISO } from '../../core/dates';
 import { hasSetAsides } from '../../engine/setAside';
 import { periodContaining, shiftPeriod } from '../../engine/periods';
 import { accountHistory, recordCost, removeCost } from './logic/history';
@@ -38,7 +38,7 @@ export function OneOffCostForm({ account: a, onDone }: { account: Account; onDon
 
   // What it changes: what's left in the account, and whether next payday sends more to make up for it.
   const effect = useMemo(() => {
-    if (!ok) return null;
+    if (!ok || dateError(date)) return null;
     const next = shiftPeriod(periodContaining(today, budget.settings), 1, budget.settings);
     const after = structuredClone(budget);
     recordCost(after, a.id, { amount: cents!, date, note: '' }, 'preview');
@@ -48,7 +48,7 @@ export function OneOffCostForm({ account: a, onDone }: { account: Account; onDon
   function save(close: () => void = onClose) {
     if (!note.trim()) return setErr('Say what it was, like Tyre puncture.');
     if (!ok) return setErr('Enter what it cost, like 180.00');
-    if (!date || date > today) return setErr('Pick the day it was paid (today or earlier).');
+    if (dateError(date) || date > today) return setErr('Pick the day it was paid (today or earlier).');
     update((b) => { recordCost(b, a.id, { amount: cents!, date, note: note.trim() }, newId()); return b; });
     close();
   }

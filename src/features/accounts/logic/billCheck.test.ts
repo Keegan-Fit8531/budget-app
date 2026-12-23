@@ -52,6 +52,38 @@ describe('bill check', () => {
     expect(billChecks(bills([{ name: 'Canva', amount: 1500, start: '2026-12-20' }], { weekly: [canv('2026-11-20')] }), '2026-11-22').some((c) => c.kind === 'day')).toBe(false);
   });
 
+  it('a day in the next month: “Change to the 5th” is the 5th, however long the month before', () => {
+    // Set for the 28th. 28 Nov + 7 days is the 5th, but the cost starts on 28 Jan, and that + 7 is the 4th.
+    const net = (d: string) => out(d, 8300, 'Fibre Co');
+    const b = bills([{ name: 'Fibre Co', amount: 8300, start: '2026-01-28' }], { bills: [net('2026-10-05'), net('2026-11-05'), net('2026-12-05')] }, 50000, '2026-12-22');
+    const day = billChecks(b, '2026-12-22').find((c) => c.kind === 'day')!;
+    expect(day.apply!.label).toBe('Change to the 5th');
+    const changed = structuredClone(b);
+    day.apply!.run(changed);
+    expect(changed.items[0].start).toBe('2026-02-05');
+    expect(billChecks(changed, '2026-12-22').filter((c) => c.kind === 'day')).toEqual([]); // not asked again
+  });
+
+  it('Undo on a change you said yes to puts the cost back, unless you’ve changed it since', () => {
+    const paid = (d: string, cents: number) => out(d, cents, 'Fibre Co');
+    const b = bills([{ name: 'Fibre Co', amount: 8000, start: '2026-01-17' }],
+      { bills: [paid('2026-09-21', 8300), paid('2026-10-19', 8300), paid('2026-11-19', 8300)] });
+    const asked = billChecks(b, '2026-11-22');
+    expect(asked.map((c) => c.kind)).toEqual(['day', 'amount']);
+    // As the pop-up answers: the change, then the answer kept.
+    const yes = structuredClone(b);
+    for (const c of asked) { c.apply!.run(yes); yes.billChecks = { ...yes.billChecks, [c.key]: '2026-11-22' }; }
+    expect(yes.items[0]).toMatchObject({ start: '2026-01-19', amount: 8300 });
+    const undoAll = (from: Budget) => { const d = structuredClone(from); for (const a of answeredChecks(d, '2026-11-22')) a.undo(d); return structuredClone(d); };
+    expect(answeredChecks(yes, '2026-11-22').map((a) => a.title)).toEqual(['Fibre Co: which day it comes out', 'Fibre Co: its amount']);
+    expect(undoAll(yes)).toEqual({ ...b, billChecks: {} });
+    expect(billChecks(undoAll(yes), '2026-11-22').map((c) => c.key)).toEqual(asked.map((c) => c.key));
+    // Its amount changed by hand since: that stays; the day goes back.
+    const edited = structuredClone(yes);
+    edited.items[0].amount = 8500;
+    expect(undoAll(edited).items[0]).toMatchObject({ start: '2026-01-17', amount: 8500 });
+  });
+
   it('a bill whose amount changed: suggest the new amount, and not again once you say no', () => {
     const b = bills([{ name: 'Mobile', amount: 19412, start: '2026-01-05' }],
       { bills: [out('2026-10-05', 19873, 'Spark Pay Mo'), out('2026-11-05', 19873, 'Spark Pay Mo')] });

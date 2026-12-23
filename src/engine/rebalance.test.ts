@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { periodContaining, shiftPeriod, upcomingPayPeriod } from './periods';
-import { applyBalance, autoBalance, balancedMode, balancePay } from './rebalance';
+import { applyBalance, autoBalance, autoPays, balancedMode, balancePay } from './rebalance';
 import { freezePaySplit } from './balances/freeze';
 import { depositFor } from './balances/deposits';
 import { estimateBalance } from './balances/estimate';
 import { bills } from './balances/outflows';
+import { planFor } from './plan';
+import type { Budget } from '../core/types';
 import { billsBudget, budget, foodGasBudget, heldGemBudget } from '../testing/fixtures';
 
 describe('automatic balancing', () => {
@@ -62,6 +64,37 @@ describe('automatic balancing', () => {
     const r = balancePay(b, p, today);
     expect(r.changes.map((c) => c.accountId)).toEqual(['sv']);
     expect(r.notSpare.find((n) => n.accountId === 'bills')?.reason).toMatch(/already/);
+  });
+
+  describe('settles in one go, so the plan doesn’t move by itself each time the app opens', () => {
+    const today = '2026-11-23';
+    /** Food and gas on a Level amount, with rent taking most of each pay. `later`: what every pay after the next one brings in. */
+    const tight = (rent: number, later?: number) => {
+      const b = foodGasBudget();
+      b.split.find((l) => l.accountId === 'food')!.mode = 'smooth';
+      b.accounts.push({ id: 'rent', name: 'Rent', kind: 'external', color: '#000', groupId: 'needs' });
+      b.split.push({ accountId: 'rent', amount: rent, mode: 'fixed' });
+      if (later) b.payActuals = { [autoPays(b, today)[1].start]: later };
+      return b;
+    };
+    const left = (b: Budget) => autoPays(b, today).map((p) => planFor(b, p, today).leftover);
+
+    it('balanced again, nothing changes: a trim left on a later pay doesn’t raise the Level amount before it', () => {
+      for (const rent of [390000, 400000, 420000]) {
+        const once = autoBalance(tight(rent), today);
+        const twice = autoBalance(structuredClone(once), today);
+        expect(left(once).filter((l) => l < 0)).toEqual([]);
+        expect(left(twice)).toEqual(left(once));
+        expect([twice.overrides, twice.autoBalanced]).toEqual([once.overrides, once.autoBalanced]);
+      }
+    });
+
+    it('a pay that came out fine is balanced again when a later pay’s trim leaves it short', () => {
+      // This pay covers everything; the ones after it are $180 or so short, so Food and gas is trimmed on each.
+      const once = autoBalance(tight(300000, 400000), today);
+      expect(left(once).filter((l) => l < 0)).toEqual([]);
+      expect(left(autoBalance(structuredClone(once), today))).toEqual(left(once));
+    });
   });
 
   it('always runs, and says which payday amount it gives an account', () => {

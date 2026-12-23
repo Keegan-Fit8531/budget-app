@@ -4,6 +4,7 @@ import { isHeldInAccount } from '../../../engine/setAside';
 import { itemDates } from '../../../engine/occurrences';
 import { planFor } from '../../../engine/plan';
 import { type Period } from '../../../engine/periods';
+import { amountError, parseMoney } from '../../../core/money';
 import type { Budget, Cents, SplitLine } from '../../../core/types';
 import { keepSplitChange } from '../../../engine/balances/freeze';
 
@@ -44,6 +45,11 @@ export function allocationTargets(b: Budget): AllocTarget[] {
   const pay = acc(b.settings.payAccountId);
   out.push({ id: 'spend', kind: 'spend', name: 'Keep as spending money', color: pay?.color ?? 'var(--muted)', detail: `Stays in ${pay?.name ?? 'your main account'}` });
   return out;
+}
+
+/** What's wrong with an amount typed for a ticked place, for Optimise to say; empty when they're all fine. An empty box is $0. */
+export function typedError(ticked: string[], amounts: Record<string, string>): string {
+  return ticked.map((id) => (amounts[id]?.trim() ? amountError(parseMoney(amounts[id]), true) : '')).find(Boolean) ?? '';
 }
 
 /** What an amount to the allowance means per week: this pay (÷ its transfers) or every pay (÷ weeks in a month). */

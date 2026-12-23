@@ -69,6 +69,20 @@ describe('paydayCards', () => {
     const plan = fakePlan([row(b.accounts[0], 90000), row(acct('bills', 'needs'), 5000), row(acct('idle', 'needs'), 0), row(acct('gem', 'debt'), 0)]);
     expect(paydayCards(b, plan).map((a) => a.account.id)).toEqual(['bills', 'gem']);
   });
+
+  it('Month avg and Year: an account sent nothing this pay still has a card when it’s sent money later, so the cards add up to Budgeted', () => {
+    const b = billsBudget();
+    b.overrides = { [payOf(b).start]: { spare: 0 } };
+    b.split.find((l) => l.accountId === 'spare')!.amount = 24000;
+    const idsIn = (mode: 'period' | 'month' | 'year') => plannerFigures(b, payOf(b), mode, today, null).cards.map((a) => a.account.id);
+    expect(idsIn('period')).toEqual(['bills']);
+    for (const mode of ['month', 'year'] as const) {
+      expect(idsIn(mode)).toEqual(['bills', 'spare']);
+      const f = plannerFigures(b, payOf(b), mode, today, null);
+      const cards = f.cards.reduce((t, a) => t + f.v(f.planned!.get(a.account.id)!.sent), 0);
+      expect(Math.abs(cards - f.totalBudgeted)).toBeLessThan(10);
+    }
+  });
 });
 
 describe('payParts', () => {

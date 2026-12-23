@@ -112,9 +112,16 @@ export function renamePerson(goal: SavingsGoal, from: string, to: string): void 
   if (goal.remainderPerson === from) goal.remainderPerson = to;
 }
 
-/** Remove someone who has nothing recorded (their entries would be lost otherwise). */
+/** Why someone can't be removed, for the form to say; empty when they can: what's recorded for them would be lost. */
+export function removeError(goal: SavingsGoal, name: string): string {
+  if ((goal.gifts ?? []).some((x) => x.person === name)) return `${name} has entries in Money in and out. Delete or change those first.`;
+  const paid = (goal.costs ?? []).find((c) => paidShares(c).some((x) => x.person === name));
+  return paid ? `${name} paid for ${paid.name}. Change who paid for it first.` : '';
+}
+
+/** Remove someone who has nothing recorded (`removeError`). */
 export function removePerson(goal: SavingsGoal, name: string): boolean {
-  if ((goal.gifts ?? []).some((x) => x.person === name) || (goal.costs ?? []).some((c) => paidShares(c).some((x) => x.person === name))) return false;
+  if (removeError(goal, name)) return false;
   goal.people = peopleOf(goal).filter((p) => p !== name);
   if (goal.personBase) delete goal.personBase[name];
   if (goal.remainderPerson === name) delete goal.remainderPerson;

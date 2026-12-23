@@ -3,7 +3,7 @@ import { AccIcon, Modal, ModalFoot } from '../../ui/components';
 import { Donut } from '../../ui/Donut';
 import { Icon } from '../../ui/Icon';
 import { tone } from '../../core/colors';
-import { diffDays, fmtShort, todayISO, addMonths, type ISODate } from '../../core/dates';
+import { dateError, diffDays, fmtShort, todayISO, addMonths, type ISODate } from '../../core/dates';
 import { kiwiHistory, kiwiMonths, kiwiPerPay, recordReading, type KiwiMonth } from './logic/kiwisaver';
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
@@ -90,6 +90,7 @@ export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoa
 
   function save() {
     if (!date) return setErr('Enter the date.');
+    if (dateError(date)) return setErr(dateError(date));
     if (date > todayISO()) return setErr('That date is in the future.');
     let balance: number | null;
     let values: Record<string, number> | undefined;

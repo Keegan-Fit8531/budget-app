@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seedBudget } from '../../core/seed';
-import { planSync, pullBudget, pushBudget, SyncError, type SyncConfig } from './sync';
+import { joinRepo, leaveRepo, planSync, pullBudget, pushBudget, readSyncBase, readSyncConfig, SyncError, writeSyncBase, writeSyncConfig, type SyncConfig } from './sync';
 
 const c: SyncConfig = { repo: 'me/budget-data', path: 'budget.json', token: 't' };
 
@@ -130,6 +130,43 @@ describe('connect another device by QR code', () => {
     const b = stubBrowser('#/planner');
     expect(takePairingFromUrl()).toBeNull();
     expect(b.replaceState).not.toHaveBeenCalled();
+  });
+});
+
+describe('connecting again (the token expired, so a new one goes in)', () => {
+  const kept = { sha: 'v1', updatedAt: 'T1' };
+  /** Connected to me/budget-data with a token that has expired: it last synced at T1. */
+  const connected = () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    writeSyncConfig(c); writeSyncBase(kept);
+  };
+  const renewed = { ...c, token: 'new' };
+
+  it('with changes the repo hasn’t got: they’re still changes to sync, not replaced by the repo’s older copy', () => {
+    connected();
+    leaveRepo('T5');
+    expect(readSyncConfig()).toBeNull();
+    expect(joinRepo({ ...renewed, repo: 'Me/Budget-Data' })).toBe(false); // not new here
+    expect(readSyncBase()).toMatchObject(kept);
+    expect(planSync({ updatedAt: 'T5' }, { budget: { updatedAt: 'T1' }, sha: 'v1' }, readSyncBase())).toEqual({ take: 'local', keepRemote: false });
+  });
+  it('by code, without disconnecting first: the same', () => {
+    connected();
+    expect(joinRepo(renewed)).toBe(false);
+    expect(readSyncConfig()).toEqual(renewed);
+    expect(readSyncBase()).toEqual(kept);
+  });
+  it('nothing left to send, another repo, or never connected: the repo’s copy is the one to use', () => {
+    connected();
+    leaveRepo('T1');
+    expect(joinRepo(renewed)).toBe(true);
+    connected();
+    leaveRepo('T5');
+    expect(joinRepo({ ...renewed, repo: 'me/another' })).toBe(true);
+    expect(readSyncBase()).toEqual({});
+    writeSyncConfig(null);
+    expect(joinRepo(c)).toBe(true);
   });
 });
 

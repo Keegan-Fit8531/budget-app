@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { nextColor } from '../../core/colors';
-import { todayISO } from '../../core/dates';
+import { dateError, todayISO } from '../../core/dates';
 import { centsToInput, parseMoney } from '../../core/money';
 import { isKiwiSaver, recordReading } from './logic/kiwisaver';
+import { accountChoices } from '../../shared/accountChoices';
 import { newId, useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
 import { Modal, ModalFoot, useChanged } from '../../ui/components';
@@ -14,7 +15,7 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
   const today = todayISO();
   const usedByGoals = new Set((budget.savings ?? []).filter((g) => g.id !== goal?.id).map((g) => g.accountId));
   const debtAccounts = new Set((budget.debts ?? []).map((d) => d.accountId));
-  const options = budget.accounts.filter((a) => !a.archived && a.id !== budget.settings.payAccountId && !debtAccounts.has(a.id) && !usedByGoals.has(a.id));
+  const options = accountChoices(budget, goal?.accountId, (a) => a.id !== budget.settings.payAccountId && !debtAccounts.has(a.id) && !usedByGoals.has(a.id));
   const [name, setName] = useState(goal?.name ?? '');
   const [accountId, setAccountId] = useState(goal?.accountId ?? 'new');
   const [balance, setBalance] = useState(goal ? centsToInput(goal.balance) : '');
@@ -33,7 +34,8 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
     const oth = other.trim() === '' ? undefined : parseMoney(other);
     if (bal === null || bal < 0) return setErr('Check the amount saved.');
     if (tgt === null || (tgt !== undefined && tgt <= 0)) return setErr('Check the target amount.');
-    if (oth === null) return setErr('Check the other contributions.');
+    if (!kiwi && dateError(targetDate, true)) return setErr(dateError(targetDate, true));
+    if (oth === null || (oth !== undefined && oth < 0)) return setErr('Check the other contributions.');
     update((b) => {
       b.savings = b.savings ?? [];
       let accId = accountId;
@@ -97,7 +99,7 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
         {!kiwi && (
           <>
             <label className="field">Target date (optional)
-              <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+              <input type="date" value={targetDate} onChange={(e) => { setTargetDate(e.target.value); setErr(''); }} />
             </label>
             <label className="field">Others add each pay (optional)
               <input inputMode="decimal" value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. a partner's share" />

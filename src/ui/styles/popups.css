@@ -93,7 +93,8 @@
   transition: grid-template-rows var(--dur-open) var(--ease-out), opacity .18s ease, visibility 0s linear var(--dur-open); }
 .collapse[data-open="true"] { grid-template-rows: 1fr; opacity: 1; visibility: visible;
   transition: grid-template-rows var(--dur-open) var(--ease-out), opacity .24s ease .06s, visibility 0s; }
-.collapse > div { min-height: 0; overflow: hidden; }
+/* min-width: a grid item is as wide as its widest line once `settled` stops clipping it, and the text wrapped again. */
+.collapse > div { min-height: 0; min-width: 0; overflow: hidden; }
 .collapse.settled > div { overflow: visible; }
 /* In a stack (a card), it takes none of the stack's gap while closed: it pulls up by the gap and gives it back inside. */
 .collapse.stacked { margin-top: calc(-1 * var(--s-3)); }

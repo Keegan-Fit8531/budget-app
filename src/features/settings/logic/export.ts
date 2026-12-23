@@ -1,7 +1,9 @@
 import type { Row, Sheet } from 'write-excel-file/browser';
 import { fmtDay, monthName, toDate, todayISO, type ISODate } from '../../../core/dates';
 import { budgetPeriod, periodContaining, shiftPeriod, upcomingPayPeriod, type Period } from '../../../engine/periods';
-import { dueShare, planFor } from '../../../engine/plan';
+import { dueShare, planFor, splitShown } from '../../../engine/plan';
+import { cash as dollars } from '../../../core/money';
+import { isHoldDisplayAccount } from '../../debts/logic/funding';
 import type { Budget, Cents, RuleBucket } from '../../../core/types';
 
 // ---------- Which months can be exported ----------
@@ -81,8 +83,10 @@ export function monthSheets(b: Budget, period: Period, today: ISODate = todayISO
     summary.push([], head(['Payslip', 'Amount'], 1), [text('Paid on'), day(slip.payDay)]);
     for (const [label, c] of lines) if (c !== undefined) summary.push([text(label), cash(c)]);
   }
-  // Where the pay goes, by group. What stays in the pay account counts for that account's group.
-  const sentTo = (id: string) => plan.accounts.find((a) => a.account.id === id)?.funded ?? 0;
+  // Where the pay goes, by group. What stays in the pay account counts for that account's group, and a debt held in
+  // another account (Gem in Misc bills) for its own, as Insights shows them (`splitShown`): counted in both, they'd be over 100%.
+  const shown = splitShown(b, plan.accounts, (a) => a.funded);
+  const sentTo = (id: string) => (id === payId ? plan.leftover : shown.get(id) ?? 0);
   const byGroup = b.groups.map((g) => ({
     g, sent: b.accounts.filter((a) => !a.archived && a.groupId === g.id).reduce((t, a) => t + sentTo(a.id), 0),
   })).filter((x) => x.sent !== 0);
@@ -97,16 +101,20 @@ export function monthSheets(b: Budget, period: Period, today: ISODate = todayISO
   // --- Accounts ---
   const rows = plan.accounts.filter((a) => a.account.id === payId || a.funded !== 0 || a.need !== 0);
   const accounts: Row[] = [head(['Account', 'Group', 'Type', 'Sent on payday', 'Costs this pay', 'Left at end of pay'], 3)];
+  // A held debt's money is in its holder's row (what payday really sends there), so its own row only says so: no amounts to add up twice.
+  const holderOf = (id: string) => (isHoldDisplayAccount(b, id) ? b.accounts.find((x) => b.debts?.some((d) => d.accountId === id && d.holdAccountId === x.id)) : undefined);
   for (const a of rows) {
     const isPay = a.account.id === payId;
+    const holder = holderOf(a.account.id);
     accounts.push([
       text(a.account.name), text(groupOf(a.account.groupId)?.name ?? ''),
-      text(isPay ? 'Pay account (keeps the rest)' : a.account.kind === 'bank' ? 'Bank account' : 'Paid out'),
-      cash(a.funded), cash(a.need), a.diff === null ? null : cash(a.diff),
+      text(isPay ? 'Pay account (keeps the rest)' : holder ? `Held in ${holder.name} (${dollars(a.funded)})` : a.account.kind === 'bank' ? 'Bank account' : 'Paid out'),
+      ...(holder ? [null, null, null] : [cash(a.funded), cash(a.need), a.diff === null ? null : cash(a.diff)]),
     ]);
   }
+  const counted = rows.filter((a) => !holderOf(a.account.id));
   accounts.push([text('Total', true), null, null,
-    cash(rows.reduce((t, a) => t + a.funded, 0), true), cash(rows.reduce((t, a) => t + a.need, 0), true), null]);
+    cash(counted.reduce((t, a) => t + a.funded, 0), true), cash(counted.reduce((t, a) => t + a.need, 0), true), null]);
 
   // --- Payments ---
   const payments: Row[] = [head(['Date', 'Payment', 'Account', 'Group', 'Amount'], 4)];

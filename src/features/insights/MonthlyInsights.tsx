@@ -54,7 +54,7 @@ export function ShopSortAutoRun() {
       running.current = true;
       sortShops(latest.current).then((got) => {
         const placed = Object.values(got).filter((c) => c !== 'other').length;
-        update((b) => { b.shopGuesses = { ...(b.shopGuesses ?? {}), ...got }; return b; });
+        update((b) => { b.shopGuesses = { ...(b.shopGuesses ?? {}), ...got }; return b; }, 'auto');
         if (placed) showToast(`${placed} new shop${placed === 1 ? '' : 's'} from your bank now ${placed === 1 ? 'has a spending category' : 'have spending categories'} (they were in Other). Change any on Insights.`);
       }).catch(() => {
         try { localStorage.setItem(SORT_TRIED, String(Date.now())); } catch { /* storage blocked */ }
@@ -91,7 +91,7 @@ export function ReviewAutoRun() {
       try { if (Date.now() - Number(localStorage.getItem(TRIED) ?? 0) < RETRY_MS) return; localStorage.setItem(TRIED, String(Date.now())); } catch { /* storage blocked */ }
       running.current = true;
       generateReview(b, c).then((r) => {
-        update((x) => { saveReview(x, r); return x; });
+        update((x) => { saveReview(x, r); return x; }, 'auto');
         showToast(`Your review of ${fmtSpan(r.from, r.to)} is ready in Insights.`, 7000);
       }).catch(() => { /* tried again later */ }).finally(() => { running.current = false; });
     };

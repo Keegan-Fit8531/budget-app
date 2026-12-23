@@ -97,12 +97,36 @@ async function rawBlob(c: SyncConfig, sha: string): Promise<string> {
 // What this browser and the repo last had in common (the repo's version and the budget's updatedAt), so a
 // sync can tell "only one side changed" from "both did" and keep the copy it replaces (state/store.tsx).
 const BASE_KEY = 'paydays.sync.base';
-export interface SyncBase { sha?: string; updatedAt?: string }
+export interface SyncBase {
+  sha?: string;
+  updatedAt?: string;
+  /** Disconnected with changes this repo hasn't got (`leaveRepo`). */
+  repo?: string;
+}
 export function readSyncBase(): SyncBase {
   try { return (JSON.parse(localStorage.getItem(BASE_KEY) ?? 'null') as SyncBase | null) ?? {}; } catch { return {}; }
 }
 export function writeSyncBase(b: SyncBase | null): void {
   try { if (b) localStorage.setItem(BASE_KEY, JSON.stringify(b)); else localStorage.removeItem(BASE_KEY); } catch { /* ignore */ }
+}
+
+/**
+ * Disconnect this browser, whose budget is from `updatedAt`. If the repo hasn't got its latest changes (the token had
+ * expired), that's remembered: connecting again took the repo's copy, and what was changed since the token went was gone.
+ */
+export function leaveRepo(updatedAt: string | undefined): void {
+  const c = readSyncConfig(), base = readSyncBase();
+  writeSyncConfig(null);
+  writeSyncBase(c && updatedAt !== base.updatedAt ? { ...base, repo: c.repo } : null);
+}
+
+/** Connect this browser. True when the repo is new to it, so the repo's copy is the one to use; else it's a sync like any other. */
+export function joinRepo(c: SyncConfig): boolean {
+  const before = readSyncConfig()?.repo ?? readSyncBase().repo;
+  const known = before?.toLowerCase() === c.repo.toLowerCase();
+  writeSyncConfig(c);
+  if (!known) writeSyncBase(null);
+  return !known;
 }
 
 export type SyncPlan =
@@ -158,7 +182,8 @@ export function pairingLink(c: SyncConfig, now = Date.now(), aiKey?: string, ban
   return `${location.origin}${location.pathname}${PAIR_PREFIX}${payload}`;
 }
 
-export type PairingResult = { ok: true; config: SyncConfig; aiKey?: boolean } | { ok: false; reason: string } | null;
+/** `fresh`: the repo is new to this browser (`joinRepo`). */
+export type PairingResult = { ok: true; config: SyncConfig; fresh: boolean; aiKey?: boolean } | { ok: false; reason: string } | null;
 
 /**
  * If the app was opened from a connect link: save the connection for this browser and take the link out
@@ -173,12 +198,12 @@ export function takePairingFromUrl(now = Date.now()): PairingResult {
     if (!d.r || !d.t) return { ok: false, reason: 'That QR code isn’t a connect code.' };
     if (now > d.e) return { ok: false, reason: 'That QR code has expired. Show a new one on your other device.' };
     const config = { repo: d.r, path: d.p || 'budget.json', token: d.t };
-    writeSyncConfig(config);
+    const fresh = joinRepo(config);
     // The Google key for reading documents, if it came too (the model chosen on this device is kept).
     if (typeof d.a === 'string' && d.a.trim()) writeReaderConfig({ provider: 'gemini', key: d.a.trim(), model: readReaderConfig()?.model });
     // The bank connection's passphrase, if it came too.
     if (typeof d.k === 'string' && d.k.trim()) writeBankConfig({ ...(readBankConfig() ?? {}), url: BANK_URL, key: d.k.trim() });
-    return { ok: true, config, aiKey: !!d.a };
+    return { ok: true, config, fresh, aiKey: !!d.a };
   } catch {
     return { ok: false, reason: 'That QR code couldn’t be read.' };
   }

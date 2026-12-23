@@ -9,12 +9,13 @@ day (Gem in Misc bills) is in `held/`. Read those READMEs only when your change 
 - `amounts.ts`: what's owed and sent: `owed` (the entered balance, else the plans added up), `plannedOwed`, `unplanned`, `debtPerPay` / `debtPay` (what payday sends, one-pay amounts included), `projectedOwed`, `historyOwed`, `recordHistory`, `paidIn`, `suggestPlan`, `exactForFirstPlan`, `orderCost` (an Afterpay order's whole cost from "3 of 4": the bar's total).
 - `funding.ts`: which account pays: `fundingAccountId` (the hold account if there is one), `debtPaymentsIn` (debt payments leaving an account between two dates), `heldDebtPaymentsIn`, `isHoldDisplayAccount`, `accountHasPlans`, `syncGemToRecommended` (Gem's payday amount follows its recommended allocation).
 - `payments.ts`: recording payments: `applyPayment` (soonest due first, across plans), `redateEarlyPaid` (the one-off fix for ones saved under the later payday), `settleDue` (payments are automatic, so anything due before today counts as paid), `applyPayrollDeduction` (a payslip's student loan deduction), `fitPlansToBalance` (plans adding up to more than the balance come down to it, as the card applies a payment; $0 plans go), `paymentError` (the payment form's message: nothing typed, or over what's owed beyond $1), `Applied`.
+- `debtForm.ts`: `readDebtForm`: what the debt form (`DebtModal.tsx`) saves, or what's wrong with it. What a type doesn't show is kept (limit, rate) or cleared (card rules, statement day, holding account).
 - `labels.ts`: `KIND_LABEL`, the name shown for each kind of debt (card, buy now pay later, person, loan).
 - `advice.ts`: the recommended payment per debt for a pay, each by the lowest that keeps every plan on track (`debtAdvice`, `DebtAdvice`, `offRecommended`).
 - `activity.ts`: what a card shows of its activity: `planProgress` (paid of total, months left; Gem counts as its "My plans" does), `planAt` (a plan at a later pay), `monthsUntil`, `paymentRows` (each payment Pending or Received, matched to the card's own credit of the same amount within a week), `paydayHistory` (what payday sent it, pays already sent).
 - `gem/`: Gem Visa's payment rules, its 6-month plans built from the card's transactions, and Plan check (its own README).
 - `held/`: a debt whose payday money waits in another account until statement day (its own README).
-- Tests: `activity.test.ts`, `schedule.test.ts` (a paused plan), `payments.test.ts` (`paymentError`), and `debts.test.ts` (schedules, payments, Gem held until statement day, one-pay amounts on a held debt).
+- Tests: `activity.test.ts`, `schedule.test.ts` (a paused plan), `payments.test.ts` (`paymentError`), `debtForm.test.ts`, and `debts.test.ts` (schedules, payments, Gem held until statement day, one-pay amounts on a held debt).
 
 ## Watch out for
 - These files import each other (schedule ↔ gem ↔ amounts). Add a function to the file whose job it matches.

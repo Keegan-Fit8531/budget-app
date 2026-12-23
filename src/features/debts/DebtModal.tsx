@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { nextColor } from '../../core/colors';
-import { centsToInput, parseMoney } from '../../core/money';
+import { centsToInput } from '../../core/money';
 import { ordinal } from '../../core/dates';
+import { accountChoices } from '../../shared/accountChoices';
 import { newId, useBudget } from '../../state/store';
 import type { Debt } from '../../core/types';
+import { readDebtForm } from './logic/debtForm';
 import { KIND_LABEL } from './logic/labels';
 import { Modal, ModalFoot, useChanged } from '../../ui/components';
 import { askConfirm } from '../../ui/confirm';
@@ -20,29 +22,20 @@ export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; 
   const [err, setErr] = useState('');
   const dirty = useChanged({ name, kind, rules, limit, rate, stmt, hold });
   // Bank accounts that can hold a card payment until statement day (not this debt's own payday account).
-  const holdOptions = budget.accounts.filter((a) => !a.archived && a.kind === 'bank' && a.id !== budget.settings.payAccountId && a.id !== debt?.accountId);
+  const holdOptions = accountChoices(budget, debt?.holdAccountId, (a) => a.kind === 'bank' && a.id !== budget.settings.payAccountId && a.id !== debt?.accountId);
 
   function save() {
-    if (!name.trim()) return setErr('Enter a name.');
-    // Only the fields shown for this type are checked and saved. A limit or rate that isn't shown is
-    // left as it was; card rules and a statement day don't apply to other types, so they're cleared.
-    const lim = kind === 'person' ? debt?.limit : limit.trim() === '' ? undefined : parseMoney(limit);
-    if (lim === null) return setErr('Check the credit limit.');
-    const r = kind === 'bnpl' ? debt?.rate : rate.trim() === '' ? undefined : Number(rate);
-    const sd = kind !== 'card' || stmt.trim() === '' ? undefined : Number(stmt);
-    const rl = (kind === 'card' || kind === 'bnpl' ? rules || undefined : undefined) as Debt['rules'];
-    const holdId = kind === 'card' && sd && hold ? hold : undefined;
-    if (sd !== undefined && (!Number.isInteger(sd) || sd < 1 || sd > 28)) return setErr('Statement day should be a day of the month from 1 to 28.');
-    if (r !== undefined && (Number.isNaN(r) || r < 0 || r > 100)) return setErr('Interest rate should be between 0 and 100%.');
-    if (hold && !sd) return setErr('Set a statement day to store the payment in another account until then.');
+    const next = readDebtForm({ name, kind, rules, limit, rate, stmt, hold }, debt);
+    if (typeof next === 'string') return setErr(next);
+    const { holdAccountId: holdId, ...fields } = next;
     update((b) => {
       b.debts = b.debts ?? [];
       if (debt) {
         const d = b.debts.find((x) => x.id === debt.id)!;
-        Object.assign(d, { name: name.trim(), kind, rules: rl, limit: lim, rate: r, statementDay: sd, holdAccountId: holdId });
+        Object.assign(d, fields, { holdAccountId: holdId });
         if (!holdId) delete d.holdAccountId;
         const a = b.accounts.find((x) => x.id === d.accountId);
-        if (a) a.name = name.trim();
+        if (a) a.name = fields.name;
         // Storing the payment elsewhere: keep a real send amount on the debt card. A $0 fixed amount
         // would schedule nothing and hide Gem from the Planner.
         if (holdId) {
@@ -53,9 +46,9 @@ export function DebtModal({ debt, onClose, onDelete, embedded }: { debt?: Debt; 
       } else {
         const id = newId();
         const groupId = b.groups.find((g) => g.id === 'debt')?.id ?? b.groups.find((g) => g.bucket === 'savings')?.id ?? b.groups[0]?.id ?? '';
-        b.accounts.push({ id, name: name.trim(), kind: 'external', color: nextColor(b.accounts.map((x) => x.color)), groupId });
+        b.accounts.push({ id, name: fields.name, kind: 'external', color: nextColor(b.accounts.map((x) => x.color)), groupId });
         b.split.push({ accountId: id, amount: 0, mode: 'exact' });
-        b.debts.push({ id, name: name.trim(), kind, rules: rl, accountId: id, limit: lim, rate: r, statementDay: sd, ...(holdId ? { holdAccountId: holdId } : {}), plans: [] });
+        b.debts.push({ id, ...fields, accountId: id, ...(holdId ? { holdAccountId: holdId } : {}), plans: [] });
       }
       return b;
     });

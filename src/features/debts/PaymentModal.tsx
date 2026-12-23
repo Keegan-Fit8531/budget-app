@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { addDays, fmtShort, ordinal, todayISO } from '../../core/dates';
+import { addDays, dateError, fmtShort, ordinal, todayISO } from '../../core/dates';
 import { applyPayment, paymentError } from './logic/payments';
 import { beforeStatement } from './logic/gem/gem';
 import { debtPay, owed } from './logic/amounts';
@@ -35,11 +35,13 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
     { label: 'All of it', amount: total },
   ].filter((q, i, arr): q is { label: string; amount: number } => !!q && q.amount > 0 && arr.findIndex((x) => x?.amount === q.amount) === i);
 
-  const preview = amount !== null && amount > 0 ? applyPayment(structuredClone(debt), amount, s, date) : null;
+  const badDate = dateError(date);
+  const preview = amount !== null && amount > 0 && !badDate ? applyPayment(structuredClone(debt), amount, s, date) : null;
 
   function save() {
     const problem = paymentError(amount, total, cash(total));
     if (problem || amount === null) return setErr(problem);
+    if (badDate) return setErr(badDate);
     update((b) => {
       const d = (b.debts ?? []).find((x) => x.id === debt.id);
       if (d) applyPayment(d, amount, b.settings, date);
@@ -65,14 +67,14 @@ export function PaymentModal({ debt, onClose, pick, embedded }: { debt: Debt; on
         </label>
         <div className="stack gap-6">
           <label className="field">Date paid
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
           </label>
           {stmtDay > today && date !== stmtDay && (
             <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setDate(stmtDay)}>Statement day, {fmtShort(stmtDay)}</button>
           )}
         </div>
       </div>
-      {beforeStatement(debt, date) && (
+      {!badDate && beforeStatement(debt, date) && (
         <div className="tip small" role="status">
           <Icon name="info" />
           <span>That's before the statement on the {ordinal(debt.statementDay!)}, so it all goes on the oldest plan instead of being split, and the statement will still ask for this month's payment. Pay on or after the {ordinal(debt.statementDay!)}.</span>

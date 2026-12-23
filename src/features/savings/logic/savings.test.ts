@@ -1,9 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import { fundCostsDue, projectedAt, removeSpend, savedToday, spendFromGoal } from './goalcosts';
+import { describe, expect, it, vi } from 'vitest';
+import { planFor } from '../../../engine/plan';
+import { peopleOf, removeError, removePerson } from './contributions';
+import { costGroups, fundCostsDue, projectedAt, removeSpend, savedToday, spendFromGoal, summariseCosts } from './goalcosts';
 import { saveGift } from './gifts';
 import { forecast } from './savings';
 import type { SavingsGoal } from '../../../core/types';
 import { budget } from '../../../testing/fixtures';
+
+// The real one, counted.
+vi.mock('../../../engine/plan', async (load) => {
+  const real = await load<typeof import('../../../engine/plan')>();
+  return { ...real, planFor: vi.fn(real.planFor) };
+});
 
 describe('savings goals', () => {
   function withGoal(target: number) {
@@ -34,6 +42,15 @@ describe('savings goals', () => {
     b.savings![0].balance = 50000;
     expect(projectedAt(b, b.savings![0], '2026-11-18', '2026-11-12')).toEqual({ amount: 50000, pays: 0 });
     expect(projectedAt(b, b.savings![0], '2026-11-19', '2026-11-12')).toEqual({ amount: 60000, pays: 1 });
+  });
+
+  it('a goal dated years away asks what its own account is sent, not for the whole plan of every pay until then', () => {
+    // 400 whole plans hung the app for good: the goal was saved, so every open hung again.
+    const b = withGoal(30000);
+    Object.assign(b.savings![0], { targetDate: '2060-01-20', costs: [{ id: 'c', name: 'Roof', amount: 900000 }] });
+    vi.mocked(planFor).mockClear();
+    expect(summariseCosts(b, b.savings![0], '2026-11-12').byTarget).toBe(399 * 10000);
+    expect(planFor).not.toHaveBeenCalled();
   });
 
   it('a payday that has passed since the balance was updated still counts', () => {
@@ -107,6 +124,43 @@ describe('spending from a goal, and undoing it', () => {
     const { b, g } = setup();
     saveGift(b, 'g', { id: 'x', amount: 2500, date: '2026-11-25', received: true }, undefined, '2026-11-25');
     expect(g).toMatchObject({ balance: 22500, asOf: '2026-11-25' });
+  });
+});
+
+describe('a goal’s costs by category', () => {
+  it('add up to the total: a cost that went over counts what was spent, in both', () => {
+    const b = budget();
+    const g: SavingsGoal = { id: 'g', name: 'Party', accountId: 'sv', balance: 50000, asOf: '2026-11-12', costs: [
+      { id: 'a', name: 'Cake', amount: 20000, category: 'Food', spends: [{ id: 's', date: '2026-11-01', amount: 26000 }] },
+      { id: 'b', name: 'Drinks', amount: 10000, category: 'Food' },
+      { id: 'c', name: 'Band', amount: 30000, category: 'Music', due: '2027-02-01' },
+    ] };
+    b.savings = [g];
+    b.costCategories = ['Music', 'Food'];
+    const s = summariseCosts(b, g, '2026-11-12');
+    const groups = costGroups(b, g, s.checks);
+    expect(groups.map((x) => [x.cat, x.total, x.left])).toEqual([['Music', 30000, 30000], ['Food', 36000, 10000]]);
+    expect(groups.reduce((t, x) => t + x.total, 0)).toBe(s.total);
+    expect(groups.reduce((t, x) => t + x.left, 0)).toBe(s.toPay);
+    expect(groups[1].done.map((c) => c.name)).toEqual(['Cake']);
+  });
+});
+
+describe('removing someone from a goal', () => {
+  const goal = (): SavingsGoal => ({ id: 'g', name: 'Party', accountId: 'sv', balance: 0, asOf: '2026-11-12', people: ['You', 'Sam', 'Lee', 'Ana'],
+    gifts: [{ id: 'x', date: '2026-11-01', amount: 5000, person: 'Sam', received: true }],
+    costs: [{ id: 'c', name: 'Cake', amount: 20000, category: 'Food', paid: true, paidOutside: true, paidBy: 'Lee' }] });
+  it('says why it can’t, when something is recorded for them, and leaves them there', () => {
+    for (const [name, why] of [['Sam', /^Sam has entries in Money in and out/], ['Lee', /^Lee paid for Cake/]] as const) {
+      const g = goal();
+      expect(removeError(g, name)).toMatch(why);
+      expect(removePerson(g, name)).toBe(false);
+      expect(peopleOf(g)).toContain(name);
+    }
+    const g = goal();
+    expect(removeError(g, 'Ana')).toBe('');
+    expect(removePerson(g, 'Ana')).toBe(true);
+    expect(peopleOf(g)).not.toContain('Ana');
   });
 });
 

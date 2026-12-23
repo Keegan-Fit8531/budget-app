@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dateError, isDay } from './dates';
 import { amountError, money, parseMoney } from './money';
 import type { Budget } from './types';
 import { looksLikeBudget } from './valid';
@@ -20,6 +21,21 @@ describe('checking what comes in', () => {
     expect(amountError(parseMoney('0'), true)).toBe('');
     expect(amountError(parseMoney('-5'), true)).toMatch(/\$0 or more/);
     expect(amountError(parseMoney('12.50'))).toBe('');
+  });
+
+  it('a date box that can’t be used says why: cleared, half typed (year 0202) or with too long a year', () => {
+    expect(dateError('2026-11-03')).toBe('');
+    expect(dateError('')).toBe('Pick a date.');
+    expect(dateError('', true)).toBe('');
+    for (const bad of ['0002-06-10', '0202-06-10', '9999-12-31', '20270-01-01', '2026-02-30']) {
+      expect(dateError(bad), bad).toMatch(/^Check the year/);
+      expect(dateError(bad, true), bad).toMatch(/^Check the year/);
+    }
+  });
+
+  it('isDay is a real day only', () => {
+    expect(['2026-02-28', '2028-02-29'].every(isDay)).toBe(true);
+    expect(['2026-02-29', '2026-13-01', 'soon', null, 20261101].some(isDay)).toBe(false);
   });
 
   it('a backup or the synced file has to have the shape of a budget', () => {
