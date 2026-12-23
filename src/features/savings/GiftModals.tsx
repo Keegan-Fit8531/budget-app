@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dot, Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 import { addPerson, contributions, ME, peopleOf, removeError, removePerson, renamePerson, setPersonTotal, UNASSIGNED, type Contribution } from './logic/contributions';
 import { dateError, fmtShort, todayISO } from '../../core/dates';
 import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
@@ -20,6 +21,7 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
   const [note, setNote] = useState(gift?.note ?? '');
   const [received, setReceived] = useState(gift?.received ?? true);
   const [err, setErr] = useState('');
+  const dirty = useChanged({ amount, date, person, note, received });
   const future = !out && date > today;
 
   function save() {
@@ -50,7 +52,7 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
   }
 
   return (
-    <Modal title={gift ? (out ? 'Edit money taken out' : 'Edit deposit') : out ? `${goal.name}: take money out` : `${goal.name}: add deposit`} onClose={onClose}>
+    <Modal title={gift ? (out ? 'Edit money taken out' : 'Edit deposit') : out ? `${goal.name}: take money out` : `${goal.name}: add deposit`} onClose={onClose} dirty={dirty}>
       <div className="form-grid">
         <label className="field">Amount
           <input autoFocus inputMode="decimal" value={amount} placeholder="500.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
@@ -91,6 +93,7 @@ export function PersonModal({ goal, person, onClose }: { goal: SavingsGoal; pers
   const [total, setTotal] = useState(person ? centsToInput(person.total) : '');
   const [auto, setAuto] = useState(!!person && goal.remainderPerson === person.person);
   const [err, setErr] = useState('');
+  const dirty = useChanged({ name, total, auto });
   const others = person ? person.pay + person.added - person.takenOut : 0;
   const isYou = person?.person === peopleOf(goal)[0];
   const otherRemainder = goal.remainderPerson && goal.remainderPerson !== person?.person && peopleOf(goal).includes(goal.remainderPerson) ? goal.remainderPerson : undefined;
@@ -126,7 +129,7 @@ export function PersonModal({ goal, person, onClose }: { goal: SavingsGoal; pers
   }
 
   return (
-    <Modal title={person ? personLabel(person.person) : 'Add a person'} onClose={onClose}>
+    <Modal title={person ? personLabel(person.person) : 'Add a person'} onClose={onClose} dirty={dirty}>
       <div className="form-grid">
         <label className="field">Name
           <input autoFocus={!person} value={name} placeholder="Sam" onChange={(e) => { setName(e.target.value); setErr(''); }} />
@@ -164,6 +167,7 @@ export function SplitModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
   const people = contributions(budget, goal).filter((p) => p.person !== UNASSIGNED);
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(people.map((p) => [p.person, p.total ? centsToInput(p.total) : ''])));
   const [err, setErr] = useState('');
+  const dirty = useChanged(vals);
   const rest = people.find((p) => p.remainder)?.person;
   const typed = (p: string) => (vals[p]?.trim() ? parseMoney(vals[p]) : 0);
   const othersTyped = people.filter((p) => p.person !== rest).reduce((t, p) => t + (typed(p.person) ?? 0), 0);
@@ -188,7 +192,7 @@ export function SplitModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
   }
 
   return (
-    <Modal title={<>Who put in the {cash(goal.balance, { whole: true })}?</>} onClose={onClose}>
+    <Modal title={<>Who put in the {cash(goal.balance, { whole: true })}?</>} onClose={onClose} dirty={dirty}>
       <div className="stack gap-8">
         {people.map((p) => (
           <label key={p.person} className="row gap-8">

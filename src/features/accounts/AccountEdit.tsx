@@ -9,6 +9,7 @@ import { AccountPayday } from './Deposits';
 import { OneOffCostForm } from './AccountHistory';
 import { ModalFoot } from '../../ui/components';
 import { TabsModal } from '../../ui/TabsModal';
+import { useUnsaved } from '../../ui/unsaved';
 
 export type AccountTab = 'balance' | 'cost' | 'payday';
 
@@ -47,6 +48,7 @@ function BalanceForm({ account: a, onDone }: { account: Account; onDone: () => v
   const now = balanceToday(budget, a.id, today);
   const [text, setText] = useState(entry ? centsToInput(now ?? entry.amount) : '');
   const [err, setErr] = useState('');
+  useUnsaved(text);
   function save() {
     const c = parseMoney(text);
     if (c === null) return setErr('Enter the balance, like 250.00');

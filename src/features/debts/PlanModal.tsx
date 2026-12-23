@@ -8,7 +8,8 @@ import { periodContaining } from '../../engine/periods';
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { Debt, DebtPlan, PlanType } from '../../core/types';
-import { Modal, ModalFoot, useChanged } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 
 export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: Debt; plan?: DebtPlan; prefill?: number; onClose: () => void; embedded?: boolean }) {
   const { budget, update } = useBudget();

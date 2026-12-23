@@ -6,7 +6,8 @@ import { isKiwiSaver, recordReading } from './logic/kiwisaver';
 import { accountChoices } from '../../shared/accountChoices';
 import { newId, useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
-import { Modal, ModalFoot, useChanged } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 import { askConfirm } from '../../ui/confirm';
 
 /** Add a goal, or (`embedded`) its Goal tab in GoalEditModal. */

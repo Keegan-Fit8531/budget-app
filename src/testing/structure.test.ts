@@ -246,6 +246,14 @@ describe('folder rules (AGENTS.md)', () => {
     expect(bad).toEqual([]);
   });
 
+  it('a form with a Save button asks before it loses what’s typed (Back is a swipe from the edge of a phone)', () => {
+    const bad = Object.entries(sources).filter(([f]) => f.endsWith('.tsx')).flatMap(([f, text]) => text.split(/^(?=(?:export )?(?:default )?function )/m)
+      .filter((part) => /<ModalFoot/.test(part) && /btn primary/.test(part) && /<(input|select|textarea)\b/.test(part) && !/\b(useChanged|useUnsaved)\(/.test(part)
+        && f !== '/src/services/reader/ui/Rundown.tsx') // its pop-up (UploadFlow.tsx) counts any change to what was read
+      .map((part) => `${f}: ${/function (\w+)/.exec(part)?.[1]} needs dirty={useChanged({ …its fields })} on its Modal, or useUnsaved({ … }) if it's drawn inside another pop-up`));
+    expect(bad).toEqual([]);
+  });
+
   it('core/ only takes types from the rest of the app, never code', () => {
     const bad: string[] = [];
     for (const [f, text] of Object.entries(sources)) {

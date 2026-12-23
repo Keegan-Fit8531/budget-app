@@ -7,6 +7,7 @@ import { QuestionsButton, useOpensForNew, YourAnswers } from '../../shared/Quest
 import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
 import { Modal, ModalFoot } from '../../ui/components';
+import { useUnsaved } from '../../ui/unsaved';
 import { answeredChecks, billChecks, type Ask, type BillCheck, type CheckKind } from './logic/billCheck';
 
 // The bill check pop-up: after a bank sync, what the bank shows about your bills (a different day or
@@ -40,6 +41,7 @@ export function BillCheckButton({ count, onClick }: { count: number; onClick: ()
 /** "No, Misc bills paid it": how much, before it's saved. */
 function AskAmount({ ask, onSave, onCancel }: { ask: Ask; onSave: (amount: number) => void; onCancel: () => void }) {
   const [text, setText] = useState((ask.initial / 100).toFixed(2));
+  useUnsaved(text);
   const amount = parseMoney(text);
   const ok = amount !== null && amount >= 0;
   return (

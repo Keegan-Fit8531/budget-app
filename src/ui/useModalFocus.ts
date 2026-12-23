@@ -82,8 +82,14 @@ export function useModalFocus(panel: RefObject<HTMLElement | null>, id: string, 
   }, [active, id, withHistory, before]);
 }
 
-/** Tab and Shift+Tab go round the pop-up's own buttons and boxes, not out to the page behind it. */
-export function trapTab(e: KeyboardEvent<HTMLElement>): void {
+/**
+ * Keys pressed in a pop-up. Tab and Shift+Tab go round its own buttons and boxes, not out to the page behind it.
+ * Enter in a box does only what the box does with it: when that saves and closes the pop-up, focus is back on the button
+ * that opened it before the press is over, and the same Enter would press that too: the form opened again, blank.
+ */
+export function popUpKeys(e: KeyboardEvent<HTMLElement>): void {
+  const box = e.target as HTMLInputElement;
+  if (e.key === 'Enter' && box.tagName === 'INPUT' && /^(text|number|password)$/.test(box.type) && !box.form) e.preventDefault();
   if (e.key !== 'Tab') return;
   const panel = e.currentTarget;
   if (!panel.contains(e.target as Node)) return; // from a pop-up opened over this one

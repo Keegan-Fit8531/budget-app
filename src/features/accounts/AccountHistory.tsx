@@ -12,6 +12,7 @@ import type { Account, AccountEvent } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { Disclosure, Modal, ModalFoot } from '../../ui/components';
 import { DateRow } from '../../ui/DetailParts';
+import { useUnsaved } from '../../ui/unsaved';
 
 /** Record money spent from an account outside its plan (a tyre puncture): it comes off what's in the account. A tab in the account's pop-up. */
 export function OneOffCostForm({ account: a, onDone }: { account: Account; onDone: () => void }) {
@@ -22,6 +23,7 @@ export function OneOffCostForm({ account: a, onDone }: { account: Account; onDon
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(today);
   const [err, setErr] = useState('');
+  useUnsaved({ note, amount, date });
   const cents = parseMoney(amount);
   const ok = cents !== null && cents > 0;
   const now = balanceToday(budget, a.id, today) ?? 0;

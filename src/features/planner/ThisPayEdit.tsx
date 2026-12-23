@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { amountError, centsToInput, parseMoney } from '../../core/money';
 import type { Cents } from '../../core/types';
 import { Icon } from '../../ui/Icon';
+import { useUnsaved } from '../../ui/unsaved';
 
 /**
  * Typing an account's amount for this pay only (a payday card's pop-up, "What's different this pay"): Save or Enter,
@@ -17,6 +18,7 @@ export function ThisPayEdit({ name, amount, onSave, onCancel, children }: {
 }) {
   const [text, setText] = useState(centsToInput(amount));
   const [err, setErr] = useState('');
+  useUnsaved(text);
   const errId = useId();
   const save = () => {
     const c = parseMoney(text);

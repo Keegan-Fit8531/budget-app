@@ -9,6 +9,7 @@ import { PersonPicker } from './GoalGifts';
 import { addPerson, paidShares, peopleOf } from './logic/contributions';
 import { Icon } from '../../ui/Icon';
 import { Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 
 export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: GoalCost; onClose: () => void }) {
   const { budget, update } = useBudget();
@@ -40,6 +41,7 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
   };
   const fieldErr = (at: typeof errAt) => (err && errAt === at ? <span className="error small" role="alert" style={{ fontWeight: 500 }}>{err}</span> : null);
   const [err, setErr] = useState('');
+  const dirty = useChanged({ name, amount, category, newCategory, due, pay, split, paidOn });
 
   function save() {
     const c = parseMoney(amount);
@@ -95,7 +97,7 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
   }
 
   return (
-    <Modal title={cost ? `Edit ${cost.name}` : `${goal.name}: add a cost`} onClose={onClose}>
+    <Modal title={cost ? `Edit ${cost.name}` : `${goal.name}: add a cost`} onClose={onClose} dirty={dirty}>
       <label className="field">What it is
         <input ref={nameRef} autoFocus={!cost} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Wedding bands" />
         {fieldErr('name')}

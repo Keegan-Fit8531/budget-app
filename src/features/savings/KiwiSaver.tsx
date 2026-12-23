@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { axisMoney, Crosshair, GridLines, niceMax, useWidth } from '../../ui/chart';
 import { AccIcon, Modal, ModalFoot } from '../../ui/components';
+import { useChanged } from '../../ui/unsaved';
 import { Donut } from '../../ui/Donut';
 import { Icon } from '../../ui/Icon';
 import { tone } from '../../core/colors';
@@ -85,6 +86,7 @@ export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoa
   );
   const [total, setTotal] = useState('');
   const [err, setErr] = useState('');
+  const dirty = useChanged({ date, funds, total });
   const named = funds.filter((f) => f.name.trim() || f.value.trim());
   const parsed = named.map((f) => ({ name: f.name.trim(), cents: f.value.trim() ? parseMoney(f.value) : null }));
   const sum = parsed.reduce((t, f) => t + (f.cents ?? 0), 0);
@@ -111,7 +113,7 @@ export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoa
   }
 
   return (
-    <Modal title={<>Add a {goal.name} balance</>} onClose={onClose} inline={embedded}>
+    <Modal title={<>Add a {goal.name} balance</>} onClose={onClose} inline={embedded} dirty={dirty}>
       <label className="field">As at
         <input type="date" value={date} max={todayISO()} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
       </label>
