@@ -12,22 +12,27 @@ let online: Record<string, string | number>;
 let asked: string[];
 let kept: Map<string, Res>;
 let ask: (name: string, mode?: string) => Promise<Res>;
+/** How long the page takes to answer (ms). */
+let wait: number;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  online = {}; asked = []; kept = new Map();
+  online = {}; asked = []; kept = new Map(); wait = 0;
+  const at = (r: { url: string } | string) => (typeof r === 'string' ? r : r.url);
   const cache = {
-    match: async (r: { url: string } | string) => kept.get(typeof r === 'string' ? r : r.url),
-    put: async (r: { url: string }, res: Res) => void kept.set(r.url, res),
+    match: async (r: { url: string } | string) => kept.get(at(r)),
+    put: async (r: { url: string } | string, res: Res) => void kept.set(at(r), res),
     keys: async () => [...kept.keys()].map((url) => ({ url })),
     delete: async (r: { url: string }) => kept.delete(r.url),
   };
   const net = (r: { url: string } | string): Promise<Res> => {
-    const name = (typeof r === 'string' ? r : r.url).replace(SITE, '');
+    const name = at(r).replace(SITE, '');
     asked.push(name);
     const got = online[name];
     if (got === 'stuck') return new Promise(() => {});
-    return got === undefined ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(typeof got === 'number' ? file('an error page', got) : file(got));
+    if (got === undefined) return Promise.reject(new TypeError('Failed to fetch'));
+    const res = typeof got === 'number' ? file('an error page', got) : file(got);
+    return name || !wait ? Promise.resolve(res) : new Promise((ok) => setTimeout(() => ok(res), wait));
   };
   const on: Record<string, (e: unknown) => void> = {};
   const self = { addEventListener: (what: string, f: (e: unknown) => void) => { on[what] = f; }, registration: { scope: SITE }, skipWaiting: () => {}, clients: { claim: () => {} } };
@@ -35,13 +40,18 @@ beforeEach(() => {
   ask = async (name, mode = 'cors') => {
     let answer: Promise<Res> | undefined; const after: Promise<unknown>[] = [];
     on.fetch({ request: { method: 'GET', url: SITE + name, mode }, respondWith: (p: Promise<Res>) => { answer = p; }, waitUntil: (p: Promise<unknown>) => after.push(p) });
-    const late = vi.advanceTimersByTimeAsync(3000); // as long as a kept copy waits for the network
+    const late = vi.advanceTimersByTimeAsync(3000 + wait); // as long as a kept copy waits for the network, and the network's own answer
     const res = await answer!;
     await late;
     if (online[name] !== 'stuck') await Promise.all(after);
     return res;
   };
 });
+
+/** A version of the app: its page, the files that names, and a page of the app only the main file names. */
+const version = (v: string) => ({ '': `<script src="./assets/index-${v}.js">`, [`assets/index-${v}.js`]: `import("./DebtsPage-${v}.js")`, [`assets/DebtsPage-${v}.js`]: 'debts' });
+const [ONE, TWO] = [version('aaaaaaaa'), version('bbbbbbbb')];
+const names = () => [...kept.keys()].map((k) => k.replace(SITE, '')).sort();
 
 describe('the offline copy (public/sw.js)', () => {
   it('a built file that’s kept is used without asking: a changed one gets a new name', async () => {
@@ -53,11 +63,11 @@ describe('the offline copy (public/sw.js)', () => {
   });
 
   it('the page is asked for first, and the kept one stands in when there’s no answer or no connection', async () => {
-    online = { '': 'page one' };
+    online = ONE;
     await ask('', 'navigate');
-    online = { '': 'page two' };
-    expect(await (await ask('', 'navigate')).text()).toBe('page two');
-    for (const net of [{ '': 'stuck' }, {}] as Record<string, string>[]) { online = net; expect(await (await ask('', 'navigate')).text()).toBe('page two'); }
+    online = TWO;
+    expect(await (await ask('', 'navigate')).text()).toBe(TWO['']);
+    for (const net of [{ '': 'stuck' }, {}] as Record<string, string>[]) { online = net; expect(await (await ask('', 'navigate')).text()).toBe(TWO['']); }
   });
 
   it('an error page is never kept', async () => {
@@ -66,12 +76,44 @@ describe('the offline copy (public/sw.js)', () => {
     expect(kept.size).toBe(0);
   });
 
-  it('a new version’s page drops the files only the old one used, and keeps those the new one names, a file inside another too', async () => {
-    online = { '': '<script src="./assets/index-aaaaaaaa.js">', 'assets/index-aaaaaaaa.js': 'import("./DebtsPage-bbbbbbbb.js")', 'assets/DebtsPage-bbbbbbbb.js': 'debts', 'icon.svg': 'icon' };
-    for (const f of ['', 'assets/index-aaaaaaaa.js', 'assets/DebtsPage-bbbbbbbb.js', 'icon.svg']) await ask(f, f ? 'cors' : 'navigate');
-    online = { '': '<script src="./assets/index-cccccccc.js">', 'assets/index-cccccccc.js': 'import("./DebtsPage-bbbbbbbb.js")' };
+  it('opening the app keeps every file of its version, asked for or not (still locked, closed at once), and drops the last one’s', async () => {
+    online = { ...ONE, 'icon.svg': 'icon' };
+    await ask('icon.svg');
+    for (const v of [ONE, TWO]) {
+      online = v;
+      await ask('', 'navigate');
+      expect(names()).toEqual([...Object.keys(v), 'icon.svg'].sort());
+    }
+  });
+
+  it('a connection lost before all of a new version is here: the last one is still kept, whole', async () => {
+    online = ONE;
     await ask('', 'navigate');
-    expect([...kept.keys()].map((k) => k.replace(SITE, ''))).toEqual(['', 'assets/DebtsPage-bbbbbbbb.js', 'icon.svg']);
+    for (const file of ['assets/index-bbbbbbbb.js', 'assets/DebtsPage-bbbbbbbb.js']) {
+      online = Object.fromEntries(Object.entries(TWO).filter(([name]) => name !== file));
+      expect(await (await ask('', 'navigate')).text()).toBe(TWO['']);
+      expect(kept.get(SITE)).toBeDefined();
+      expect(await kept.get(SITE)!.text()).toBe(ONE['']);
+      expect(names()).toEqual(expect.arrayContaining(Object.keys(ONE)));
+    }
+  });
+
+  it('a new version that answers too late: the kept one opens and still has its files; the new one is there, whole, next time', async () => {
+    online = ONE;
+    await ask('', 'navigate');
+    online = TWO; wait = 5000;
+    expect(await (await ask('', 'navigate')).text()).toBe(ONE['']);
+    expect(names()).toEqual([...new Set([...Object.keys(ONE), ...Object.keys(TWO)])].sort());
+    expect(await kept.get(SITE)!.text()).toBe(TWO['']);
+  });
+
+  it('a page that isn’t the app (a Wi-Fi sign-in page) doesn’t replace it', async () => {
+    online = ONE;
+    await ask('', 'navigate');
+    online = { '': 'Sign in to the café’s Wi-Fi' };
+    await ask('', 'navigate');
+    online = {};
+    expect(await (await ask('', 'navigate')).text()).toBe(ONE['']);
   });
 });
 

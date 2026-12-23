@@ -2,19 +2,19 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Modal } from './components';
 
 /**
- * Why a part of the app that's downloaded later (another page, the upload screen) couldn't be: there's no connection, or
- * this tab has an older copy of the app than the one now online, so that part is no longer there. Undefined: some other error.
- * Reloading is the way out of both: a browser may remember a failed download until then.
+ * Why a part of the app that's downloaded later (another page, the upload screen) couldn't be: there's no connection, or it
+ * just didn't come: a weak signal, or this tab has an older copy of the app than the one now online, so that part is no
+ * longer there. Undefined: some other error. Reloading is the way out of all: a browser may remember a failed download until then.
  */
-export function failedDownload(e: unknown): 'offline' | 'updated' | undefined {
+export function failedDownload(e: unknown): 'offline' | 'missing' | undefined {
   const msg = e instanceof Error ? `${e.name} ${e.message}` : String(e);
   if (!/dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|ChunkLoadError|Loading chunk/i.test(msg)) return undefined;
-  return typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'updated';
+  return typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'missing';
 }
 
 const FAILED = {
   offline: { title: 'You’re offline', body: 'This part of the app isn’t on this device yet. Connect, then reload the app (your budget is saved).' },
-  updated: { title: 'Paydays has been updated', body: 'This tab still has the older version open. Reload the app to get the new one (your budget is saved), then try again.' },
+  missing: { title: 'This part didn’t load', body: 'The signal may have dropped, or Paydays has been updated since you opened it. Reload the app (your budget is saved), then try again.' },
 };
 
 /**

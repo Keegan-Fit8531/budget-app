@@ -27,14 +27,15 @@ const fetchPage = (id: string) => LATER.get(id)?.load().catch(() => { /* asked f
 void fetchPage(window.location.hash.split('/')[1]);
 
 /**
- * Fetches the rest quietly once the first page is drawn, one at a time. So each opens at once when it's tapped, works offline
- * (`public/sw.js` keeps only files that have been asked for), and still opens in a tab left open while a new version goes live.
+ * Fetches the rest quietly once something is drawn, one at a time, so each opens at once when it's tapped, and still opens
+ * in a tab left open while a new version goes live. Draws nothing: `main.tsx` puts it beside the lock screen, not behind it.
  */
-function useOtherPages() {
+export function OtherPages() {
   useEffect(() => {
     const t = setTimeout(async () => { for (const id of LATER.keys()) await fetchPage(id); }, 300);
     return () => clearTimeout(t);
   }, []);
+  return null;
 }
 
 function useHash(): string[] {
@@ -70,7 +71,6 @@ const SETUP = [
 
 export default function App() {
   const [rawPage = 'planner', ...rest] = useHash();
-  useOtherPages();
   // Deposits is a pop-up on Accounts now: #/accounts/deposits/<account>, and older #/deposits links too.
   const page = rawPage === 'deposits' ? 'accounts' : rawPage;
   const deposits = rawPage === 'deposits' ? (rest[0] ?? '') : rest[0] === 'deposits' ? (rest[1] ?? '') : undefined;

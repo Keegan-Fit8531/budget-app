@@ -88,7 +88,7 @@ export function UploadFlow({ job: firstJob, onClose, onPayslip, queue }: {
       (ex) => { if (live) setPhase({ s: 'review', draft: toDraft(ex, budgetRef.current, job.source, newId) }); },
       (e) => {
         if (!live) return;
-        // A part of the reader that couldn't be downloaded: this copy of the app is older than the one online, or there's no connection.
+        // A part of the reader that couldn't be downloaded: no connection, a weak one, or a newer version is online.
         const failed = failedDownload(e);
         const err = e instanceof ReaderError ? e : failed ? new ReaderError(failed === 'offline' ? 'offline' : 'app_updated') : new ReaderError(job.source === 'device' ? 'bad_file' : 'unusable', { detail: job.source === 'device' ? 'That file couldn’t be read on this device. Type the figures in instead.' : undefined });
         if (err.kind === 'cancelled') { if (!queue) onClose(); } else setPhase({ s: 'error', err });
@@ -178,6 +178,7 @@ function ErrorView({ err, source, onClose, closeLabel, onDevice, onRetry, onType
         {err.kind === 'app_updated' ? <button className="btn primary" onClick={() => window.location.reload()}>Reload the app</button> : <button className="btn" onClick={onType}>Type it in</button>}
         {source === 'gemini' && DEVICE_FALLBACK.has(err.kind) && <button className="btn" onClick={onDevice}>Read it on this device instead</button>}
         {source === 'gemini' && RETRY.has(err.kind) && <button className="btn primary" onClick={onRetry}>Try again</button>}
+        {source === 'device' && err.kind === 'offline' && <button className="btn primary" onClick={onDevice}>Try again</button>}
       </div>
     </>
   );

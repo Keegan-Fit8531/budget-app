@@ -1,8 +1,8 @@
 import { useEffect, useState, type ComponentType } from 'react';
 
 /**
- * A page whose code is downloaded the first time it's shown, or before that with `load()`. Nothing is drawn until it's here;
- * a download that fails goes to the `ErrorBoundary` around it.
+ * A page whose code is downloaded the first time it's shown, or before that with `load()`. Until it's here nothing is drawn,
+ * then, on a weak signal, that it's loading; a download that fails goes to the `ErrorBoundary` around it.
  * Not React's `lazy`: that leaves the page blank for up to 0.3 seconds, even when its code has already arrived.
  */
 export function onDemand<P extends object>(download: () => Promise<ComponentType<P>>) {
@@ -11,9 +11,16 @@ export function onDemand<P extends object>(download: () => Promise<ComponentType
   function OnDemand(props: P) {
     const [here, setHere] = useState(!!Page);
     const [error, setError] = useState<unknown>();
-    useEffect(() => { if (!here) load().then(() => setHere(true), setError); }, [here]);
+    const [slow, setSlow] = useState(false);
+    useEffect(() => {
+      if (here) return;
+      load().then(() => setHere(true), setError);
+      const t = setTimeout(() => setSlow(true), 400);
+      return () => clearTimeout(t);
+    }, [here]);
     if (error) throw error;
-    return Page ? <Page {...props} /> : null;
+    if (Page) return <Page {...props} />;
+    return slow ? <p className="muted" role="status">Loading…</p> : null;
   }
   return Object.assign(OnDemand, { load });
 }
