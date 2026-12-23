@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { depositFor } from '../../../engine/balances/deposits';
 import { morningFlag } from '../../../engine/balances/freeze';
-import { periodContaining } from '../../../engine/periods';
+import { periodContaining, recordPayday } from '../../../engine/periods';
 import { planFor } from '../../../engine/plan';
 import { budget } from '../../../testing/fixtures';
 import { autoBalance } from '../../../engine/rebalance';
-import { recordPay, resetPay, setForThisPay, setThisPay } from './thisPay';
+import { recordPay, removePay, resetPay, setForThisPay, setThisPay } from './thisPay';
 
 // Spare (fixed $100 a pay) is set to $250 for the 19 Nov pay only.
 function spareBudget() {
@@ -60,6 +60,33 @@ describe('the pay received (the Pay pop-up)', () => {
     recordPay(b, p, null, '2026-12-01');
     expect(b.payActuals[p.start]).toBeUndefined();
     expect(planFor(b, p).pay).toBe(b.settings.expectedPay);
+  });
+
+  it('the wrong payslip, removed in Settings before payday, leaves nothing of its split behind', () => {
+    const today = '2026-11-12';
+    const sends = (wrongFirst: boolean) => {
+      const b = spareBudget();
+      const p = pay(b);
+      if (wrongFirst) { recordPay(b, p, 300000, today); removePay(b, p.start, today); }
+      b.split.find((l) => l.accountId === 'spare')!.amount = 40000; // changed before payday
+      recordPay(b, p, 500000, today); // the right one
+      return depositFor(b, 'spare', p, '2026-11-25');
+    };
+    expect(sends(true)).toBe(sends(false));
+    expect(sends(true)).toBe(40000);
+  });
+
+  it('a past pay removed in Settings keeps what payday sent, and a payday its payslip moved goes back', () => {
+    const b = spareBudget();
+    recordPayday(b, '2026-11-18'); // usually the 19th
+    const p = periodContaining('2026-11-20', b.settings);
+    recordPay(b, p, 300000, '2026-11-18');
+    b.payslips = { [p.start]: { payDay: p.start, net: 300000 } };
+    b.split.find((l) => l.accountId === 'spare')!.amount = 40000;
+    removePay(b, '2026-11-18', '2026-11-25');
+    expect([b.payActuals, b.payslips]).toEqual([{}, {}]);
+    expect(depositFor(b, 'spare', pay(b), '2026-11-25')).toBe(10000);
+    expect(pay(b).start).toBe('2026-11-19');
   });
 
   it('Back to auto is offered for an amount you set, even after balancing lowered it, and takes it out', () => {

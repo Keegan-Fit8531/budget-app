@@ -1,25 +1,36 @@
 import type { ISODate } from '../../../core/dates';
 import type { Budget, Cents, PaydayMode } from '../../../core/types';
 import { freezePaySplit, keepSplitChange, unfreezePaySplit } from '../../../engine/balances/freeze';
-import type { Period } from '../../../engine/periods';
+import { clearPaydayMove, type Period } from '../../../engine/periods';
 
 // ---------------------------------------------------------------------------------------------
 // Amounts set for one pay only, from the Planner: "What's different this pay" (Change / Reset) and
 // "Reset to defaults".
 // ---------------------------------------------------------------------------------------------
 
+/** Forget the amount recorded for a pay: one whose payday hasn't passed is unlocked, to be planned again (one that has stays locked). */
+function forgetPay(b: Budget, start: ISODate, today: ISODate): void {
+  delete b.payActuals[start];
+  if (!(start < today)) unfreezePaySplit(b, start);
+}
+
 /**
  * The pay received for `period` (typed in the Planner's Pay pop-up), or with null back to the expected pay.
- * Recording it locks that pay's split; clearing it unlocks a pay whose payday hasn't passed (one that has stays locked).
+ * Recording it locks that pay's split.
  */
 export function recordPay(b: Budget, period: Period, amount: Cents | null, today: ISODate): void {
-  if (amount === null) {
-    delete b.payActuals[period.start];
-    if (!(period.start < today)) unfreezePaySplit(b, period.start);
-  } else {
+  if (amount === null) forgetPay(b, period.start, today);
+  else {
     b.payActuals[period.start] = amount;
     freezePaySplit(b, period, today);
   }
+}
+
+/** Remove a recorded pay with its payslip (Settings → Pay history). A payday the payslip moved goes back to its usual day. */
+export function removePay(b: Budget, start: ISODate, today: ISODate): void {
+  forgetPay(b, start, today);
+  if (b.payslips) delete b.payslips[start];
+  clearPaydayMove(b, start);
 }
 
 /**

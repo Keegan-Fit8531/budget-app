@@ -8,7 +8,7 @@ import { newId, useBudget } from '../state/store';
 import type { Cents, DateRange, EnvelopeSpan, Frequency, Item } from '../core/types';
 import { Modal, ModalFoot } from '../ui/components';
 import { useChanged } from '../ui/unsaved';
-import { askConfirm } from '../ui/confirm';
+import { askDelete } from '../ui/confirm';
 import { accountChoices } from './accountChoices';
 import { BreaksField, withDraft } from './BreaksField';
 import { PaidBackField, fromDrafts, toDrafts } from './PaidBackField';
@@ -127,8 +127,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
 
   async function remove() {
     if (!item) return;
-    // Asked first, like removing a debt or goal: a tap on Delete beside Save can't lose a cost.
-    if (!await askConfirm({ title: `Delete ${item.name}?`, text: 'It stops being planned from now on. To get it back, add it again or use Settings → Saved copies.', yes: 'Delete', danger: true })) return;
+    if (!await askDelete(item.name, 'It stops being planned from now on.')) return;
     update((b) => ({ ...b, items: b.items.filter((x) => x.id !== item.id) }));
     onClose();
   }

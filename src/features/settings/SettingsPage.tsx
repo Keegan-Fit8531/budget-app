@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Icon } from '../../ui/Icon';
 import { PageHead, Section } from '../../ui/components';
 import { ColorPicker } from '../../ui/ColorPicker';
+import { askDelete } from '../../ui/confirm';
 import { DraftInput } from '../../ui/DraftInput';
-import { fmtDay, monthName } from '../../core/dates';
-import { clearPaydayMove } from '../../engine/periods';
+import { fmtDay, monthName, todayISO } from '../../core/dates';
+import { removePay } from '../planner/logic/thisPay';
 import { cash } from '../../core/money';
 import { nextColor } from '../../core/colors';
 import { CostCategoriesEditor } from '../savings/CostCategories';
@@ -39,6 +40,14 @@ export function SettingsPage() {
 
   function setS<K extends keyof Budget['settings']>(k: K, v: Budget['settings'][K]) {
     update((b) => { b.settings[k] = v; return b; });
+  }
+
+  /** Pay history's ✕. */
+  async function forget(start: string) {
+    const slip = budget.payslips?.[start];
+    const changes = `${slip ? 'Its payslip goes too, and the' : 'The'} plan goes back to an estimate.${slip?.studentLoan ? ' The student loan stays as it is.' : ''}`;
+    if (!await askDelete(`${monthName(start)} ${start.slice(0, 4)}’s pay`, changes)) return;
+    update((b) => { removePay(b, start, todayISO()); return b; });
   }
 
   const costCount = (budget.costCategories ?? []).length;
@@ -110,7 +119,7 @@ export function SettingsPage() {
                 </span>
                 <b className="num">{cash(net)}</b>
                 <button className="icon-btn mini plain" aria-label={`Remove ${monthName(start)} pay`}
-                  onClick={() => update((b) => { delete b.payActuals[start]; if (b.payslips) delete b.payslips[start]; clearPaydayMove(b, start); return b; })}>
+                  onClick={() => forget(start)}>
                   <Icon name="x" size={16} />
                 </button>
               </div>

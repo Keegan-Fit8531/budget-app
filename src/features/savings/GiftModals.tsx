@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dot, Modal, ModalFoot } from '../../ui/components';
+import { askConfirm, askDelete } from '../../ui/confirm';
 import { useChanged } from '../../ui/unsaved';
 import { addPerson, contributions, ME, peopleOf, removeError, removePerson, renamePerson, setPersonTotal, UNASSIGNED, type Contribution } from './logic/contributions';
 import { dateError, fmtShort, todayISO } from '../../core/dates';
@@ -38,8 +39,10 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
     });
     onClose();
   }
-  function remove() {
+  async function remove() {
     if (!gift) return;
+    const [what, changes] = out ? ['taken out', `The saved balance goes up by ${cash(gift.amount)}.`] : gift.received ? ['added', 'It comes off the saved balance.'] : ['expected', 'It stops counting in the plan.'];
+    if (!await askDelete(`${cash(gift.amount)} ${what} on ${fmtShort(gift.date)}`, changes)) return;
     update((b) => {
       const g = (b.savings ?? []).find((x) => x.id === goal.id);
       if (!g) return b;
@@ -116,10 +119,12 @@ export function PersonModal({ goal, person, onClose }: { goal: SavingsGoal; pers
     });
     onClose();
   }
-  function remove() {
+  async function remove() {
     if (!person) return;
     const kept = removeError(goal, person.person);
     if (kept) return setErr(kept);
+    const total = person.total > 0 ? `The ${cash(person.total)} they put in won’t be assigned to anyone. ` : '';
+    if (!await askConfirm({ title: `Remove ${person.person}?`, text: `${total}The saved balance stays as it is.`, yes: 'Remove', danger: true })) return;
     update((b) => {
       const g = (b.savings ?? []).find((x) => x.id === goal.id);
       if (g) removePerson(g, person.person);

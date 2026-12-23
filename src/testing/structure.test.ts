@@ -204,4 +204,15 @@ describe('folder rules (AGENTS.md)', () => {
       .map((part) => `${f}: ${/function (\w+)/.exec(part)?.[1]} needs dirty={useChanged({ …its fields })} on its Modal, or useUnsaved({ … }) if it's drawn inside another pop-up`));
     expect(bad).toEqual([]);
   });
+
+  it('a Delete or Remove asks first: it’s in the same row as Save, or a small ✕ on a phone, so a slip can’t lose anything', () => {
+    const asks = /\bask(Delete|Confirm)\(/;
+    /** What each ✕ labelled "Remove …" runs: its onClick, and the function that calls. */
+    const crosses = (part: string) => [...part.matchAll(/aria-label=\{`Remove [^]{0,200}?onClick=\{([^]*?)\}>/g)]
+      .map(([, run]) => run + (new RegExp(`function ${/(\w+)\(/.exec(run)?.[1]}\\([^]*?\\n  }\\n`).exec(part)?.[0] ?? ''));
+    const bad = Object.entries(sources).filter(([f]) => f.endsWith('.tsx')).flatMap(([f, text]) => text.split(/^(?=(?:export )?(?:default )?function )/m)
+      .filter((part) => (/<ModalFoot remove=.*\bdanger\b/.test(part) && !asks.test(part)) || crosses(part).some((run) => /\bupdate\(/.test(run) && !asks.test(run)))
+      .map((part) => `${f}: ${/function (\w+)/.exec(part)?.[1]} needs askDelete(what, what else that changes), from ui/confirm, before it deletes`));
+    expect(bad).toEqual([]);
+  });
 });
