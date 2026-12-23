@@ -4,11 +4,12 @@ import { Section } from '../../ui/components';
 import { useBudget } from '../../state/store';
 import { COPIES_CHANGED, KEEP_DAYS, listCopies, readCopy, type CopyInfo } from '../../state/versions';
 import { askConfirm } from '../../ui/confirm';
+import { useKept } from '../../ui/kept';
 
 /** Put back a saved copy of everything: one is kept each day, for 3 months (see versions.ts). */
 export function SavedCopies() {
   const { restoreVersion } = useBudget();
-  const [copies, setCopies] = useState<CopyInfo[] | null>(null);
+  const [copies, setCopies] = useKept<CopyInfo[] | null>('copies', null); // kept, so the list is there when you come back
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // Listed again whenever a copy is stored (Start over, a restore, a sync keeping a copy), not only on opening.
   useEffect(() => {

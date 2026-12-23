@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Donut } from '../../ui/Donut';
 import { Icon } from '../../ui/Icon';
 import { AccIcon, Disclosure, MoveButtons, ReorderToggle, useFlip } from '../../ui/components';
+import { placed } from '../../ui/kept';
 import { moveAmong } from '../../core/order';
 import { bankSync } from '../../services/bank/bank';
 import { GoalCosts } from './GoalCosts';
@@ -83,8 +84,10 @@ export function SavingsPage() {
       )}
 
       <div ref={flip.ref} className={`stack gap-20${reorder ? ' reordering' : ''}`}>
-        {forecasts.map((f) => <GoalCard key={f.goal.id} f={f} plan={plan} extra={<>{pill(f.goal)}{mover(f.goal, goals)}</>} onEdit={() => setModal({ goal: f.goal })} />)}
-        {kiwis.map((g) => <KiwiSaverCard key={g.id} goal={g} extra={<>{pill(g)}{mover(g, kiwis)}</>} onEdit={() => setModal({ goal: g })} />)}
+        {placed([
+          forecasts.map((f) => <GoalCard key={f.goal.id} f={f} plan={plan} extra={<>{pill(f.goal)}{mover(f.goal, goals)}</>} onEdit={() => setModal({ goal: f.goal })} />),
+          kiwis.map((g) => <KiwiSaverCard key={g.id} goal={g} extra={<>{pill(g)}{mover(g, kiwis)}</>} onEdit={() => setModal({ goal: g })} />),
+        ])}
       </div>
       {(goals.length > 1 || kiwis.length > 1) && <ReorderToggle on={reorder} onChange={setReorder} />}
 

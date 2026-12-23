@@ -6,6 +6,7 @@ import type { Item } from '../../core/types';
 import { dueShare, type Due } from '../../engine/plan';
 import { ItemModal } from '../../shared/ItemModal';
 import { useBudget } from '../../state/store';
+import { useKept } from '../../ui/kept';
 import { ListGroup, ListLine } from '../../ui/List';
 import { dueDays } from './logic/dueList';
 import { dueItem } from './logic/splitRow';
@@ -17,7 +18,7 @@ import { dueItem } from './logic/splitRow';
  */
 export function DueList({ upcoming, isCurrent, today }: { upcoming: Due[]; isCurrent: boolean; today: ISODate }) {
   const { budget } = useBudget();
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKept('all due', false);
   const [cost, setCost] = useState<Item | null>(null);
   const days = dueDays(upcoming, all ? undefined : 8), first = dueDays(upcoming, 8);
   return (

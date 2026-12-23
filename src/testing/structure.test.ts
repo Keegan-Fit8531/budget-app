@@ -201,6 +201,9 @@ describe('folder rules (AGENTS.md)', () => {
         // The main button straight before Cancel, or a pop-up's Cancel + main button left in a hand-made row.
         if (/className="btn[^"]*primary/.test(l) && /'?>Cancel</.test(lines[i + 1] ?? '')) bad.push(`${f}:${i + 1}: Cancel goes before the main button`);
         if (/className="row end"/.test(l) && />Cancel</.test(lines[i + 1] ?? '') && /className="btn primary/.test(lines[i + 2] ?? '')) bad.push(`${f}:${i + 1}: put a pop-up's buttons in <ModalFoot>`);
+        // Its background reaches 12px up, over what scrolls: with less than 16px above it, it covers the edge of the last box.
+        const around = /^( *)<ModalFoot\b/.test(l) ? lines.slice(0, i).reverse().find((x) => /^ *<\w/.test(x) && x.search(/\S/) < l.search(/\S/)) : undefined;
+        if (around && +(/\bgap-(\d+)/.exec(around)?.[1] ?? 16) < 16) bad.push(`${f}:${i + 1}: <ModalFoot> needs gap-16 around it`);
       });
     }
     expect(bad).toEqual([]);

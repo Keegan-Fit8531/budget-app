@@ -1,8 +1,9 @@
-import { Children, useCallback, useContext, useEffect, useSyncExternalStore, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useSyncExternalStore, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtShort, todayISO } from '../core/dates';
 import { tone } from '../core/colors';
 import { Icon } from './Icon';
+import { Fresh, placed, useKept } from './kept';
 import { ReportDirty, useReport } from './unsaved';
 import { useAboveKeyboard } from './useAboveKeyboard';
 import { keepEntry, popUpKeys, popUpMoved, useModalFocus } from './useModalFocus';
@@ -72,9 +73,9 @@ export function Collapse({ open, children, stacked, id }: { open: boolean; child
   );
 }
 
-/** Reads and remembers whether something is open, per device (when given a key). */
-function useOpen(storageKey: string | undefined, initial: boolean): [boolean, (v: boolean) => void] {
-  const [open, setOpen] = useState(() => {
+/** Whether something is open: kept while you look at another page, and on this device for good when given a key. */
+function useOpen(name: string, storageKey: string | undefined, initial: boolean): [boolean, (v: boolean) => void] {
+  const [open, setOpen] = useKept(name, () => {
     if (!storageKey) return initial;
     try { const v = localStorage.getItem(storageKey); return v === null ? initial : v === 'open'; } catch { return initial; }
   });
@@ -98,14 +99,14 @@ function useShown(chosen: boolean, setChosen: (v: boolean) => void, forceOpen = 
  * `wide` puts the chevron at the far right, for a row that fills its card.
  */
 export function Disclosure({ title, meta, children, defaultOpen = false, forceOpen, storageKey, wide, ruled, className }: {
-  title: ReactNode; meta?: ReactNode; children: ReactNode; defaultOpen?: boolean;
+  title: string; meta?: ReactNode; children: ReactNode; defaultOpen?: boolean;
   /** Opens it while there's a problem to show; a tap still closes it. */
   forceOpen?: boolean;
   /** Remember open or closed on this device under this name. */
   storageKey?: string;
   wide?: boolean; ruled?: boolean; className?: string;
 }) {
-  const [chosen, setChosen] = useOpen(storageKey, defaultOpen);
+  const [chosen, setChosen] = useOpen(title, storageKey, defaultOpen);
   const [open, toggle] = useShown(chosen, setChosen, forceOpen);
   const id = useId();
   return (
@@ -124,7 +125,7 @@ export function Disclosure({ title, meta, children, defaultOpen = false, forceOp
 export function Section({ title, summary, children, defaultOpen = false, forceOpen, action }: {
   title: string; summary?: ReactNode; children: ReactNode; defaultOpen?: boolean; forceOpen?: boolean; action?: ReactNode;
 }) {
-  const [chosen, setChosen] = useState(defaultOpen);
+  const [chosen, setChosen] = useKept(title, defaultOpen);
   const [open, toggle] = useShown(chosen, setChosen, forceOpen);
   const id = useId();
   return (
@@ -220,7 +221,7 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
         <button className="icon-btn plain" aria-label="Close" onClick={() => dismiss()}><Icon name="x" /></button>
       </div>
       <ReportDirty.Provider value={inline ? report : setInnerDirty}>
-        {typeof children === 'function' ? children(close) : children}
+        <Fresh>{typeof children === 'function' ? children(close) : children}</Fresh>
       </ReportDirty.Provider>
       {/* Asked here rather than with ui/confirm, which draws its question with this Modal: the same look. */}
       {asking && (
@@ -340,7 +341,7 @@ function useWide(): boolean {
  */
 export function CardColumns({ children, innerRef, className }: { children: ReactNode; innerRef?: React.Ref<HTMLDivElement>; className?: string }) {
   const wide = useWide();
-  const list = Children.toArray(children);
+  const list = placed(children);
   return (
     <div ref={innerRef} className={`card-cols${className ? ` ${className}` : ''}`}>
       {wide

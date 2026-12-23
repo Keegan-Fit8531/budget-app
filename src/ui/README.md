@@ -7,9 +7,10 @@ the budget's rules (it can use `core/` helpers for dates, money and colours).
 words, colour and size. The pieces below are what it's built from.
 
 ## Files
-- `DESIGN.md`: building a screen: the pieces in their order, and the rules (✓ = checked by `testing/structure.test.ts`).
+- `DESIGN.md`: building a screen: the pieces in their order, and the rules (✓ = checked by `testing/structure.test.ts` or `phone.test.ts`).
 - `Card.tsx`: what every card is built from: `CardHead` (mark, name, one line; sync then edit on the right), `EditButton` (the one pencil), `Tiles` and `Tile` (figure tiles).
 - `components.tsx`: the shared building blocks: `PageHead` (page header), things that open (`Disclosure`, `Section`, `Collapse`, `DetailsToggle`), `Modal`, every pop-up (Escape closes the top one only; `inline` for a form shown as another pop-up's tab; `dirty`, from `useChanged`: ✕, Escape, Back or a tap outside asks before losing unsaved work), `ModalFoot` (its buttons, always in reach; `error` and a running `total` beside them), `Dot` and `AccIcon` (colour marks), `Chevron`, Reorder (`ReorderToggle`, `MoveButtons`, `useFlip`), `CardColumns`, and `ago` ("5 min ago").
+- `kept.ts`: a page as you left it, until the app closes: `useKept(name, start)`, a `useState` that's still there when you come back; `Place` (a page or a card, so two cards' `open` are kept apart; `placed` for a list of cards), `Fresh` (a pop-up: nothing in it is kept). `kept.test.ts`.
 - `ColorPicker.tsx`: `ColorPicker`, a colour from the palette (a button that opens the swatches; Escape closes just them).
 - `List.tsx`: a list laid out like a bank statement (`DESIGN.md` → A list), inside a `.list`: `ListGroup` (a heading that stays put, a note, its total, folding), `ListRest` (what's finished, folded), `ListLine` (day or mark, name, note, amount; a tap opens its form or shows more), and `Words` (a name and its note, for a row you tick: `.line.pick`).
 - `DetailParts.tsx`: `DetailTabs`, a card's Details lists one at a time (a tab with nothing in it is left out).
@@ -27,7 +28,7 @@ words, colour and size. The pieces below are what it's built from.
 - `PartsBar.tsx`: `PartsBar`, one bar split into parts (`thin` for envelopes); point, tap or slide along it for a floating tip with the part's name and amount (picked by how far along, 12px above and below count too, so thin parts are easy to hit). The tip is one line: a long label and note run off a phone's card (a payer named as the bank shows them). Use it for any bar of amounts. `keyed` adds a one-line key underneath, adding up parts that share a `key` and leaving out `noKey` ones; it shows only with two or more entries.
 - `LogoMark.tsx`: the Paydays logo.
 - `ErrorBoundary.tsx`: shows a message instead of a blank screen when a page fails (`failedDownload`: a part of the app loaded later couldn't be: offline, or it didn't come (a weak signal, a newer version live); both offer a reload). `ErrorBoundary.test.ts`.
-- `toast.ts`: `showToast`, a short note at the bottom of the screen that goes by itself. A change to the budget has one already (`state/store.tsx` → `update`).
+- `toast.ts`: `showToast`, a short note at the bottom of the screen that goes by itself; a tap on it reaches what's behind. A change to the budget has one already (`state/store.tsx` → `update`).
 - `theme.ts`: light, dark or follow the device, kept in this browser only (`readTheme`, `saveTheme`, `applyTheme` sets `data-theme` on `<html>`).
 - `styles/`: the stylesheet: tokens, base, shared component classes and page classes (its own README).
 
@@ -41,7 +42,8 @@ words, colour and size. The pieces below are what it's built from.
 - A name never goes in a `.seg`: a long one scrolls the choice out of sight sideways on a phone; that's what `<select>` is for.
 - Page headers (`.page-head`): title (`.page-title`), then the page's buttons (`.page-actions`) or view switch, then the pay arrows (`.pay-nav-steps`), always last at the right edge so ‹ › sit in the same place on every page. On a phone the buttons get their own row, in one line. The "Today" / "Next pay" button beside the arrows is always shown, dimmed when you're already there, so nothing moves.
 - The line under a page's title starts with `state/period.tsx` → `payName` ("This pay", "Next pay"): Planner, Savings and Insights open on the next pay, Accounts and Debts on this one. A page's adding is the + button; Reorder sits under its cards (`ReorderToggle`). Check by screenshotting each page's header: `npm run screenshot -- '#/debts' --width 400 --dark --only '.page-head'`.
-- A bank `SyncPill` that's current is just its icon on a phone, so card names aren't cut off; it's quiet (grey) while current and only stands out once old.
+- A `SyncPill` that's current is quiet (grey, no box on a phone) and only stands out once old. Its words ("2h ago") are how a phone sees when a balance came in, so they give way to the card's name only under 360px.
+- `useKept` needs a name of its own for each row or card (its id): two with the same one both come back open when only one was. A card with a `key` in `CardColumns` or `placed([...])` has it already.
 - A card's summary must fit a phone screen with room to spare (the owner checks on an iPhone, in dark mode).
   Put `DetailsToggle` directly above the `Collapse` it opens, so it stays where it was tapped.
 

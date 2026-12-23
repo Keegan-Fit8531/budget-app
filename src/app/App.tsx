@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Icon } from '../ui/Icon';
 import { AddMenu } from './AddMenu';
 import { PlannerPage } from '../features/planner/PlannerPage';
 import { PeriodProvider } from '../state/period';
 import { LogoMark } from '../ui/LogoMark';
+import { Place } from '../ui/kept';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { onDemand } from './onDemand';
+import { useRoute } from './route';
 import { BankAutoSync } from '../services/bank/BankSync';
 import { WeddingAutoSync } from '../services/wedding/WeddingSync';
 import { ReviewAutoRun, ShopSortAutoRun } from '../features/insights/MonthlyInsights';
@@ -38,24 +40,6 @@ export function OtherPages() {
   return null;
 }
 
-function useHash(): string[] {
-  const read = () => window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  const [parts, setParts] = useState(read);
-  useEffect(() => {
-    // A new page starts at the top; a pop-up opening on the same page (Deposits) leaves it where it is.
-    let page = read()[0];
-    const on = () => {
-      const next = read();
-      if (next[0] !== page && !(next[0] === 'deposits' && page === 'accounts')) window.scrollTo(0, 0);
-      page = next[0] === 'deposits' ? 'accounts' : next[0];
-      setParts(next);
-    };
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
-  return parts;
-}
-
 // The same two groups on a computer and a phone: the pages you use day to day (the sidebar's first group,
 // the phone's bottom bar), then the ones for setting things up (after the line, the phone's top bar).
 const MAIN = [
@@ -69,12 +53,13 @@ const SETUP = [
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
-/** The links to some of the pages: `side` for the sidebar, else for the phone's bars. */
+/** The links to some of the pages: `side` for the sidebar, else for the phone's bars. The page you're on goes back to its top. */
 function NavLinks({ to, page, side }: { to: typeof MAIN; page: string; side?: boolean }) {
   return to.map((n) => {
     const here = page === n.id;
     return (
-      <a key={n.id} href={`#/${n.id}`} className={`${side ? 'nav-link ' : ''}${here ? 'active' : ''}`} aria-current={here ? 'page' : undefined}>
+      <a key={n.id} href={`#/${n.id}`} className={`${side ? 'nav-link ' : ''}${here ? 'active' : ''}`} aria-current={here ? 'page' : undefined}
+        onClick={here ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : undefined}>
         <Icon name={n.icon} size={side ? 18 : 22} />{n.label}
       </a>
     );
@@ -82,10 +67,8 @@ function NavLinks({ to, page, side }: { to: typeof MAIN; page: string; side?: bo
 }
 
 export default function App() {
-  const [rawPage = 'planner', ...rest] = useHash();
-  // Deposits is a pop-up on Accounts now: #/accounts/deposits/<account>, and older #/deposits links too.
-  const page = rawPage === 'deposits' ? 'accounts' : rawPage;
-  const deposits = rawPage === 'deposits' ? (rest[0] ?? '') : rest[0] === 'deposits' ? (rest[1] ?? '') : undefined;
+  const [page, rest] = useRoute();
+  const deposits = rest[0] === 'deposits' ? (rest[1] ?? '') : undefined;
 
   const content =
     page === 'accounts' ? <AccountsPage deposits={deposits} /> :
@@ -118,7 +101,7 @@ export default function App() {
         </div>
         <Notices />
         {/* Keyed by page: going to another page clears a page that couldn't be shown. */}
-        <ErrorBoundary key={page}>{content}</ErrorBoundary>
+        <ErrorBoundary key={page}><Place name={page}>{content}</Place></ErrorBoundary>
       </main>
       </PeriodProvider>
 

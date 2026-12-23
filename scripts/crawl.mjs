@@ -1,7 +1,8 @@
 // Click everything on a page of the running dev server and report what breaks: page errors, console errors, a
-// page that couldn't be shown, odd text (NaN, undefined, Infinity, [object Object], Invalid Date, "$-5") and
-// anything sticking out sideways at the width given. Every button, tab and in-app link on the page is clicked,
-// and every pop-up a click opens is crawled the same way (two levels deep), then closed.
+// page that couldn't be shown, odd text (NaN, undefined, Infinity, [object Object], Invalid Date, "$-5"),
+// anything sticking out sideways at the width given and, at phone width, what's too small for a finger or makes an
+// iPhone zoom in. Every button, tab and in-app link on the page is clicked, and every pop-up a click opens is
+// crawled the same way (two levels deep), then closed.
 //   npm run dev                                          (in another terminal first)
 //   npm run crawl -- savings                             one page with the real budget, at phone width
 //   npm run crawl -- planner,accounts --today 2026-11-22 --dark
@@ -24,6 +25,7 @@ const today = opt('--today');
 const width = Number(opt('--width', '400'));
 const maxClicks = Number(opt('--max', '400'));
 const port = opt('--port', '5173');
+const phone = width < 900;
 const dark = args.includes('--dark');
 const verbose = args.includes('--verbose');
 const routes = (args.find((a) => !a.startsWith('--')) ?? 'planner,accounts,debts,savings,insights,settings')
@@ -42,12 +44,35 @@ const ODD = [/\bNaN\b/, /\bundefined\b/, /\bInfinity\b/, /\[object Object\]/, /I
 // Not clicked: what reloads, wipes or connects things, picks files, or only reorders (it hides the cards' own buttons).
 const SKIP = /^(Reorder|Move .* (up|down)|Reload the app|Start over|Disconnect|Restore|Sync now|Connect|Upload|Read on this device|Download|Export)/i;
 const findings = [];
+const told = new Set(); // each thing too small is said once
 const note = (route, where, msg) => {
   const f = `[${route}] ${where}: ${msg}`;
   if (!findings.includes(f)) { findings.push(f); console.log(f); }
 };
 
-/** Odd text, an error message in place of the page, and anything sticking out past the right edge. */
+/** Runs in the page: what a finger has under 44px of, found by asking what's under each point around it, and boxes with text under 16px. Each once. */
+function tooSmall(sel) {
+  const seen = (window.__measured ??= new Set()), was = window.scrollY, out = [];
+  for (const e of (document.querySelector(sel) ?? document.body).querySelectorAll('button, a[href], [role=button], input, select, textarea')) {
+    const el = /checkbox|radio|file/.test(e.type) ? e.closest('label') ?? e : e;
+    const what = `<${e.tagName.toLowerCase()} class="${e.className}"> "${(e.getAttribute('aria-label') || el.innerText || e.placeholder || '').trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
+    // Left as they are: a link in a sentence, and what `src/testing/phone.test.ts` lists (their words or their whole bar do the same).
+    if (seen.has(what) || e.disabled || !el.getClientRects().length || e.closest('[inert]') || e.matches(':is(p, .note, .small, .xs) a, .rule-part, .wk-chip, .parts-bar > button')) continue;
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const mine = (dx, dy) => { const top = document.elementFromPoint(x + dx, y + dy); return !!top && el.contains(top); };
+    const reach = (dx, dy) => { let n = 0; while (n < 44 && mine(dx * (n + 1), dy * (n + 1))) n++; return n; };
+    if (!mine(0, 0)) continue; // behind a pop-up or a message
+    const w = reach(-1, 0) + reach(1, 0) + 1, h = reach(0, -1) + reach(0, 1) + 1, small = w < 43 || h < 43; // 43: one that starts part way through a pixel
+    if (small) out.push(`only ${w}x${h} to tap: ${what}`);
+    else seen.add(what);
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && el === e && e.type !== 'range' && parseFloat(getComputedStyle(e).fontSize) < 16) out.push(`an iPhone zooms in on ${what}`);
+  }
+  window.scrollTo(0, was);
+  return out;
+}
+
+/** Odd text, an error message in place of the page, anything sticking out past the right edge, and what's too small on a phone. */
 async function scan(page, route, where, root = 'body') {
   const res = await page.evaluate((sel) => {
     const el = document.querySelector(sel) ?? document.body;
@@ -74,6 +99,11 @@ async function scan(page, route, where, root = 'body') {
   if (res.over) note(route, where, `the page scrolls sideways by ${res.over}px`);
   for (const w of res.wide) note(route, where, `sticks out: ${w}`);
   for (const a of res.alerts) if (/couldn.t be shown|went wrong/i.test(a)) note(route, where, `SHOWN AN ERROR: ${a.replace(/\s+/g, ' ')}`);
+  if (!phone) return;
+  const measure = () => page.evaluate(tooSmall, root).catch(() => []);
+  if (!(await measure()).length) return;
+  await page.waitForTimeout(400); // it may still have been sliding open
+  for (const s of await measure()) if (!told.has(s)) { told.add(s); note(route, where, s); }
 }
 
 const labelOf = (loc) => loc.evaluate((e) => (e.getAttribute('aria-label') || e.innerText || e.getAttribute('title') || e.tagName)
@@ -150,7 +180,7 @@ async function clickAll(page, route, scope, where, depth, budgetLeft) {
 const browser = await playwright.chromium.launch();
 let total = 0;
 for (const route of routes) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, timezoneId: 'Pacific/Auckland', colorScheme: dark ? 'dark' : 'light' });
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone, timezoneId: 'Pacific/Auckland', colorScheme: dark ? 'dark' : 'light' });
   // The budget goes in once per page; reloads after that keep what the clicks changed.
   await ctx.addInitScript((s) => {
     if (sessionStorage.getItem('crawl')) return;

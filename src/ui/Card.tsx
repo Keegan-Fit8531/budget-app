@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 
 /**
  * A card's top row: its colour mark (`AccIcon`), its name and one line under it, then what sits on the
- * right, in this order: the sync pill, then one edit button (or the move buttons while reordering).
+ * right, in this order: the sync pill, then one edit button (only the move buttons while reordering).
  */
 export function CardHead({ icon, title, sub, side }: { icon: ReactNode; title: ReactNode; sub?: ReactNode; side?: ReactNode }) {
   return (

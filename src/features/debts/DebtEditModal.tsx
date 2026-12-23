@@ -64,7 +64,7 @@ export function BalanceEditor({ debt: d, used, on, onAddPlan, editing: startEdit
 
   if (editing) {
     return (
-      <div className="stack gap-8">
+      <div className="stack gap-16">
         <div className="form-grid">
           <label className="field">Owed now
             <NumberInput autoFocus value={owedText} onChange={(e) => onOwed(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />

@@ -7,6 +7,7 @@
   --pad: var(--s-6); --pad-x: var(--s-6); --pad-b: var(--s-6); --stick: calc(-1 * var(--pad));
   background: var(--card); border-radius: var(--r-xl); padding: var(--pad) var(--pad-x) var(--pad-b); width: 100%; max-width: 540px; max-height: 92%;
   overflow: auto; overscroll-behavior: contain; scroll-padding-bottom: calc(var(--tap) + var(--s-6) + var(--pad-b)); display: flex; flex-direction: column; gap: var(--s-4); box-shadow: var(--shadow-pop);
+  outline: 0;   /* focus starts on the panel itself: no ring round one that opens by itself */
 }
 /* A tall modal scrolls; its parts keep their height (a scrolling .seg would otherwise be squashed flat). */
 .modal > * { flex-shrink: 0; }
@@ -87,6 +88,7 @@
 /* A ranked list where each row carries its own bar (share of the whole) */
 .bar-list { display: flex; flex-direction: column; gap: 10px; }
 .bar-list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; gap: 2px 10px; align-items: baseline; font-size: var(--fs-md); }
+button.bar-list-row { width: 100%; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
 .bar-list-row .track { grid-column: 1 / -1; height: 4px; border-radius: var(--r-pill); background: var(--soft); overflow: hidden; }
 .bar-list-row .track > div { height: 100%; border-radius: var(--r-pill); }
 
@@ -116,7 +118,7 @@
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
   width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 12px 16px; border-radius: var(--r-md);
   background: var(--ink); color: var(--bg); box-shadow: var(--shadow-pop); font-size: var(--fs-md); line-height: 1.4;
-  animation: toast-in 0.2s ease-out; transition: opacity 0.25s;
+  animation: toast-in 0.2s ease-out; transition: opacity 0.25s; pointer-events: none;
 }
 .toast.out { opacity: 0; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
@@ -136,13 +138,22 @@
 /* Small controls keep their look, but a finger gets the full --tap (44px) around them. The swatches grow
    instead: in their tight grid, the areas would overlap. */
 @media (pointer: coarse) {
-  .icon-btn.mini, .icon-btn.sm, .btn.small, .btn.link, .disc-head, button.sync-pill, .rule-key { position: relative; }
+  .icon-btn.mini, .icon-btn.sm, .btn.small, .btn.link, .disc-head, button.sync-pill, .rule-key { position: relative; z-index: 1; }
   .icon-btn.mini::before, .icon-btn.sm::before, .btn.small::before, .btn.link::before, .disc-head::before, button.sync-pill::before, .rule-key::before {
     content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     width: max(100%, var(--tap)); height: max(100%, var(--tap));
   }
-  .seg button { min-height: calc(var(--tap) - 6px); }
-  select.select-sm { min-height: calc(var(--tap) - 6px); }
+  /* A view switch: 38px of it drawn, in rows that are no taller for it. */
+  .seg { margin-block: -3px; }
+  .seg button { min-width: var(--tap); min-height: var(--tap); border-block: 3px solid transparent; border-radius: var(--r-md); background-clip: padding-box; }
+  .disc-body { padding-top: var(--s-2); }
+  .parts-bar { padding-block: 19px; margin-block: -19px; }
+  .parts-tip { bottom: calc(100% - 13px); }
+  button.bar-list-row { min-height: var(--tap); align-content: center; }
+  .bar-list:has(button) { gap: 0; }
+  tr[role="button"] { height: var(--tap); }
+  /* Links in a sentence reach over the lines beside them. */
+  :is(.note, .small, .xs) a:not([class]) { padding-block: 14px; }
   .swatch { width: var(--tap); height: var(--tap); }
 }
 

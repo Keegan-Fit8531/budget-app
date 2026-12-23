@@ -78,7 +78,7 @@ function SpendQuestion({ s, onDone }: { s: AsideSpend; onDone?: () => void }) {
         <b>{cash(-s.txn.amount)} {s.to ? `moved to ${s.to.name}` : `paid to ${shopOf(s)}`} on {fmtShort(s.txn.date)}.</b> What was it for?
         {p ? <span className="muted"> Probably {shopOf(s)} ({cash(-p.txn.amount)}).</span> : null}
       </p>
-      <div className="row wrap gap-6">
+      <div className="row wrap gap-8">
         {s.likely.map((i) => <button key={i.id} className="btn small" onClick={() => pick(i.id)}>{asideLabel(i.name)}</button>)}
         <button className="btn small ghost" onClick={() => pick('')}>Something else</button>
         {onDone && <button className="btn small ghost" onClick={onDone}>Cancel</button>}
