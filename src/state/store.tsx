@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { freezePaySplitFrom, morningFlag, paySplitLocked } from '../engine/balances/freeze';
-import { planSync, pullBudget, pushBudget, readSyncBase, readSyncConfig, SyncError, takePairingFromUrl, writeSyncBase, writeSyncConfig, type SyncConfig } from '../services/sync/sync';
+import { joinRepo, leaveRepo, planSync, pullBudget, pushBudget, readSyncBase, readSyncConfig, SyncError, takePairingFromUrl, writeSyncBase, type SyncConfig } from '../services/sync/sync';
 import { todayISO } from '../core/dates';
 import { periodContaining } from '../engine/periods';
 import { autoBalance } from '../engine/rebalance';
 import { seedBudget } from '../core/seed';
 import type { Budget } from '../core/types';
-import { keepCopy, listCopies, localDay, readCopy, type SavedVersion } from './versions';
+import { keepCopy, listCopies, morningCopy, readCopy, type SavedVersion } from './versions';
 import { bringUpToDate, tidy } from './upgrade';
 
 const KEY = 'paydays.budget.v1';
@@ -24,22 +24,21 @@ function keepUnreadable(raw: string): void {
 }
 
 /** The saved budget, made current, with notes on anything in it that couldn't be read (shown by `app/Notices.tsx`). */
-function load(): { budget: Budget; notes: string[] } {
+export function load(): { budget: Budget; notes: string[] } {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Budget;
-      if (parsed.version === 1) {
-        const notes: string[] = [];
-        tidy(parsed, notes);
-        // Your own one-off data updates, when they're on this computer (never in the published app).
-        for (const m of Object.values(personal)) m.migrate(parsed);
-        const budget = bringUpToDate(parsed);
-        // What was set aside can be got back: the budget exactly as it was saved is kept.
-        if (notes.length) keepUnreadable(raw);
-        return { budget, notes };
-      }
+      if (parsed.version !== 1) throw new Error(`This version of the app can\u2019t open a budget of version ${parsed.version}`);
+      const notes: string[] = [];
+      tidy(parsed, notes);
+      // Your own one-off data updates, when they're on this computer (never in the published app).
+      for (const m of Object.values(personal)) m.migrate(parsed);
+      const budget = bringUpToDate(parsed);
+      // What was set aside can be got back: the budget exactly as it was saved is kept.
+      if (notes.length) keepUnreadable(raw);
+      return { budget, notes };
     }
   } catch (e) {
     // Couldn't read what's saved: keep a copy before starting blank, so it's never overwritten and lost.
@@ -50,17 +49,18 @@ function load(): { budget: Budget; notes: string[] } {
   return { budget: bringUpToDate(structuredClone(seedBudget)), notes: [] };
 }
 
-/** Once per locked pay: restore the frozen split from today’s morning copy when the Planner has drifted. */
+/**
+ * Once per locked pay: restore the frozen split from this morning’s copy when the Planner has drifted. No copy of this
+ * budget from this morning means nothing has changed today, so there's nothing to put back: an earlier day's undid what
+ * was changed since, and a new phone's blank one set every amount to $0.
+ */
 async function restoreSplitFromMorningCopy(current: Budget): Promise<Budget | null> {
   const today = todayISO();
   const p = periodContaining(today, current.settings);
   if (!paySplitLocked(current, p, today)) return null;
   const flag = morningFlag(p.start);
   if (current.flags?.includes(flag)) return null;
-  const infos = await listCopies();
-  const day = localDay(new Date());
-  // Prefer today’s first-edit copy; on payday itself, the newest earlier copy is “how it stood this morning”.
-  const morning = infos.find((i) => localDay(new Date(i.at)) === day) ?? (p.start === today ? infos[0] : undefined);
+  const morning = morningCopy(await listCopies(), new Date());
   if (!morning) return null;
   const copy = await readCopy(morning.at);
   if (!copy?.budget) return null;
@@ -78,9 +78,12 @@ export type SyncStatus =
   | { state: 'synced'; at: string }
   | { state: 'error'; message: string };
 
+/** Changes the budget. `'auto'`: the app does it by itself (the bank's news), so it's never newer than a change made by hand on another device (`stamp`). */
+export type Update = (fn: (b: Budget) => Budget, by?: 'auto') => void;
+
 interface Store {
   budget: Budget;
-  update: (fn: (b: Budget) => Budget) => void;
+  update: Update;
   replace: (b: Budget) => void;
   reset: () => void;
   /** Put back a saved copy (Settings → Saved copies; the current budget is kept first, so this can be undone too). */
@@ -102,7 +105,17 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null);
 
-const stamp = (b: Budget): Budget => { b.updatedAt = new Date().toISOString(); return b; };
+/**
+ * Marks a change as made now, and always later than the copy it's made from (`from`). A sync keeps the newest, so a
+ * change on a phone whose clock is behind was put back by the laptop that saved the copy before it.
+ * What the app does by itself (`'auto'`) is up to a second later than that copy instead: the bank's news on a laptop
+ * that was weeks behind counted as the newest, and replaced everything done on the phone since.
+ */
+export const stamp = (b: Budget, from = b, by?: 'auto'): Budget => {
+  const now = Date.now(), was = Date.parse(from.updatedAt ?? '') || 0;
+  b.updatedAt = new Date(by === 'auto' ? was + 1 + (now % 1000) : Math.max(now, was + 1)).toISOString();
+  return b;
+};
 const newer = (a: Budget, b: Budget) => (a.updatedAt ?? '') > (b.updatedAt ?? '');
 
 // Opened from a "connect this device" QR code? Save that connection before anything else runs.
@@ -123,8 +136,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [sync, setSync] = useState<SyncStatus>(() => pairing && !pairing.ok
     ? { state: 'error', message: pairing.reason }
     : readSyncConfig() ? { state: 'syncing' } : { state: 'off' });
-  // A device that's just been connected takes the budget from the repo (what it had is kept in Saved copies).
-  const preferRemote = useRef(!!pairing?.ok);
+  // A device connected to the repo for the first time takes the budget from it (what it had is kept in Saved copies).
+  const preferRemote = useRef(!!pairing?.ok && pairing.fresh);
   // The repo file's version and the change last saved there, so only real changes are sent.
   const sha = useRef<string | undefined>(undefined);
   const savedAt = useRef<string | undefined>(undefined);
@@ -168,14 +181,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       const plan = planSync(local, remote, readSyncBase(), connecting);
       preferRemote.current = false;
       if (plan.take === 'remote' && remote) {
-        // Changes this browser had are kept even if a copy was taken earlier today (force).
+        // Changes this browser had are kept even if a copy was taken earlier today.
         const next = takeIn(remote.budget);
-        setBudget((cur) => { keepCopy(cur, plan.keepLocal); return next; });
+        setBudget((cur) => { keepCopy(cur, 'replaced', plan.keepLocal); return next; });
         if (plan.keepLocal && !connecting) setClash('here');
         sha.current = remote.sha;
         savedAt.current = remote.budget.updatedAt;
       } else if (plan.take === 'local') {
-        if (plan.keepRemote && remote) { keepCopy(remote.budget, true); setClash('there'); }
+        if (plan.keepRemote && remote) { keepCopy(remote.budget, 'other'); setClash('there'); }
         sha.current = await pushBudget(c, local, remote?.sha);
         savedAt.current = local.updatedAt;
       } else {
@@ -217,10 +230,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   // Re-checks after saves so the first-edit-of-day copy (taken before the change) can restore the split.
   useEffect(() => {
     let cancelled = false;
+    const from = latest.current;
     void (async () => {
-      const next = await restoreSplitFromMorningCopy(latest.current);
-      if (cancelled || !next) return;
-      setBudget(() => stamp(next));
+      const next = await restoreSplitFromMorningCopy(from);
+      // Changed meanwhile: it's looked at again after that change.
+      if (!cancelled && next) setBudget((cur) => (cur === from ? stamp(next, from, 'auto') : cur));
     })();
     return () => { cancelled = true; };
   }, [budget.updatedAt]);
@@ -250,26 +264,34 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [budget, reconcile, retry]);
 
-  const update = useCallback((fn: (b: Budget) => Budget) => setBudget((b) => { keepCopy(b); return stamp(autoBalance(fn(structuredClone(b)))); }), []);
-  const replace = useCallback((b: Budget) => { const next = takeIn(b); setBudget((cur) => { keepCopy(cur, true); return stamp(next); }); }, [takeIn]);
-  const reset = useCallback(() => setBudget((cur) => { keepCopy(cur, true); return stamp(autoBalance(structuredClone(seedBudget))); }), []);
-  const restoreVersion = useCallback((v: SavedVersion) => { const next = takeIn(v.budget); setBudget((cur) => { keepCopy(cur, true); return stamp(next); }); }, [takeIn]);
+  const update = useCallback<Update>((fn, by) => setBudget((b) => { keepCopy(b); return stamp(autoBalance(fn(structuredClone(b))), b, by); }), []);
+  const replace = useCallback((b: Budget) => { const next = takeIn(b); setBudget((cur) => { keepCopy(cur, 'replaced'); return stamp(next, cur); }); }, [takeIn]);
+  const reset = useCallback(() => {
+    if (!readSyncConfig()) writeSyncBase(null); // connecting later takes the repo's budget, not this blank one
+    setBudget((cur) => { keepCopy(cur, 'replaced'); return stamp(autoBalance(structuredClone(seedBudget)), cur); });
+  }, []);
+  const restoreVersion = useCallback((v: SavedVersion) => { const next = takeIn(v.budget); setBudget((cur) => { keepCopy(cur, 'replaced'); return stamp(next, cur); }); }, [takeIn]);
 
   const connectSync = useCallback(async (c: SyncConfig) => {
     await pullBudget(c); // checks the repo and token before saving them
-    writeSyncConfig(c);
-    writeSyncBase(null);
+    preferRemote.current = joinRepo(c);
     sha.current = undefined;
     savedAt.current = undefined;
-    preferRemote.current = true; // connecting: the repo's budget comes to this browser
     await reconcile();
   }, [reconcile]);
-  const disconnectSync = useCallback(() => { writeSyncConfig(null); writeSyncBase(null); sha.current = undefined; setSync({ state: 'off' }); }, []);
+  const disconnectSync = useCallback(() => { leaveRepo(latest.current.updatedAt); sha.current = undefined; setSync({ state: 'off' }); }, []);
   const syncNow = useCallback(() => { void reconcile(); }, [reconcile]);
   const dismissClash = useCallback(() => setClash(null), []);
 
   return <Ctx.Provider value={{ budget, update, replace, reset, restoreVersion, sync, saveFailed, loadNotes, clash, dismissClash, connectSync, disconnectSync, syncNow }}>{children}</Ctx.Provider>;
 }
+
+/**
+ * A change whose result is needed after it (what a sync added). React can run a change a moment after `update`
+ * returns, so a variable set inside it may still be empty on the next line: wait for this instead.
+ */
+export const updateAndGet = <T,>(update: Update, fn: (b: Budget) => T, by?: 'auto'): Promise<T> =>
+  new Promise((done) => { update((b) => { done(fn(b)); return b; }, by); });
 
 export function useBudget(): Store {
   const s = useContext(Ctx);

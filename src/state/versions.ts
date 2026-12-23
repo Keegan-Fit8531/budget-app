@@ -11,7 +11,15 @@ import type { Budget } from '../core/types';
 // ---------------------------------------------------------------------------------------------
 
 export interface SavedVersion { at: string; budget: Budget }
-export interface CopyInfo { at: string; summary: string }
+export interface CopyInfo {
+  at: string;
+  summary: string;
+  /**
+   * Set when it isn't this budget's own past: 'replaced' is the budget this one took the place of (a restore, a
+   * backup, a fresh start, a newer copy from the repo), 'other' another browser's, kept when both had changed.
+   */
+  kind?: 'replaced' | 'other';
+}
 
 export const KEEP_DAYS = 90;
 /** Copies taken before a restore or a backup are extra; this keeps them from piling up. */
@@ -31,6 +39,17 @@ export function localDay(d: Date): string {
 export function needsCopy(ats: string[], now: Date): boolean {
   const today = localDay(now);
   return !ats.some((at) => localDay(new Date(at)) === today);
+}
+
+/** The copies of this budget as it was here (`list` newest first): none from before it came here, nor another browser's. */
+export function ownCopies(list: CopyInfo[]): CopyInfo[] {
+  const came = list.findIndex((c) => c.kind === 'replaced');
+  return (came < 0 ? list : list.slice(0, came)).filter((c) => !c.kind);
+}
+
+/** This morning's copy: this budget before today's first change. None while nothing has changed today. */
+export function morningCopy(list: CopyInfo[], now: Date): CopyInfo | undefined {
+  return ownCopies(list).find((c) => localDay(new Date(c.at)) === localDay(now));
 }
 
 /** Copies to forget: older than KEEP_DAYS days, and any beyond MAX_COPIES (oldest first). */
@@ -71,20 +90,22 @@ function finished(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = tx.onabort = () => reject(tx.error); });
 }
 
-/** Add copies (unless `onlyIfNone` and today has one) and forget old ones, in one go. */
-async function store(copies: SavedVersion[], onlyIfNone: boolean, now: Date): Promise<void> {
+const newestFirst = (list: CopyInfo[]) => list.sort((a, b) => b.at.localeCompare(a.at));
+
+/** Add copies (with `unlessToday`, only if none of the ones it picks is today's) and forget old ones, in one go. */
+async function store(copies: SavedVersion[], now: Date, kind?: CopyInfo['kind'], unlessToday?: (list: CopyInfo[]) => CopyInfo[]): Promise<void> {
   const tx = (await db()).transaction([LIST, BUDGETS], 'readwrite');
   const list = tx.objectStore(LIST);
   const budgets = tx.objectStore(BUDGETS);
-  const keys = list.getAllKeys();
-  keys.onsuccess = () => {
-    const ats = keys.result as string[];
-    const adding = onlyIfNone && !needsCopy(ats, now) ? [] : copies;
+  const all = list.getAll();
+  all.onsuccess = () => {
+    const had = newestFirst(all.result as CopyInfo[]);
+    const adding = unlessToday && !needsCopy(unlessToday(had).map((c) => c.at), now) ? [] : copies;
     for (const c of adding) {
-      list.put({ at: c.at, summary: describe(c.budget) } satisfies CopyInfo);
+      list.put({ at: c.at, summary: describe(c.budget), ...(kind ? { kind } : {}) } satisfies CopyInfo);
       budgets.put(c);
     }
-    for (const at of toForget([...ats, ...adding.map((c) => c.at)], now)) { list.delete(at); budgets.delete(at); }
+    for (const at of toForget([...had, ...adding].map((c) => c.at), now)) { list.delete(at); budgets.delete(at); }
   };
   await finished(tx);
 }
@@ -97,7 +118,7 @@ const moved: Promise<void> = (async () => {
     localStorage.removeItem('paydays.lastUpload');
     const old = JSON.parse(localStorage.getItem(OLD_KEY) ?? 'null') as SavedVersion[] | null;
     if (!Array.isArray(old)) return;
-    if (old.length) await store(old.filter((v) => v && v.at && v.budget), false, new Date());
+    if (old.length) await store(old.filter((v) => v && v.at && v.budget), new Date());
     localStorage.removeItem(OLD_KEY);
   } catch { /* leave them where they are */ }
 })();
@@ -109,7 +130,7 @@ export async function listCopies(): Promise<CopyInfo[]> {
     const tx = (await db()).transaction(LIST, 'readonly');
     const req = tx.objectStore(LIST).getAll();
     await finished(tx);
-    return (req.result as CopyInfo[]).sort((a, b) => b.at.localeCompare(a.at));
+    return newestFirst(req.result as CopyInfo[]);
   } catch { return []; }
 }
 
@@ -130,17 +151,19 @@ let lastDay: string | undefined;
 export const COPIES_CHANGED = 'paydays:copies';
 
 /**
- * Keep a copy of `b`, the budget as it is before a change: the first change of each day, or always
- * when `force` (before a restore, a backup or a fresh start, or a sync replacing changes, so that can be switched back).
+ * Keep a copy of `b`: this budget before a change (the first change of each day), or with `kind` one that's being
+ * replaced (or another browser's): `always`, or only when today has no copy yet (a sync replacing no changes of yours).
  */
-export function keepCopy(b: Budget, force = false): void {
+export function keepCopy(b: Budget, kind?: CopyInfo['kind'], always = !!kind): void {
   const now = new Date();
   const day = localDay(now);
-  if (!force && lastDay === day) return;
-  lastDay = day;
+  if (!kind && lastDay === day) return;
+  // The budget that takes its place gets a copy of its own before its first change.
+  if (kind === 'replaced') lastDay = undefined;
+  else if (!kind) lastDay = day;
   if (typeof indexedDB === 'undefined') return;
   const copy = { at: now.toISOString(), budget: structuredClone(b) };
-  void moved.then(() => store([copy], !force, now))
+  void moved.then(() => store([copy], now, kind, always ? undefined : kind ? (list) => list : ownCopies))
     .then(() => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(COPIES_CHANGED)); })
     .catch(() => { /* this browser can't keep copies */ });
 }

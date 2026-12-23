@@ -12,6 +12,19 @@ export function toISO(d: Date): ISODate {
   return d.toISOString().slice(0, 10);
 }
 
+/** A real `YYYY-MM-DD` day (not "2026-13-45", or a year of five figures). */
+export const isDay = (s: unknown): s is ISODate => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(toDate(s)) === s;
+
+/**
+ * What's wrong with a date box's date, for the form to say; empty when it's fine (`optional`: it can be left
+ * empty). A box can be cleared, and while a year is typed it holds every step of it (0202, 20270): worked with,
+ * those put up the error screen or a cost nothing can read. So check before a preview uses it too, not only on Save.
+ */
+export function dateError(d: string, optional = false): string {
+  if (!d) return optional ? '' : 'Pick a date.';
+  return isDay(d) && d >= '1900' && d < '2200' ? '' : 'Check the year in the date.';
+}
+
 export function addDays(iso: ISODate, n: number): ISODate {
   const d = toDate(iso);
   d.setUTCDate(d.getUTCDate() + n);

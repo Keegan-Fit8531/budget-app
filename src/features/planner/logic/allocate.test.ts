@@ -1,10 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyAllocation, existingExtras, undoAllocation } from './allocate';
+import { applyAllocation, existingExtras, typedError, undoAllocation } from './allocate';
 import { planFor } from '../../../engine/plan';
 import { periodContaining } from '../../../engine/periods';
 import type { Budget } from '../../../core/types';
 import { budget, heldGemBudget } from '../../../testing/fixtures';
 import { debtPay, projectedOwed } from '../../debts/logic/amounts';
+
+it('an amount that can’t be read is said, not counted as $0', () => {
+  const bad = 'Enter an amount in dollars and cents, like 18.50.';
+  expect(typedError(['a', 'b'], { a: '50', b: 'abc' })).toBe(bad);
+  expect(typedError(['a'], { a: '1,234.567' })).toBe(bad);
+  expect(typedError(['a'], { a: '-20' })).toBe('Enter $0 or more.');
+  // Fine: nothing typed (it stays as spending money), and one left behind in a box that isn't ticked.
+  expect(typedError(['a', 'b'], { a: '1,234.56', b: '', c: 'abc' })).toBe('');
+});
 
 describe('optimising the leftover, then changing it', () => {
   function twoGoals() {

@@ -1,5 +1,5 @@
 import { todayISO, type ISODate } from '../../../core/dates';
-import { planFor } from '../../../engine/plan';
+import { fundedIn } from '../../../engine/plan';
 import { shiftPeriod } from '../../../engine/periods';
 import { firstPayToCome } from './savings';
 import type { Budget, Cents, GoalCost, SavingsGoal } from '../../../core/types';
@@ -29,6 +29,9 @@ export function groupCostCategories(b: Budget): void {
 export function spentOn(c: GoalCost): Cents {
   return (c.spends ?? []).reduce((t, x) => t + x.amount, 0);
 }
+
+/** What a cost comes to: its amount, or what's been spent on it when that's more. */
+export const costTotal = (c: GoalCost): Cents => Math.max(c.amount, spentOn(c));
 
 /** Still to pay on a cost: nothing if it's marked paid, else its amount minus what's been spent. */
 export function leftOn(c: GoalCost): Cents {
@@ -68,7 +71,18 @@ export interface GoalCostSummary {
   checks: CostCheck[];
   /** Steady amount each pay that covers every cost by its date. */
   neededPerPay?: Cents;
-  byCategory: { category: string; amount: Cents }[];
+}
+
+/** One category of a goal's costs, as the page lists them. */
+export interface CostGroup {
+  cat: string;
+  /** Still to pay, with whether the fund will cover each. */
+  open: CostCheck[];
+  done: GoalCost[];
+  total: Cents;
+  left: Cents;
+  short: Cents;
+  undated: boolean;
 }
 
 /**
@@ -82,15 +96,14 @@ export function projectedAt(b: Budget, goal: SavingsGoal, date: ISODate, today: 
 
 /**
  * `projectedAt` for many dates: each pay's send is worked out once, however many dates are asked for
- * (`planFor` is slow, and a goal's costs ask for one date each).
+ * (a goal's costs ask for one date each).
  */
 function fundAt(b: Budget, goal: SavingsGoal, today: ISODate): (date: ISODate) => { amount: Cents; pays: number } {
   const sends: { start: ISODate; amount: Cents }[] = [];
   let next = firstPayToCome(b, goal, today);
   return (date) => {
     while (sends.length < 400 && next.start <= date) {
-      const funded = planFor(b, next, today).accounts.find((a) => a.account.id === goal.accountId)?.funded ?? 0;
-      sends.push({ start: next.start, amount: funded + (goal.otherPerPay ?? 0) });
+      sends.push({ start: next.start, amount: fundedIn(b, goal.accountId, next, today) + (goal.otherPerPay ?? 0) });
       next = shiftPeriod(next, 1, b.settings);
     }
     // Expected gifts (not yet in the balance) count from their date.
@@ -127,7 +140,7 @@ export function changeSaved(b: Budget, goal: SavingsGoal, amount: Cents, today: 
 
 export function summariseCosts(b: Budget, goal: SavingsGoal, today: ISODate): GoalCostSummary {
   const costs = goal.costs ?? [];
-  const total = costs.reduce((t, c) => t + Math.max(c.amount, spentOn(c)), 0);
+  const total = costs.reduce((t, c) => t + costTotal(c), 0);
   const toPay = costs.reduce((t, c) => t + leftOn(c), 0);
   const paid = total - toPay;
   const unpaid = costs.filter((c) => leftOn(c) > 0)
@@ -156,13 +169,27 @@ export function summariseCosts(b: Budget, goal: SavingsGoal, today: ISODate): Go
   }
 
   const byTarget = goal.targetDate ? fund(goal.targetDate).amount : undefined;
-  const cats = new Map<string, Cents>();
-  for (const c of costs) cats.set(c.category || 'Other', (cats.get(c.category || 'Other') ?? 0) + Math.max(c.amount, spentOn(c)));
   return {
     total, paid, toPay, checks, neededPerPay,
     byTarget, leftAtTarget: byTarget !== undefined ? byTarget - toPay : undefined,
-    byCategory: [...cats.entries()].map(([category, amount]) => ({ category, amount })).sort((x, y) => y.amount - x.amount),
   };
+}
+
+/** A goal's costs by category, in the list's order (`checks`: from `summariseCosts`). Their totals add up to its total. */
+export function costGroups(b: Budget, goal: SavingsGoal, checks: CostCheck[]): CostGroup[] {
+  const cats = costCategories(b);
+  return cats.map((cat) => {
+    const inCat = (c: GoalCost) => (c.category ?? cats[0]) === cat;
+    const costs = (goal.costs ?? []).filter(inCat), open = checks.filter((c) => inCat(c.cost));
+    return {
+      cat, open,
+      done: costs.filter((c) => leftOn(c) === 0),
+      total: costs.reduce((t, c) => t + costTotal(c), 0),
+      left: costs.reduce((t, c) => t + leftOn(c), 0),
+      short: open.reduce((t, c) => t + (c.by && !c.covered ? c.short : 0), 0),
+      undated: open.some((c) => !c.by),
+    };
+  }).filter((g) => g.open.length + g.done.length > 0);
 }
 
 /** Spend money from a goal on a cost (existing, or a new one). Takes it off the saved balance (`changeSaved`). */

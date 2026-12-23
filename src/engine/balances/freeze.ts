@@ -12,9 +12,9 @@ export function paySplitLocked(b: Budget, p: Period, today: ISODate = todayISO()
 }
 
 /**
- * What to lock in for one account when freezing a pay. Prefers what actually landed in the bank,
- * then an earlier auto-balance amount before the live figure collapsed (e.g. Gem/Afterpay → $0),
- * then a one-pay override, then the live calculation.
+ * What to lock in for one account when freezing a pay: what the Planner said to send. Prefers what actually
+ * landed in the bank, then (a debt paid off since, so live is $0) the amount set for it before balancing took
+ * it away, then a one-pay override, balancing's own included, then the live calculation.
  */
 function snapshotDeposit(b: Budget, accountId: string, p: Period, today: ISODate): Cents {
   const live = liveDepositFor(b, accountId, p, today);
@@ -25,8 +25,10 @@ function snapshotDeposit(b: Budget, accountId: string, p: Period, today: ISODate
   if (credited > 0) return credited;
 
   const auto = b.autoBalanced?.[p.start]?.[accountId];
-  // Balancing later zeroed a deposit: keep what it was before (often this morning’s figure).
-  if (auto && auto.prev !== null && auto.prev > live) return auto.prev;
+  // Paid off on payday (Gem, Afterpay), so balancing zeroed it: keep what it was before (often this morning’s figure).
+  // Only then: a savings amount balancing lowered because the pay was short was sent at the lower one.
+  const paidOff = live <= 0 && (b.debts ?? []).some((d) => d.accountId === accountId);
+  if (paidOff && auto && auto.prev !== null && auto.prev > live) return auto.prev;
   if (auto && auto.to > live) return auto.to;
 
   const override = b.overrides?.[p.start]?.[accountId];
@@ -69,17 +71,23 @@ export function freezePaySplit(b: Budget, p: Period, today: ISODate = todayISO()
 
 /**
  * Copy another budget’s deposit figures into this one’s frozen split for a locked pay (e.g. today’s
- * morning copy, before the Planner drifted). Replaces any freeze already on that pay.
+ * morning copy, before the Planner drifted). Replaces any freeze already on that pay. A copy that had
+ * already locked the pay gives the split it locked: its automatic amounts went then, so working the
+ * pay out again would change what was sent.
  */
 export function freezePaySplitFrom(b: Budget, p: Period, source: Budget, today: ISODate = todayISO()): void {
   if (!paySplitLocked(b, p, today)) return;
   const src = structuredClone(source);
-  if (src.splitSent?.[p.start]) delete src.splitSent[p.start];
+  const locked = src.splitSent?.[p.start];
+  if (locked) delete src.splitSent![p.start];
+  const mine = b.splitSent?.[p.start];
   const sent: Record<string, Cents> = {};
   for (const a of b.accounts) {
     if (a.archived || a.id === b.settings.payAccountId) continue;
-    // Read the source as it planned that pay (overrides + live), not this budget’s drifted figures.
-    sent[a.id] = snapshotDeposit(src, a.id, p, today);
+    // Else read the source as it planned that pay (overrides + live), not this budget’s drifted figures.
+    // An account it hasn't got (added since) keeps its own amount, not $0.
+    const there = src.accounts.some((x) => x.id === a.id);
+    sent[a.id] = locked?.[a.id] ?? (there ? snapshotDeposit(src, a.id, p, today) : mine?.[a.id] ?? snapshotDeposit(b, a.id, p, today));
   }
   b.splitSent = { ...(b.splitSent ?? {}), [p.start]: sent };
   clearAutoOverridesForPay(b, p.start);

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Dot, Modal, ModalFoot } from '../../ui/components';
-import { allocationTargets, allowancePerWeek, applyAllocation, existingExtras, undoAllocation, type AllocationUndo, type AllocMode } from './logic/allocate';
+import { allocationTargets, allowancePerWeek, applyAllocation, existingExtras, typedError, undoAllocation, type AllocationUndo, type AllocMode } from './logic/allocate';
 import { fmtShort, monthName, todayISO } from '../../core/dates';
 import { planFor } from '../../engine/plan';
 import { type Period } from '../../engine/periods';
@@ -75,26 +75,32 @@ export function OptimiseModal({ period, leftover: leftNow, previous: record, onC
     const first = targets.find((t) => t.kind === 'goal');
     return first ? { [first.id]: centsToInput(leftover) } : {};
   });
+  const [err, setErr] = useState('');
   const cents = (id: string) => (ticked.includes(id) ? Math.max(0, parseMoney(amounts[id] ?? '') ?? 0) : 0);
   const allocated = targets.reduce((t, x) => t + cents(x.id), 0);
   const left = leftover - allocated;
 
   function toggle(id: string, on: boolean) {
+    setErr('');
     setTicked((t) => (on ? [...t, id] : t.filter((x) => x !== id)));
     if (on && !amounts[id]) setAmounts((a) => ({ ...a, [id]: centsToInput(Math.max(0, left)) }));
   }
   function splitEvenly() {
     if (!ticked.length) return;
+    setErr('');
     const each = Math.floor(leftover / ticked.length);
     const next: Record<string, string> = { ...amounts };
     ticked.forEach((id, i) => { next[id] = centsToInput(i === ticked.length - 1 ? leftover - each * (ticked.length - 1) : each); });
     setAmounts(next);
   }
   function allTo(id: string) {
+    setErr('');
     setTicked([id]);
     setAmounts({ [id]: centsToInput(leftover) });
   }
   function apply() {
+    const wrong = typedError(ticked, amounts);
+    if (wrong) return setErr(wrong);
     const allocs = targets.map((t) => ({ targetId: t.id, amount: cents(t.id) })).filter((a) => a.amount > 0);
     if (!allocs.length && !previous) return onClose();
     // Editing: put back what last time changed first, then hand out the leftover again.
@@ -143,7 +149,7 @@ export function OptimiseModal({ period, leftover: leftNow, previous: record, onC
               {on && (
                 <span className="row gap-6">
                   <input aria-label={`Amount for ${t.name}`} inputMode="decimal" value={amounts[t.id] ?? ''} placeholder="0.00"
-                    onChange={(e) => setAmounts((a) => ({ ...a, [t.id]: e.target.value }))}
+                    onChange={(e) => { setErr(''); setAmounts((a) => ({ ...a, [t.id]: e.target.value })); }}
                     className="input" style={{ width: 110, fontWeight: 600 }} />
                   <button className="btn small ghost" onClick={() => allTo(t.id)}>All</button>
                 </span>
@@ -162,6 +168,7 @@ export function OptimiseModal({ period, leftover: leftNow, previous: record, onC
       {mode === 'every' && <p className="small muted">Every pay raises the normal amounts from now on (allowance: each weekly transfer goes up). Check the next pays still balance on the Planner.</p>}
       {left > 0 && <p className="small muted">Anything not allocated stays as spending money.</p>}
 
+      {err && <p className="error" role="alert">{err}</p>}
       <ModalFoot>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={apply} disabled={left < 0} title={left < 0 ? 'Allocate no more than is left over' : undefined}>{previous ? 'Save changes' : 'Apply'}</button>

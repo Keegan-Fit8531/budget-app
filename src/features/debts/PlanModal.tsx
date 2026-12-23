@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { fmtShort, todayISO } from '../../core/dates';
+import { dateError, fmtShort, todayISO } from '../../core/dates';
 import { GEM_PLAN_MONTHS, gemPlanEnds, gemPlanType } from './logic/gem/gem';
 import { exactForFirstPlan, recordHistory, suggestPlan } from './logic/amounts';
 import { PLAN_LABEL, planSchedule } from './logic/schedule';
@@ -22,6 +22,8 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
   const [typeTouched, setTypeTouched] = useState(!!plan || !!prefill);
   const [remaining, setRemaining] = useState(plan ? centsToInput(plan.remaining) : '');
   const [payment, setPayment] = useState(plan?.payment ? centsToInput(plan.payment) : '');
+  // The usual lengths, and the plan's own (10 months, read from a statement): without it the list would show another.
+  const lengths = [...new Set([...(debt.rules === 'gem' ? GEM_PLAN_MONTHS : [3, 6, 12, 18, 24, 36, 48, 60]), ...(plan?.months ? [plan.months] : [])])].sort((a, b) => a - b);
   const [ends, setEnds] = useState(plan?.ends ?? '');
   const [startsOn, setStartsOn] = useState(plan?.startsOn ?? '');
   const [err, setErr] = useState('');
@@ -52,19 +54,23 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
     }
   }
 
-  const draft: DebtPlan | null = orig !== null && orig > 0 && rem !== null ? {
+  // The dates on screen for this kind of plan.
+  const timed = type === 'interest-free' || type === 'equal', pausable = type === 'balance' || type === 'equal';
+  const badDate = dateError(date) || (timed && dateError(ends, true)) || (pausable && dateError(startsOn, true)) || '';
+  const draft: DebtPlan | null = !badDate && orig !== null && orig > 0 && rem !== null ? {
     id: plan?.id ?? 'draft', name: name || 'Purchase', type, original: orig, remaining: rem,
     asOf: remaining.trim() === '' && !plan ? date : today, purchaseDate: date,
-    months: type === 'interest-free' || type === 'equal' ? Number(months) : undefined,
+    months: timed ? Number(months) : undefined,
     payment: type === 'balance' ? (parseMoney(payment) ?? undefined) : undefined,
-    ends: (type === 'interest-free' || type === 'equal') && ends ? ends : undefined,
-    startsOn: (type === 'balance' || type === 'equal') && startsOn ? startsOn : undefined,
+    ends: timed && ends ? ends : undefined,
+    startsOn: pausable && startsOn ? startsOn : undefined,
     instalments: plan?.instalments && remaining.trim() === centsToInput(plan.remaining) ? plan.instalments : undefined,
   } : null;
   const preview = draft ? planSchedule(debt, draft, budget.settings) : null;
 
   function save() {
     if (!name.trim()) return setErr(isPerson ? 'Enter what it’s for.' : 'Enter what you bought.');
+    if (badDate) return setErr(badDate);
     if (!draft) return setErr('Enter an amount above $0.');
     if (draft.remaining < 0 || draft.remaining > draft.original * 1.5) return setErr('Check the amount still owed.');
     if (type === 'balance' && !(draft.payment && draft.payment > 0)) return setErr('Enter how much to pay each pay.');
@@ -102,7 +108,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
           <input inputMode="decimal" value={amount} onChange={(e) => onAmount(e.target.value)} placeholder="1,200.00" />
         </label>
         <label className="field">{isPerson ? 'Date' : 'Purchase date'}
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
         </label>
       </div>
       <div className="form-grid">
@@ -111,18 +117,18 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
             {(['interest-free', 'equal', 'afterpay', 'balance'] as PlanType[]).map((t) => <option key={t} value={t}>{PLAN_LABEL[t]}</option>)}
           </select>
         </label>
-        {(type === 'interest-free' || type === 'equal') && (
+        {timed && (
           <label className="field">Months
             <select value={months} onChange={(e) => onMonths(e.target.value)}>
-              {(debt.rules === 'gem' ? [...GEM_PLAN_MONTHS] : [3, 6, 12, 18, 24, 36, 48, 60]).map((m) => (
+              {lengths.map((m) => (
                 <option key={m} value={m}>{m} months{debt.rules === 'gem' ? (m <= 6 ? ' · interest-free' : ' · equal payments') : ''}</option>
               ))}
             </select>
           </label>
         )}
-        {(type === 'interest-free' || type === 'equal') && (
+        {timed && (
           <label className="field">{debt.rules === 'gem' ? 'Ends (Gem cycle on the 20th)' : 'Interest-free ends (optional)'}
-            <input type="date" value={ends} onChange={(e) => setEnds(e.target.value)} />
+            <input type="date" value={ends} onChange={(e) => { setEnds(e.target.value); setErr(''); }} />
           </label>
         )}
         {type === 'balance' && (
@@ -130,9 +136,9 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
             <input inputMode="decimal" value={payment} onChange={(e) => setPayment(e.target.value)} placeholder="200.00" />
           </label>
         )}
-        {(type === 'balance' || type === 'equal') && (
+        {pausable && (
           <label className="field">First payment (to pause it)
-            <input type="date" value={startsOn} min={today} onChange={(e) => setStartsOn(e.target.value)} />
+            <input type="date" value={startsOn} min={today} onChange={(e) => { setStartsOn(e.target.value); setErr(''); }} />
           </label>
         )}
       </div>

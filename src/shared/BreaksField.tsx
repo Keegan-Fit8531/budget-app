@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { fmtShort, fmtSpan } from '../core/dates';
+import { dateError, fmtShort, fmtSpan } from '../core/dates';
 import { errorMessage, ReaderError } from '../services/reader/errors';
 import { readTimetable, withTimetable } from '../services/reader/timetable';
 import type { DateRange } from '../core/types';
@@ -13,6 +13,7 @@ export const breakLabel = (r: DateRange): string => (r.from.slice(0, 4) === r.to
 export function withDraft(breaks: DateRange[], draft: { from: string; to: string }): DateRange[] | string {
   if (!draft.from && !draft.to) return breaks;
   if (!draft.from || !draft.to) return 'Pick the first and last day of the break.';
+  if (dateError(draft.from) || dateError(draft.to)) return dateError(draft.from) || dateError(draft.to);
   if (draft.to < draft.from) return 'The break’s last day is before its first day.';
   return [...breaks, { from: draft.from, to: draft.to }].sort((a, b) => (a.from < b.from ? -1 : 1));
 }

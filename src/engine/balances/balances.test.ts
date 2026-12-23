@@ -6,7 +6,8 @@ import { freezePaySplit, freezePaySplitFrom, unfreezePaySplit } from './freeze';
 import { runStart } from './runs';
 import { addDays } from '../../core/dates';
 import { periodContaining, shiftPeriod } from '../periods';
-import { balancePay } from '../rebalance';
+import { planFor } from '../plan';
+import { autoBalance, balancePay } from '../rebalance';
 import { setBalance } from '../../features/accounts/logic/history';
 import { accountStanding } from '../../features/accounts/logic/standing';
 import { applyBank } from '../../services/bank/bank';
@@ -102,6 +103,42 @@ describe('frozen payday split once the cycle has started', () => {
     freezePaySplitFrom(now, p, morning, '2026-11-19');
     expect(now.splitSent?.[p.start]?.gem).toBe(gemMorning);
     expect(depositFor(now, 'gem', p, '2026-11-20')).toBe(gemMorning);
+  });
+
+  // A pay $30 short, so balancing takes it off Spare (savings give way first). `set`: an amount set for this pay by hand.
+  function shortPay(set?: number) {
+    const b = budget();
+    const p = periodContaining('2026-11-19', b.settings);
+    b.accounts.push({ id: 'spare', name: 'Spare', kind: 'bank', color: '#000', groupId: 'savings' });
+    b.split.push({ accountId: 'spare', amount: 10000, mode: 'fixed' });
+    if (set !== undefined) b.overrides = { [p.start]: { spare: set } };
+    b.settings.expectedPay = planFor(b, p, '2026-11-18').totalSplit - 3000;
+    return { b: autoBalance(b, '2026-11-18'), p };
+  }
+
+  it('locks in what the Planner said to send, not the amount set by hand before balancing lowered it', () => {
+    const { b, p } = shortPay(25000);
+    const planned = depositFor(b, 'spare', p, '2026-11-19'); // payday morning, before it's locked
+    expect(planned).toBe(22000);
+    freezePaySplit(b, p, '2026-11-20');
+    expect(depositFor(b, 'spare', p, '2026-11-20')).toBe(planned);
+  });
+
+  it('the first change after payday leaves what payday sent alone', () => {
+    const { b, p } = shortPay();
+    expect(depositFor(b, 'spare', p, '2026-11-19')).toBe(7000);
+    // First opened the day after payday: locked, and its automatic amounts cleared. That's the day's saved copy.
+    freezePaySplit(b, p, '2026-11-20');
+    const copy = structuredClone(b);
+    freezePaySplitFrom(b, p, copy, '2026-11-20'); // state/store.tsx, after the day's first change
+    expect(depositFor(b, 'spare', p, '2026-11-20')).toBe(7000);
+  });
+
+  it('an account the copy hasn’t got keeps the amount it was sent', () => {
+    const { b, p } = shortPay();
+    freezePaySplit(b, p, '2026-11-20');
+    freezePaySplitFrom(b, p, { ...budget(), accounts: [budget().accounts[0]], split: [] }, '2026-11-20');
+    expect(depositFor(b, 'spare', p, '2026-11-20')).toBe(7000);
   });
 
   it('unfreezes when the payslip is cleared on payday', () => {

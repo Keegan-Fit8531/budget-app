@@ -1,7 +1,7 @@
-import { addDays, diffDays, fmtShort, ordinal, todayISO, WEEKDAY_NAMES, weekday, type ISODate } from '../../../core/dates';
+import { addDays, dateInMonth, diffDays, fmtShort, ordinal, todayISO, WEEKDAY_NAMES, weekday, type ISODate } from '../../../core/dates';
 import { cash } from '../../../core/money';
 import { itemDates } from '../../../engine/occurrences';
-import { periodContaining } from '../../../engine/periods';
+import { monthIndex, periodContaining } from '../../../engine/periods';
 import { billTracker } from '../../../engine/balances/billTracker';
 import { bankFed, businessDay, checkKey, matchBills, outflowId, sameAmount, timesOver, type BillMatch } from '../../../engine/billMatch';
 import type { BillRow } from '../../../engine/balances/billTracker';
@@ -94,6 +94,40 @@ export function wholeBill(item: Pick<Item, 'amount' | 'paidBack'>, ms: BillMatch
   return times >= 2 ? { amount: last[1], times } : undefined;
 }
 
+/**
+ * A cost's start moved to the day the bank shows: `days` after its `last` date. A monthly bill goes by the day of the
+ * month: 28 Nov + 7 is the 5th, but its start on 28 Jan + 7 is the 4th, so "Change to the 5th" would set the 4th.
+ */
+function movedStart(item: Item, last: ISODate, days: number): ISODate {
+  const to = addDays(item.start, days);
+  if (item.frequency !== 'monthly') return to;
+  const [y, m] = monthIndex(to), day = Number(addDays(last, days).slice(8, 10));
+  const off = (d: ISODate) => Math.abs(diffDays(d, to));
+  return [m - 1, m, m + 1].map((k) => dateInMonth(y, k, day)).reduce((best, d) => (off(d) < off(best) ? d : best));
+}
+
+/**
+ * A suggested change to a cost, for the answer kept as `key`. What it was is kept beside the answer
+ * (`was|<key>|<before>|<after>`), so Undo (`putBack`) can put it back.
+ */
+const changeCost = (key: string, id: string, change: Partial<Pick<Item, 'start' | 'amount'>>, today: ISODate) => (b: Budget): void => {
+  const item = b.items.find((i) => i.id === id);
+  if (!item) return;
+  const [field, to] = Object.entries(change)[0] as ['start' | 'amount', string | number];
+  const others = Object.entries(b.billChecks ?? {}).filter(([k]) => !k.startsWith(`was|${key}|`));
+  b.billChecks = { ...Object.fromEntries(others), [`was|${key}|${item[field]}|${to}`]: today };
+  Object.assign(item, change);
+};
+
+/** Takes back the answer kept as `key` and the change it made, unless the cost has been changed again since. */
+const putBack = (key: string, id: string, field: 'start' | 'amount') => (b: Budget): void => {
+  const was = Object.keys(b.billChecks ?? {}).find((k) => k.startsWith(`was|${key}|`));
+  const item = b.items.find((i) => i.id === id);
+  const [before, after] = was?.slice(`was|${key}|`.length).split('|') ?? [];
+  if (item && was && String(item[field]) === after) Object.assign(item, { [field]: field === 'amount' ? Number(before) : before });
+  b.billChecks = Object.fromEntries(Object.entries(b.billChecks ?? {}).filter(([k]) => k !== key && k !== was));
+};
+
 const dayWord = (item: Item, date: ISODate) => (item.frequency === 'monthly' ? `the ${ordinal(Number(date.slice(8, 10)))}` : `${WEEKDAY_NAMES[weekday(date)]}s`);
 
 /** Everything the bill check would ask about now, across bank-connected accounts. Answered ones are left out. */
@@ -122,7 +156,7 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
           seen: early.seen.map(({ txn, accountId }) => ({ date: txn.date, amount: -txn.amount, where: accountId === acc.id ? acc.name : `${name(accountId)} card` })),
           title: `${item.name} comes out on ${then}`,
           detail: `It's set to start on ${fmtShort(item.start)}, but the bank already showed it on ${fmtShort(early.seen[early.seen.length - 1].txn.date)}. The next one would be ${fmtShort(early.start)}${pays}.`,
-          apply: { label: `Change to ${then}`, run: (d) => { const it = d.items.find((i) => i.id === item.id); if (it) it.start = early.start; } },
+          apply: { label: `Change to ${then}`, run: changeCost(key, item.id, { start: early.start }, today) },
           skip: `Keep ${fmtShort(item.start)}`,
         });
       }
@@ -131,7 +165,8 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
       if (shift) {
         const last = paidMatches(ms).slice(-1)[0];
         const now = dayWord(item, last.outflow.date), then = dayWord(item, addDays(last.outflow.date, shift.days));
-        const key = checkKey('day', item.id, addDays(item.start, shift.days));
+        const start = movedStart(item, last.outflow.date, shift.days);
+        const key = checkKey('day', item.id, start);
         const next = itemDates(item, today, addDays(today, 62), b.settings)[0];
         let detail = `It's set for ${now}, but the bank showed it ${shift.days > 0 ? 'later' : 'earlier'}, on ${then}, ${shift.agree} of the last ${Math.min(4, seen.length)} times.`;
         if (next) {
@@ -144,7 +179,7 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
         if (!answered(key)) out.push({
           key, kind: 'day', accountId: acc.id, itemId: item.id, seen,
           title: `${item.name} comes out on ${then}`, detail,
-          apply: { label: `Change to ${then}`, run: (d) => { const it = d.items.find((i) => i.id === item.id); if (it) it.start = addDays(it.start, shift.days); } },
+          apply: { label: `Change to ${then}`, run: changeCost(key, item.id, { start }, today) },
           skip: `Keep ${now}`,
         });
       }
@@ -156,7 +191,7 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
           key, kind: 'amount', accountId: acc.id, itemId: item.id, seen,
           title: `${item.name} is now ${cash(amount)}`,
           detail: `It's planned at ${cash(item.amount)}, but the last two payments were ${cash(amount)}.`,
-          apply: { label: `Change to ${cash(amount)}`, run: (d) => { const it = d.items.find((i) => i.id === item.id); if (it) it.amount = amount; } },
+          apply: { label: `Change to ${cash(amount)}`, run: changeCost(key, item.id, { amount }, today) },
           skip: `Keep ${cash(item.amount)}`,
         });
       }
@@ -170,7 +205,7 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
           title: `Is ${item.name} shared?`,
           detail: `It's planned at ${cash(item.amount)}, but the last two came out at ${cash(whole.amount)}, ${whole.times} times as much. If you pay the whole bill and others pay you back their part, say who: their money then counts as coming in for it.`,
           edit: { label: 'Yes, it’s shared', main: true, shared: whole },
-          apply: { label: `No, it’s now ${cash(whole.amount)}`, run: (d) => { const it = d.items.find((i) => i.id === item.id); if (it) it.amount = whole.amount; } },
+          apply: { label: `No, it’s now ${cash(whole.amount)}`, run: changeCost(key, item.id, { amount: whole.amount }, today) },
           skip: `Keep ${cash(item.amount)}`,
         });
       }
@@ -300,7 +335,7 @@ export function answeredChecks(b: Budget, today: ISODate = todayISO()): Answered
       out.push({ key, on, accountId: item?.accountId, title: `${named(id)} ${fmtShort(v)}: you said ${who} sent their part`, undo: drop([key]) });
     } else if (kind === 'day' || kind === 'amount' || kind === 'shared') {
       const what = kind === 'day' ? 'which day it comes out' : kind === 'amount' ? 'its amount' : "whether it's shared";
-      out.push({ key, on, accountId: item?.accountId, title: `${named(id)}: ${what}`, undo: drop([key]) });
+      out.push({ key, on, accountId: item?.accountId, title: `${named(id)}: ${what}`, undo: putBack(key, id, kind === 'day' ? 'start' : 'amount') });
     }
   }
   // Newest first; this pay's money (held, paid, moved) before a bill's day or amount.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Dot, Modal, ModalFoot } from '../../ui/components';
-import { addPerson, contributions, ME, peopleOf, removePerson, renamePerson, setPersonTotal, UNASSIGNED, type Contribution } from './logic/contributions';
-import { fmtShort, todayISO } from '../../core/dates';
+import { addPerson, contributions, ME, peopleOf, removeError, removePerson, renamePerson, setPersonTotal, UNASSIGNED, type Contribution } from './logic/contributions';
+import { dateError, fmtShort, todayISO } from '../../core/dates';
 import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { GoalGift, SavingsGoal } from '../../core/types';
@@ -25,7 +25,7 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
   function save() {
     const c = parseMoney(amount);
     if (c === null || c <= 0) return setErr(amountError(c));
-    if (!date) return setErr('Pick a date.');
+    if (dateError(date)) return setErr(dateError(date));
     const who = showPeople
       ? (person.startsWith(NEW) ? person.slice(NEW.length).trim() : person)
       : ME;
@@ -56,7 +56,7 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
           <input autoFocus inputMode="decimal" value={amount} placeholder="500.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </label>
         <label className="field">Date
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
         </label>
       </div>
       {showPeople && (
@@ -115,7 +115,8 @@ export function PersonModal({ goal, person, onClose }: { goal: SavingsGoal; pers
   }
   function remove() {
     if (!person) return;
-    if ((goal.gifts ?? []).some((x) => x.person === person.person)) return setErr(`${person.person} has entries in Money in and out. Delete or change those first.`);
+    const kept = removeError(goal, person.person);
+    if (kept) return setErr(kept);
     update((b) => {
       const g = (b.savings ?? []).find((x) => x.id === goal.id);
       if (g) removePerson(g, person.person);

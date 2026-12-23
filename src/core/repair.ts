@@ -1,4 +1,4 @@
-import { toDate, todayISO, toISO } from './dates';
+import { isDay, todayISO } from './dates';
 import { isSavedPasscode } from './passcode';
 import type { Budget, Txn } from './types';
 
@@ -12,8 +12,6 @@ import type { Budget, Txn } from './types';
 
 const FREQUENCIES = ['weekly', 'fortnightly', 'monthly', 'yearly', 'once'];
 const SPANS = ['week', 'fortnight', 'month'];
-/** A real `YYYY-MM-DD` day (not "2026-13-45"). */
-export const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(toDate(s)) === s;
 const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const named = (x: { name?: unknown }) => (typeof x.name === 'string' && x.name.trim() ? ` (${x.name})` : '');
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;

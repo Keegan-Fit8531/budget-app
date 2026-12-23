@@ -324,24 +324,40 @@ export function clearOrphanAuto(b: Budget, today: ISODate = todayISO()): void {
   }
 }
 
+/** Balance one pay around what you set yourself, noting what was set and why. Returns what's left of it. */
+function balanceOne(b: Budget, p: Period, today: ISODate): Cents {
+  clearAuto(b, p.start);
+  // Whatever is still adjusted now is yours: balancing builds around it.
+  const r = balancePay(b, p, today, new Set(Object.keys(b.overrides?.[p.start] ?? {})));
+  if (!r.changes.length && !r.toSteady.length) return r.after;
+  const before = b.overrides?.[p.start] ?? {};
+  const mine: NonNullable<Budget['autoBalanced']>[string] = {};
+  for (const c of r.changes) mine[c.accountId] = { prev: before[c.accountId] ?? null, to: c.to, reason: c.reason };
+  applyBalance(b, p, r);
+  if (Object.keys(mine).length) b.autoBalanced![p.start] = mine;
+  return r.after;
+}
+
 /**
- * Balance every upcoming pay, in order, from scratch: what it set last time is undone first, so a pay
+ * Balance every upcoming pay, in order, from scratch: everything it set last time is undone first, so a pay
  * that no longer needs a trim gets its normal amount back. Changes you made yourself are built on.
  * Same inputs give the same result, so it's safe to run after every change.
+ * All of it is undone before the first pay is balanced, because a Level amount looks at the pays ahead: a trim
+ * left on one of those would raise it, and the plan would move by itself each time this ran.
  */
 export function autoBalance(b: Budget, today: ISODate = todayISO()): Budget {
   b.autoBalanced = b.autoBalanced ?? {};
   clearOrphanAuto(b, today);
-  for (const p of autoPays(b, today)) {
-    clearAuto(b, p.start);
-    // Whatever is still adjusted now is yours: balancing builds around it.
-    const r = balancePay(b, p, today, new Set(Object.keys(b.overrides?.[p.start] ?? {})));
-    if (!r.changes.length && !r.toSteady.length) continue;
-    const before = b.overrides?.[p.start] ?? {};
-    const mine: NonNullable<Budget['autoBalanced']>[string] = {};
-    for (const c of r.changes) mine[c.accountId] = { prev: before[c.accountId] ?? null, to: c.to, reason: c.reason };
-    applyBalance(b, p, r);
-    if (Object.keys(mine).length) b.autoBalanced[p.start] = mine;
+  const pays = autoPays(b, today);
+  for (const p of pays) clearAuto(b, p.start);
+  let fine = pays.filter((p) => balanceOne(b, p, today) >= 0);
+  // Trimming a Level account sends it more in the pays before, which can leave one short that came out fine.
+  const levelTrimmed = (p: Period) => Object.keys(b.autoBalanced?.[p.start] ?? {}).some((id) => keepsBuffer(b, id));
+  for (let look = 0; look < 3 && pays.some(levelTrimmed); look++) {
+    const again = fine.filter((p) => planFor(b, p, today).leftover < 0);
+    if (!again.length) break;
+    const stuck = again.filter((p) => balanceOne(b, p, today) < 0);
+    fine = fine.filter((p) => !stuck.includes(p));
   }
   return b;
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { convert } from '../engine/frequency';
 import { envelopeBudget, setAsidePerPay, spanWord } from '../engine/setAside';
-import { addDays, fmtShort, todayISO, weekday, WEEKDAY_NAMES } from '../core/dates';
+import { addDays, dateError, fmtShort, todayISO, weekday, WEEKDAY_NAMES } from '../core/dates';
 import { goneThisPay } from '../engine/occurrences';
 import { amountError, cash, centsToInput, parseMoney } from '../core/money';
 import { newId, useBudget } from '../state/store';
 import type { Cents, DateRange, EnvelopeSpan, Frequency, Item } from '../core/types';
 import { Modal, ModalFoot, useChanged } from '../ui/components';
 import { askConfirm } from '../ui/confirm';
+import { accountChoices } from './accountChoices';
 import { BreaksField, withDraft } from './BreaksField';
 import { PaidBackField, fromDrafts, toDrafts } from './PaidBackField';
 
@@ -34,7 +35,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
   item?: Item; accountId?: string; checkDate?: boolean; shared?: { amount: Cents; times: number }; onClose: () => void;
 }) {
   const { budget, update } = useBudget();
-  const accounts = budget.accounts.filter((a) => !a.archived && a.kind === 'bank');
+  const accounts = accountChoices(budget, item?.accountId, (a) => a.kind === 'bank');
   const [name, setName] = useState(item?.name ?? '');
   const [amount, setAmount] = useState(item ? centsToInput(shared?.amount ?? item.amount) : '');
   // A new cost starts as Monthly: most bills are, and one saved as One-off by mistake counts in one pay only.
@@ -68,14 +69,15 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
   const span: EnvelopeSpan = spanPick ?? (freq === 'weekly' ? 'week' : freq === 'fortnightly' ? 'fortnight' : 'month');
   // A new first date that puts a payment earlier in this pay (20 Dec with last year's year): the bank won't
   // show it, so the bill check would ask if it's been paid. Say so, and offer its next date instead.
-  const early = freq !== 'once' && !keep && !envOn && start && (checkDate || start !== item?.start)
+  const early = freq !== 'once' && !keep && !envOn && !dateError(start) && (checkDate || start !== item?.start)
     ? goneThisPay({ frequency: freq, start, end: end || undefined, breaks }, todayISO(), budget.settings) : undefined;
   const withYear = (d: string) => `${fmtShort(d)} ${d.slice(0, 4)}`;
 
   function save() {
     if (!name.trim()) return setErr('Enter a name.');
     if (cents === null || cents <= 0) return setErr(amountError(cents));
-    if (!start) return setErr('Pick a date.');
+    const badDate = dateError(start) || (freq === 'once' ? '' : dateError(end, true));
+    if (badDate) return setErr(badDate);
     if (end && end < start) return setErr('The end date is before the start date.');
     let cap: number | undefined;
     if (keep && maxSaved.trim() !== '') {
@@ -208,11 +210,11 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
 
       <div className="form-grid">
         <label className="field">{keep || envOn ? 'Start putting aside from' : freq === 'once' ? 'Date' : 'First date'}
-          <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <input type="date" value={start} onChange={(e) => { setStart(e.target.value); setErr(''); }} />
         </label>
         {freq !== 'once' && (
           <label className="field">{keep || envOn ? 'Stop on (optional)' : 'End date (optional)'}
-            <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <input type="date" value={end} onChange={(e) => { setEnd(e.target.value); setErr(''); }} />
           </label>
         )}
       </div>
@@ -227,7 +229,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
       ) : null}
       {keep ? <p className="small muted">Starts on the first payday on or after this date.</p> : null}
       {envOn && span === 'month' ? <p className="small muted">Budget runs payday to payday. Leftover when the next pay comes is spare to spend on yourself.</p> : null}
-      {envOn && span !== 'month' && start ? <p className="small muted">Each {span} runs {WEEKDAY_NAMES[weekday(start)]} to {span === 'fortnight' ? 'the ' : ''}{WEEKDAY_NAMES[weekday(addDays(start, -1))]}{span === 'fortnight' ? ' after next' : ''}, counting from this date. Leftover when it ends is spare to spend on yourself.</p> : null}
+      {envOn && span !== 'month' && !dateError(start) ? <p className="small muted">Each {span} runs {WEEKDAY_NAMES[weekday(start)]} to {span === 'fortnight' ? 'the ' : ''}{WEEKDAY_NAMES[weekday(addDays(start, -1))]}{span === 'fortnight' ? ' after next' : ''}, counting from this date. Leftover when it ends is spare to spend on yourself.</p> : null}
       {!keep && !envOn && (freq === 'weekly' || freq === 'fortnightly') ? <p className="small muted">Repeats on the same weekday as the first date.</p> : null}
       {!keep && !envOn && freq === 'monthly' ? <p className="small muted">Repeats on the same day each month (or the last day in shorter months).</p> : null}
       {freq === 'once' ? <p className="small muted">With the bank connected, it stays to come until a payment named for it shows up, even weeks later (an Apple order): name it as the bank does.</p> : null}

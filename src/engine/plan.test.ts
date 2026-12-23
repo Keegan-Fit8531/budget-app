@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { budget, heldGemBudget } from '../testing/fixtures';
-import { periodContaining } from './periods';
-import { averageNeed, planFor, sendsTotal, splitShown } from './plan';
+import { budget, foodGasBudget, heldGemBudget } from '../testing/fixtures';
+import { fullBudget } from '../testing/fullBudget';
+import { periodContaining, shiftPeriod } from './periods';
+import { averageNeed, fundedIn, planFor, sendsTotal, splitShown } from './plan';
 import { balancePay } from './rebalance';
 
 const today = '2026-11-10';
@@ -26,6 +27,32 @@ describe('a debt held in another account (Gem in Misc bills)', () => {
     const gemDues = plan.dues.filter((d) => d.item.id.includes('@'));
     expect(gemDues.length).toBeGreaterThan(0);
     expect(gemDues.every((d) => d.item.accountId === 'bills')).toBe(true);
+  });
+
+  it('is never shown as more than its account is sent: Misc bills can have the money already', () => {
+    const b = heldGemBudget();
+    const plan = planFor(b, periodContaining('2026-11-20', b.settings), today);
+    for (const sentToBills of [0, 10000]) {
+      const sentOf = (a: (typeof plan.accounts)[number]) => (a.account.id === 'bills' ? sentToBills : a.funded);
+      const shown = splitShown(b, plan.accounts, sentOf);
+      expect([...shown.values()].reduce((t, x) => t + x, 0)).toBe(sendsTotal(b, plan.accounts, sentOf));
+      expect(shown.get('gem')).toBe(sentToBills);
+    }
+  });
+});
+
+describe('fundedIn: one account’s part of a pay', () => {
+  it('is what the whole plan says it gets: every account (archived, held and pay ones too), past and future pays', () => {
+    for (const make of [budget, foodGasBudget, heldGemBudget, fullBudget]) {
+      const plans = make(), one = make(); // apart, so neither uses what the other worked out
+      let p = shiftPeriod(periodContaining('2027-01-19', one.settings), -2, one.settings);
+      for (let i = 0; i < 8; i++, p = shiftPeriod(p, 1, one.settings)) {
+        const plan = planFor(plans, p, '2027-01-19');
+        for (const a of one.accounts) {
+          expect(fundedIn(one, a.id, p, '2027-01-19'), `${make.name} ${a.name} ${p.start}`).toBe(plan.accounts.find((x) => x.account.id === a.id)?.funded ?? 0);
+        }
+      }
+    }
   });
 });
 

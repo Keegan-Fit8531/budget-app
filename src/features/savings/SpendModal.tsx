@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { todayISO } from '../../core/dates';
+import { dateError, todayISO } from '../../core/dates';
 import { costCategories, leftOn, spendFromGoal } from './logic/goalcosts';
 import { cash, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
@@ -26,6 +26,7 @@ export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
 
   function save() {
     if (c === null || c <= 0) return setErr('Enter how much you spent.');
+    if (dateError(date)) return setErr(dateError(date));
     if (costId === 'new' && !newName.trim()) return setErr('Enter what the new cost is.');
     const cat = newCat === '__new' ? newCatName.trim() : newCat;
     if (costId === 'new' && !cat) return setErr('Enter a name for the new category.');
@@ -47,7 +48,7 @@ export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
           <input autoFocus inputMode="decimal" value={amount} placeholder="200.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }} />
         </label>
         <label className="field">Date
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
         </label>
       </div>
       <label className="field">What it was for

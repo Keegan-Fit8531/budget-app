@@ -77,11 +77,12 @@ export function payNotes(b: Budget, plan: PeriodPlan, usualOf: (id: string) => C
 /**
  * The payday split's cards. The pay account (Weekly allowance) isn't one: what's left there is the big
  * number. A hold-display debt (Gem with its money in Misc bills) stays even at $0 this pay, while it's owed.
+ * Month avg and Year (`planned`) keep an account this pay sends nothing but later ones do: it's in what's budgeted.
  */
-export function paydayCards(b: Budget, plan: PeriodPlan): AccountPlan[] {
+export function paydayCards(b: Budget, plan: PeriodPlan, planned?: PlannerFigures['planned']): AccountPlan[] {
   return plan.accounts.filter((a) => {
     if (a.account.id === b.settings.payAccountId) return false;
-    if (a.funded !== 0 || a.need !== 0) return true;
+    if (a.funded !== 0 || a.need !== 0 || planned?.get(a.account.id)?.sent) return true;
     if (!isHoldDisplayAccount(b, a.account.id)) return false;
     return (b.debts ?? []).some((d) => d.accountId === a.account.id && !d.payroll && owed(d) > 0);
   });
@@ -226,7 +227,7 @@ export function plannerFigures(b: Budget, period: Period, mode: PlannerMode, tod
   return {
     ...scale, plan, isCurrent, estimated, known, paydayEnded, estimateWhy, notes, usualTotal, planned, totalBudgeted, leftover,
     shorts: shortAccounts(b, plan),
-    cards: paydayCards(b, plan),
+    cards: paydayCards(b, plan, planned),
     slices: chartSlices(b, plan, sentOf),
     upcoming: plan.dues.filter((d) => !isCurrent || d.date >= today),
     pending, needsBalance, adjustments, byHand,

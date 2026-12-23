@@ -3,6 +3,7 @@ import { periodContaining } from '../../../engine/periods';
 import { exportFileName, exportablePeriods, monthSheets, periodLabel } from './export';
 import { seedBudget } from '../../../core/seed';
 import type { Budget } from '../../../core/types';
+import { heldGemBudget } from '../../../testing/fixtures';
 
 function budget(): Budget {
   const b = structuredClone(seedBudget);
@@ -47,5 +48,23 @@ describe('month export', () => {
     // Rent on 20, 27 Nov and 4, 11 Dec (the next payday is Fri 18 Dec).
     expect(pay.slice(1, -1).map((r) => (r[0] as Date).toISOString().slice(0, 10))).toEqual(['2026-11-20', '2026-11-27', '2026-12-04', '2026-12-11']);
     expect(pay[pay.length - 1][4]).toBe(1000);
+  });
+
+  it('a debt held in another account (Gem in Misc bills) is counted once: the groups add up to the pay, and the accounts to their total', () => {
+    const b = heldGemBudget();
+    b.split.find((l) => l.accountId === 'bills')!.mode = 'fixed';
+    b.split.find((l) => l.accountId === 'bills')!.amount = 20000; // $100 of bills and Gem's $100
+    const p = periodContaining('2026-12-18', b.settings);
+    const [summary, accounts, payments] = monthSheets(b, p, '2026-11-23').map((x) => values(x.data));
+    const groups = summary.slice(summary.findIndex((r) => r[0] === 'Group') + 1);
+    expect(groups.map((r) => [r[0], r[1]])).toEqual([['Essentials', 100], ['Lifestyle', 4800], ['Debt', 100]]);
+    expect(groups.reduce((t, r) => t + (r[3] as number), 0)).toBeCloseTo(1);
+    // Misc bills is sent all of it (the transfer payday makes); Gem's row says where its money is, with no amount to add up twice.
+    const row = (name: string) => accounts.find((r) => r[0] === name)!.slice(2);
+    expect(row('Misc bills')).toEqual(['Bank account', 200, 200, expect.any(Number)]);
+    expect(row('Gem Visa')).toEqual(['Held in Misc bills ($100)', null, null, null]);
+    const sum = (col: number) => accounts.slice(1, -1).reduce((t, r) => t + ((r[col] as number) ?? 0), 0);
+    expect([sum(3), sum(4)]).toEqual([5000, payments[payments.length - 1][4]]);
+    expect(row('Total').slice(1, 3)).toEqual([sum(3), sum(4)]);
   });
 });
