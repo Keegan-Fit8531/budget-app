@@ -151,6 +151,9 @@ export function endingOf(text: string): string | undefined {
   return bare ? bare[0].slice(-4) : undefined;
 }
 
+/** Oldest first; those on the same day stay in the order they were listed. */
+const byDate = (a: { date: ISODate }, b: { date: ISODate }) => a.date.localeCompare(b.date);
+
 /**
  * Transactions Gemini read from a bank statement, in the same form as an export's: dates checked
  * (a date that would be after today, from a statement printed without years, is last year's), amounts
@@ -189,7 +192,7 @@ export function fromStatementRows(
     if (balance !== undefined) before = balance;
     out.push({ date, description: (r.description ?? '').replace(/\s{2,}/g, ' ').trim() || 'Transaction', amount, ...(balance !== undefined ? { balance } : {}) });
   }
-  const ordered = out.map((t, i) => ({ t, i })).sort((a, b) => a.t.date.localeCompare(b.t.date) || a.i - b.i).map((x) => x.t);
+  const ordered = out.sort(byDate);
   const last = ordered[ordered.length - 1];
   const closing = csvAmount(opts.closing?.amount ?? '');
   const closingDate = csvDate(opts.closing?.date ?? '');
@@ -201,7 +204,7 @@ export function fromStatementRows(
 /** Several reads of one long document (a few pages each), as one. */
 export function joinReads(reads: CsvRead[]): CsvRead {
   return {
-    rows: reads.flatMap((r) => r.rows).map((t, i) => ({ t, i })).sort((a, b) => a.t.date.localeCompare(b.t.date) || a.i - b.i).map((x) => x.t),
+    rows: reads.flatMap((r) => r.rows).sort(byDate),
     ...(reads.find((r) => r.ending) ? { ending: reads.find((r) => r.ending)!.ending } : {}),
     card: reads.some((r) => r.card),
     skipped: reads.reduce((t, r) => t + r.skipped, 0),

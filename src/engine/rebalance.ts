@@ -57,8 +57,8 @@ const dollarsUp = (c: Cents) => Math.ceil(c / 100) * 100;
  *  3. Savings contributions (largest first), even an amount set for this pay — they can catch up next pay.
  *  4. Money put aside for later costs with no date to meet (a WOF, tyres), then envelopes (Food and gas): this pay only.
  * Never cut: rent, bills, weekly transfers, or any debt's required payment.
+ * `keep`: accounts with an amount you set yourself this pay; never trimmed or changed (except a top-up if it's short, and savings).
  */
-/** `keep`: accounts with an amount you set yourself this pay; never trimmed or changed (except a top-up if it's short, and savings). */
 export function balancePay(input: Budget, period: Period, today: ISODate = todayISO(), keep: Set<string> = new Set()): BalanceResult {
   // Even out first: weekly costs on a fixed amount go up and down between 4- and 5-week pays, so
   // balancing moves those to Level amount (and works everything else out from there).

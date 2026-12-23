@@ -27,7 +27,6 @@ import { BalanceEditor, type DebtTab, DebtEditModal } from './DebtEditModal';
 import { DetailTabs } from '../../ui/DetailParts';
 import { DraftInput } from '../../ui/DraftInput';
 import { paymentRows } from './logic/activity';
-import { PaymentModal } from './PaymentModal';
 import { PlanModal } from './PlanModal';
 import { DebtModal } from './DebtModal';
 import { KIND_LABEL } from './logic/labels';
@@ -48,8 +47,7 @@ export function DebtsPage() {
   /** What a debt owes at the end of the chosen day: now (today), projected (later), or from its history (earlier). */
   const owedOn = (d: Debt): Cents | undefined => day === today ? owed(d) : day > today ? projectedOwed(d, s, day, debtPay(budget, d)) : historyOwed(d, day);
   const [planModal, setPlanModal] = useState<{ debt: Debt; plan?: DebtPlan; prefill?: number } | null>(null);
-  const [debtModal, setDebtModal] = useState<{ debt?: Debt } | null>(null);
-  const [payModal, setPayModal] = useState<Debt | null>(null);
+  const [adding, setAdding] = useState(false);
   const [reorder, setReorder] = useState(false);
   const order = debts.map((d) => d.id);
   const flip = useFlip(order.join());
@@ -147,7 +145,7 @@ export function DebtsPage() {
       {debts.length === 0 && (
         <div className="note stack gap-8">
           <span>No debts yet. Add a card, Afterpay, a loan or someone you owe to plan its payments.</span>
-          <button className="btn small primary" style={{ alignSelf: 'flex-start' }} onClick={() => setDebtModal({})}><Icon name="plus" size={16} /> Add debt</button>
+          <button className="btn small primary" style={{ alignSelf: 'flex-start' }} onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Add debt</button>
         </div>
       )}
 
@@ -247,17 +245,8 @@ export function DebtsPage() {
         setEditDebt(null);
       }} /> : null; })()}
       {check.open && <PlanCheckModal questions={check.questions} onClose={() => check.setOpen(false)} />}
-      {payModal && <PaymentModal debt={payModal} onClose={() => setPayModal(null)} />}
       {planModal && <PlanModal debt={planModal.debt} plan={planModal.plan} prefill={planModal.prefill} onClose={() => setPlanModal(null)} />}
-      {debtModal && <DebtModal debt={debtModal.debt} onClose={() => setDebtModal(null)} onDelete={(d) => {
-        update((b) => {
-          b.debts = (b.debts ?? []).filter((x) => x.id !== d.id);
-          const a = b.accounts.find((x) => x.id === d.accountId);
-          if (a) a.archived = true;
-          return b;
-        });
-        setDebtModal(null);
-      }} />}
+      {adding && <DebtModal onClose={() => setAdding(false)} />}
     </>
   );
 }

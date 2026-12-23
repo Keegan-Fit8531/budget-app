@@ -1,5 +1,6 @@
 import { parseMoney } from '../../../core/money';
-import type { Debt } from '../../../core/types';
+import type { Budget, Debt } from '../../../core/types';
+import { addAccountFor } from '../../../engine/newAccount';
 
 /** The debt form's boxes as typed (Add a debt, and a debt's Details): `DebtModal.tsx`. */
 export interface DebtForm { name: string; kind: Debt['kind']; rules: string; limit: string; rate: string; stmt: string; hold: string }
@@ -23,4 +24,11 @@ export function readDebtForm(f: DebtForm, debt?: Debt): DebtFields | string {
   if (card && f.hold && !statementDay) return 'Set a statement day to store the payment in another account until then.';
   const rules = (card || f.kind === 'bnpl' ? f.rules || undefined : undefined) as Debt['rules'];
   return { name: f.name.trim(), kind: f.kind, rules, limit, rate, statementDay, holdAccountId: card && f.hold ? f.hold : undefined };
+}
+
+/** Adds a debt with a payday account of its own, sent what its plans need (nothing until it has one). */
+export function addDebt(b: Budget, id: string, fields: Omit<Debt, 'id' | 'accountId' | 'plans'>): void {
+  addAccountFor(b, 'debt', id, fields.name);
+  b.split.push({ accountId: id, amount: 0, mode: 'exact' });
+  b.debts = [...(b.debts ?? []), { id, ...fields, accountId: id, plans: [] }];
 }

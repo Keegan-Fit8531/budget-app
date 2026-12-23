@@ -5,7 +5,6 @@ import { budgetPeriod, shiftPeriod, upcomingPayPeriod, type Period } from '../en
 import { type View } from '../engine/frequency';
 import { useBudget } from './store';
 
-/** The pay period being viewed — shared by Planner, Debts, Savings and Deposits. */
 /** How amounts are shown: this pay, or as a week, fortnight, month (average) or year. */
 export type ViewMode = 'period' | View;
 const MODES: { v: ViewMode; label: string }[] = [
@@ -55,6 +54,7 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ mode, setMode, offset: Math.max(minOffset, offset), setOffset, period, firstPeriod, earliest }}>{children}</Ctx.Provider>;
 }
 
+/** The pay period being viewed: shared by Planner, Debts, Savings and Deposits. */
 export function useViewPeriod(): PeriodState {
   const s = useContext(Ctx);
   if (!s) throw new Error('useViewPeriod must be inside PeriodProvider');

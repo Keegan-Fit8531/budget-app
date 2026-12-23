@@ -13,16 +13,7 @@ import { Icon } from '../../ui/Icon';
 import { Disclosure, Modal, ModalFoot } from '../../ui/components';
 import { DateRow } from '../../ui/DetailParts';
 
-/** Record money spent from an account outside its plan (a tyre puncture): it comes off what's in the account. */
-export function OneOffCostModal({ account: a, onClose }: { account: Account; onClose: () => void }) {
-  return (
-    <Modal title="One-off cost" sub={`Paid from ${a.name}`} width={460} onClose={onClose}>
-      {(close) => <OneOffCostForm account={a} onDone={close} />}
-    </Modal>
-  );
-}
-
-/** The one-off cost form itself, for a pop-up of its own or a tab in the account's pop-up. */
+/** Record money spent from an account outside its plan (a tyre puncture): it comes off what's in the account. A tab in the account's pop-up. */
 export function OneOffCostForm({ account: a, onDone }: { account: Account; onDone: () => void }) {
   const onClose = onDone;
   const { budget, update } = useBudget();

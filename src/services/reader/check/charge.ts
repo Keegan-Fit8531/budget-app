@@ -4,7 +4,7 @@ import { ONE_OFF_WAIT, bankFed, nameMatch, sameAmount } from '../../../engine/bi
 import type { Budget, Item } from '../../../core/types';
 import type { RawCharge } from '../types';
 import { fig, toCents, validDate } from './figures';
-import type { Draft, DraftCharge, Issue, Review } from './draft';
+import { issueList, type Draft, type DraftCharge, type Review } from './draft';
 
 // An order still to come out of the bank (Apple bills App Store purchases days or weeks later, as one charge)
 // becomes a one-off cost on the account the payee last came out of. On a bank-connected account a one-off cost
@@ -38,9 +38,7 @@ export const orderNote = (orderId: string): string => `Order ${orderId}`;
 
 export function reviewCharge(d: Draft, b: Budget, today: ISODate): Review {
   const c = d.charge;
-  const issues: Issue[] = [];
-  const block = (text: string) => issues.push({ level: 'block', text });
-  const note = (text: string) => issues.push({ level: 'note', text });
+  const { issues, block, note, blocked } = issueList();
   const done = (): Review => ({ proposal: null, issues, ignored: [] });
 
   const name = c.payee.trim();
@@ -56,7 +54,7 @@ export function reviewCharge(d: Draft, b: Budget, today: ISODate): Review {
   if (printed !== null && !total) block('Enter the total still to come out.');
   const acc = b.accounts.find((a) => a.id === c.accountId && a.kind === 'bank' && !a.archived);
   if (!acc) block('Choose the account it comes out of.');
-  if (issues.some((i) => i.level === 'block') || !acc) return done();
+  if (blocked() || !acc) return done();
 
   // Already out: a payment named for it, of about its total, since its last purchase.
   const dates = c.items.map((x) => validDate(x.date)).filter((x): x is ISODate => !!x).sort();

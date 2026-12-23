@@ -5,7 +5,7 @@ every field is checked here, and only a draft with no blocking problems becomes 
 `../apply.ts` makes. Nothing in this folder changes the budget.
 
 ## Files
-- `draft.ts`: the types: `Draft` (one per document kind), `DraftBalances`, `DraftKiwiSaver`, `DraftTransactions`, `DraftPlanRow`, `DraftOrder`, `DraftPurchase`, `Proposal` (what will change), `Review` and `Issue` (`block` stops Confirm, `note` doesn't). Constants: `NEW_DEBT`, `NEW_GOAL`, `NOT_MINE` (rundown choices), `MAX_CENTS`, `ENDS_SLACK_DAYS`.
+- `draft.ts`: the types: `Draft` (one per document kind), `DraftBalances`, `DraftKiwiSaver`, `DraftTransactions`, `DraftPlanRow`, `DraftOrder`, `DraftPurchase`, `Proposal` (what will change), `Review` and `Issue` (`block` stops Confirm, `note` doesn't; `issueList` collects them). Constants: `NEW_DEBT`, `NEW_GOAL`, `NOT_MINE` (rundown choices), `MAX_CENTS`, `ENDS_SLACK_DAYS`.
 - `figures.ts`: `toCents` (text as printed → cents; "CR" or a minus means in credit), `validDate`, and which debts a document can be for (`statementDebts`, `isStudentLoan`, `afterpayDebt`, `ordersOnly`, `keepsPlans`).
 - `toDraft.ts`: `toDraft` (the reader's answer → a draft, matched to your debts, accounts and goals) and `guessDebt` (the card from the name on it).
 - `review.ts`: `review(draft, budget, today)`, the entry point: picks the check for the document's kind. Also KiwiSaver statements, payslips, and matching statement rows and Afterpay orders to your plans (`resolvePlanRow`, `resolveOrder`, `purchaseRows`).

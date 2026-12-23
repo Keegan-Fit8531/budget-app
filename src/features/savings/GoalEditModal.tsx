@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal } from '../../ui/components';
+import { TabsModal } from '../../ui/TabsModal';
 import { PaydayControl } from '../../shared/PaydayControl';
 import { useViewPeriod } from '../../state/period';
 import { planFor } from '../../engine/plan';
@@ -26,26 +26,19 @@ export function GoalEditModal({ goal: g, tab: first, onClose }: { goal: SavingsG
   const [tab, setTab] = useState<GoalTab>(first ?? tabs[0].id);
   const funded = planFor(budget, period).accounts.find((a) => a.account.id === g.accountId);
   return (
-    <Modal title={g.name} width={640} className="pinned" onClose={onClose}>
+    <TabsModal title={g.name} width={640} tabs={tabs} tab={tab} onTab={setTab} onClose={onClose}>
       {(close) => (
         <>
-          <div className="modal-tabs">
-            <div className="seg fill" role="tablist" aria-label={`${g.name}: what to change`}>
-              {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
-            </div>
-          </div>
-          <div role="tabpanel" className="stack gap-16">
-            {tab === 'goal' && <GoalModal goal={g} embedded onClose={close} />}
-            {tab === 'balance' && <KiwiBalanceModal goal={g} embedded onClose={close} />}
-            {tab === 'payday' && (
-              <PaydayControl accountId={g.accountId} sends={funded?.funded ?? 0} needs={funded?.need ?? 0}
-                autoLabel="Send what's needed to hit the target date"
-                autoHint={g.target && g.targetDate ? 'Works out the per-pay amount from your target and date.' : 'Needs a target and a target date.'} />
-            )}
-            {tab === 'money' && <GoalGifts goal={g} />}
-          </div>
+          {tab === 'goal' && <GoalModal goal={g} embedded onClose={close} />}
+          {tab === 'balance' && <KiwiBalanceModal goal={g} embedded onClose={close} />}
+          {tab === 'payday' && (
+            <PaydayControl accountId={g.accountId} sends={funded?.funded ?? 0} needs={funded?.need ?? 0}
+              autoLabel="Send what's needed to hit the target date"
+              autoHint={g.target && g.targetDate ? 'Works out the per-pay amount from your target and date.' : 'Needs a target and a target date.'} />
+          )}
+          {tab === 'money' && <GoalGifts goal={g} />}
         </>
       )}
-    </Modal>
+    </TabsModal>
   );
 }

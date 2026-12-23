@@ -4,15 +4,13 @@ import { gemPlanEnds, gemPlanType, planEnds } from '../../../features/debts/logi
 import { orderCost, owed } from '../../../features/debts/logic/amounts';
 import { cash } from '../../../core/money';
 import type { Budget, Cents, DebtPlan, StatementDue } from '../../../core/types';
-import { NEW_DEBT, type Draft, type PlanUpdate, type OrderUpdate, type Issue, type Review } from './draft';
+import { issueList, NEW_DEBT, type Draft, type PlanUpdate, type OrderUpdate, type Review } from './draft';
 import { toCents, validDate, isStudentLoan, afterpayDebt, ordersOnly, keepsPlans } from './figures';
 import { resolvePlanRow, resolveOrder, purchaseRows } from './review';
 
 export function reviewStatement(d: Draft, b: Budget, today: ISODate): Review {
-  const issues: Issue[] = [];
+  const { issues, block, note, blocked } = issueList();
   const ignored: string[] = [];
-  const block = (text: string) => issues.push({ level: 'block', text });
-  const note = (text: string) => issues.push({ level: 'note', text });
   const s = d.statement;
   const isNew = s.debtId === NEW_DEBT;
   const debt = isNew ? undefined : (b.debts ?? []).find((x) => x.id === s.debtId);
@@ -129,7 +127,7 @@ export function reviewStatement(d: Draft, b: Budget, today: ISODate): Review {
   for (const x of s.payments) ignored.push(`Payment${x.amount ? ` of ${cash(toCents(x.amount)?.cents ?? 0)}` : ''}${validDate(x.date) ? ` on ${fmtShort(x.date)}` : ''}: payments are counted automatically on their due dates.`);
   if (d.source === 'device' && debt) note(`Read on this device, which guesses the debt from words in the statement: check it’s ${debt.name}.`);
 
-  if (issues.some((i) => i.level === 'block') || balance === undefined || !date) return { proposal: null, issues, ignored };
+  if (blocked() || balance === undefined || !date) return { proposal: null, issues, ignored };
   const due = statementDue(s, date);
   return {
     proposal: {
@@ -142,10 +140,8 @@ export function reviewStatement(d: Draft, b: Budget, today: ISODate): Review {
 }
 
 export function reviewAfterpay(d: Draft, b: Budget, today: ISODate): Review {
-  const issues: Issue[] = [];
+  const { issues, block, note, blocked } = issueList();
   const ignored: string[] = [];
-  const block = (text: string) => issues.push({ level: 'block', text });
-  const note = (text: string) => issues.push({ level: 'note', text });
   const debt = afterpayDebt(b, d.afterpay.debtId);
   if (!debt) return { proposal: null, ignored, issues: [{ level: 'block', text: 'There’s no Afterpay set up in Debts yet. Add it there first.' }] };
   // Upcoming payments can be empty (nothing left to pay) — that still pays off every open order.
@@ -219,7 +215,7 @@ export function reviewAfterpay(d: Draft, b: Budget, today: ISODate): Review {
   } else if (others.length && (updates.length || paidOff.length || newPlans.length)) {
     ignored.push(`${others.length} other order${others.length === 1 ? '' : 's'} not on this screenshot: left as ${others.length === 1 ? 'it is' : 'they are'}.`);
   }
-  if (issues.some((i) => i.level === 'block')) return { proposal: null, issues, ignored };
+  if (blocked()) return { proposal: null, issues, ignored };
   if (!updates.length && !paidOff.length && !newPlans.length && !merged.length) {
     return { proposal: null, ignored, issues: [...issues, { level: 'block', text: d.afterpay.listsAllDue && !debt.plans.length ? 'Nothing to change: Afterpay is already clear.' : 'Nothing to change: every order on the screenshot is already paid.' }] };
   }

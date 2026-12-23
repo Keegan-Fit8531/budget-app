@@ -117,7 +117,6 @@
 /* A row (account, debt, setting) that opens to show its details */
 .acc-section { border-radius: var(--r-xl); background: var(--card); }
 .acc-head { width: 100%; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: none; border: 0; cursor: pointer; text-align: left; min-height: 64px; border-radius: var(--r-xl); }
-.acc-head.flush { padding: 0; min-height: var(--tap); border-radius: var(--r-md); }
 .acc-body { padding: 0 var(--s-4) var(--s-4); display: flex; flex-direction: column; gap: var(--s-4); }
 @media (min-width: 900px) { .acc-head { padding: var(--s-4) var(--s-6); } .acc-body { padding: 0 var(--s-6) var(--s-6); } }
 

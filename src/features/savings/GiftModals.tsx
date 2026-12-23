@@ -5,7 +5,7 @@ import { dateError, fmtShort, todayISO } from '../../core/dates';
 import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { GoalGift, SavingsGoal } from '../../core/types';
-import { NEW, signed, saveGift, personLabel, tracksPeople, colorFor } from './logic/gifts';
+import { NEW_PERSON, signed, saveGift, personLabel, tracksPeople, colorFor } from './logic/gifts';
 import { changeSaved } from './logic/goalcosts';
 import { PersonPicker } from './GoalGifts';
 
@@ -27,7 +27,7 @@ export function GiftModal({ goal, gift, out = false, onClose }: { goal: SavingsG
     if (c === null || c <= 0) return setErr(amountError(c));
     if (dateError(date)) return setErr(dateError(date));
     const who = showPeople
-      ? (person.startsWith(NEW) ? person.slice(NEW.length).trim() : person)
+      ? (person.startsWith(NEW_PERSON) ? person.slice(NEW_PERSON.length).trim() : person)
       : ME;
     if (!who) return setErr('Enter their name.');
     update((b) => {

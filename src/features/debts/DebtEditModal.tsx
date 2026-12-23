@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../../ui/Icon';
-import { Modal, ModalFoot } from '../../ui/components';
+import { ModalFoot } from '../../ui/components';
+import { TabsModal } from '../../ui/TabsModal';
 import { fmtShort, todayISO } from '../../core/dates';
 import { debtPerPay, owed, plannedOwed, recordHistory, unplanned } from './logic/amounts';
 import { cash, centsToInput, parseMoney } from '../../core/money';
@@ -117,22 +118,15 @@ export function DebtEditModal({ debt: d, tab: first = 'balance', onClose, onDele
     { id: 'details', label: 'Details' },
   ];
   return (
-    <Modal title={d.name} width={560} className="pinned" onClose={onClose}>
+    <TabsModal title={d.name} width={560} tabs={tabs} tab={tab} onTab={setTab} onClose={onClose}>
       {(close) => (
         <>
-          <div className="modal-tabs">
-            <div className="seg fill" role="tablist" aria-label={`${d.name}: what to change`}>
-              {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
-            </div>
-          </div>
-          <div role="tabpanel" className="stack gap-16">
-            {tab === 'balance' && <BalanceEditor debt={d} used={used} editing onDone={close} onAddPlan={() => setTab('purchase')} />}
-            {tab === 'purchase' && <PlanModal debt={d} embedded onClose={close} />}
-            {tab === 'payment' && <PaymentModal debt={d} embedded onClose={close} />}
-            {tab === 'details' && <DebtModal debt={d} embedded onClose={close} onDelete={onDelete} />}
-          </div>
+          {tab === 'balance' && <BalanceEditor debt={d} used={used} editing onDone={close} onAddPlan={() => setTab('purchase')} />}
+          {tab === 'purchase' && <PlanModal debt={d} embedded onClose={close} />}
+          {tab === 'payment' && <PaymentModal debt={d} embedded onClose={close} />}
+          {tab === 'details' && <DebtModal debt={d} embedded onClose={close} onDelete={onDelete} />}
         </>
       )}
-    </Modal>
+    </TabsModal>
   );
 }

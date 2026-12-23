@@ -1,6 +1,6 @@
 import { freezePaySplit } from '../../engine/balances/freeze';
 import { applyPayrollDeduction, settleDue } from '../../features/debts/logic/payments';
-import { debtPay, owed } from '../../features/debts/logic/amounts';
+import { debtPay, recordHistory } from '../../features/debts/logic/amounts';
 import { todayISO, type ISODate } from '../../core/dates';
 import { periodContaining, recordPayday } from '../../engine/periods';
 import { ReaderError } from './errors';
@@ -157,9 +157,7 @@ export function recordStatement(b: Budget, debtId: string, s: { balance: Cents; 
   debt.balance = { amount: s.balance, asOf };
   debt.checked = { amount: s.balance, asOf };
   if (s.limit !== undefined && s.limit > 0) debt.limit = s.limit;
-  const hist = (debt.history ?? []).filter((h) => h.asOf !== asOf);
-  hist.push({ amount: owed(debt), asOf });
-  debt.history = hist.sort((x, y) => x.asOf.localeCompare(y.asOf)).slice(-500);
+  recordHistory(debt, asOf);
   // An older statement: payments planned since its date count as paid, so today's figure is current.
   // (Ones worked out from the earlier balance are dropped first, or they'd be counted twice.)
   if (asOf < today) {

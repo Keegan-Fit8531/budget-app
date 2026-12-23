@@ -17,7 +17,9 @@ words, colour and size. The pieces below are what it's built from.
 - `DraftInput.tsx`: `DraftInput`, a text box that hands over what's typed once (on leaving it, Enter, or when it goes), for a value that's slow to save; Escape puts back what was there. `check` keeps a mistyped value in the box, marked, with why under it.
 - `Icon.tsx`: `Icon`, the app's line icons by name.
 - `Ring.tsx`: `Ring`, one share of a whole as a ring with a label inside (the Planner's % of pay left); colours passed in as tokens.
-- `Donut.tsx`: charts: `Donut`, `Legend` (largest first), `BarList`.
+- `Donut.tsx`: charts: `Donut`, `BarList`.
+- `chart.tsx`: what the charts over time share (Debts, Savings, KiwiSaver): `useWidth`, `niceMax` (the top of an axis), `axisMoney`, `GridLines`, `columnPath`, `Crosshair`, `TipRow`. `chart.test.ts`.
+- `TabsModal.tsx`: a pop-up with a tab for each thing to change (an account, a debt, a goal).
 - `PartsBar.tsx`: `PartsBar`, one bar split into parts (`thin` for envelopes); point, tap or slide along it for a floating tip with the part's name and amount (picked by how far along, 12px above and below count too, so thin parts are easy to hit). The tip is one line: a long label and note run off a phone's card (a payer named as the bank shows them). Use it for any bar of amounts. `keyed` adds a one-line key underneath, adding up parts that share a `key` and leaving out `noKey` ones; it shows only with two or more entries.
 - `LogoMark.tsx`: the Paydays logo.
 - `ErrorBoundary.tsx`: shows a message instead of a blank screen when a page fails (`failedDownload`: a part of the app loaded later couldn't be: offline, or it didn't come (a weak signal, a newer version live); both offer a reload). `ErrorBoundary.test.ts`.

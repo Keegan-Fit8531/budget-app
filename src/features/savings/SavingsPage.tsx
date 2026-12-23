@@ -94,8 +94,6 @@ export function SavingsPage() {
   );
 }
 
-
-/** One savings goal: a short summary (pie, saved, one status line), then tabs for costs, money in and out, and payday. */
 /** Money paid into or taken out of a goal's fund, seen in your bank accounts (ANZ → Kernel). */
 function BankMoves({ goal: g }: { goal: SavingsGoal }) {
   const { budget } = useBudget();
@@ -118,6 +116,7 @@ function BankMoves({ goal: g }: { goal: SavingsGoal }) {
   );
 }
 
+/** One savings goal: a short summary (pie, saved, one status line), then its costs and money in and out. */
 function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; plan: ReturnType<typeof planFor>; onEdit: () => void; extra?: ReactNode }) {
   const { budget } = useBudget();
   const today = todayISO();

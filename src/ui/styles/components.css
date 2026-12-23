@@ -36,9 +36,6 @@
 @media (min-width: 1100px) { .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 899px) { .cols-2, .cols-2 > .stack { gap: var(--s-4); } }
 /* Cards that sit two across when there's room (each keeps its own height) */
-.cards-2 { display: grid; gap: var(--s-5); align-items: start; }
-@media (min-width: 1180px) { .cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 899px) { .cards-2 { gap: var(--s-4); } }
 
 /* ---------- Buttons ---------- */
 .btn { min-height: var(--tap); padding: 0 var(--s-4); border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card); font-size: var(--fs-md); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); text-decoration: none; color: inherit; white-space: nowrap; }
@@ -104,12 +101,6 @@
   .stats > .stat { flex-basis: 40%; padding: var(--s-3) var(--s-4); }
   .stats > .stat > b { font-size: var(--fs-xl); }
 }
-/* Pay and Total budgeted, side by side (stacked on a narrow phone so the pay's icons fit) */
-.pay-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
-/* Pay (label and two buttons) beside Total budgeted; the label row wraps under the buttons when tight. Stacked only on very narrow screens. */
-@media (max-width: 359px) { .pay-stats { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); } }
-/* Keep the Pay and Total budgeted amounts level when one label row wraps. */
-.pay-stats .stat > b { margin-top: auto; }
 /* Three figures in a row that never wrap their labels (e.g. in the account / still to come / spare) */
 .trio { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s-2); }
 .trio .stat { padding: 10px var(--s-3); }

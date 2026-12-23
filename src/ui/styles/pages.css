@@ -10,9 +10,6 @@
 .trio .stat > span.xs { white-space: normal; overflow-wrap: anywhere; }
 .acct-head { display: flex; align-items: flex-start; gap: var(--s-3); min-width: 0; }
 .acct-head .h2 { line-height: 1.2; }
-.acct-sub { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-sm); color: var(--muted); cursor: pointer; text-align: left; }
-@media (hover: hover) { .acct-sub:hover { color: var(--brand-2); } }
-.acct-sub svg { opacity: .7; }
 .acct-side { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-left: auto; }
 /* The card's actions sit with its pill: the same height, in a row. */
 .acct-side .icon-btn.mini, .acct-side .move-btns .icon-btn { width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--muted); }
@@ -55,17 +52,9 @@
 .acct-body.sections > * + * { border-top: 1px solid var(--line); padding-top: var(--s-3); }
 .acct-body.sections > .disc + .disc { padding-top: 0; }
 @media (max-width: 899px) { .acct-fig .fig, .fig.lg { font-size: var(--fs-card-sm); } .acct { gap: var(--s-3); } }
-/* A phone: the pill and the card's buttons stay top right, as on a wider screen; the name is cut short if it must be. */
-@media (max-width: 600px) {
-  .acct-sub { max-width: 100%; }
-  .acct-sub > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-}
 /* Reordering: each card gets up and down buttons. */
 .move-btns { display: inline-flex; gap: 2px; flex: 0 0 auto; }
 .reordering [data-flip] { box-shadow: 0 0 0 1px var(--line); }
-.reorder-row { display: flex; align-items: center; gap: var(--s-2); padding-right: var(--s-3); }
-.reorder-row > .acc-head { flex: 1 1 auto; min-width: 0; }
-@media (min-width: 900px) { .reorder-row { padding-right: var(--s-5); } }
 
 /* Bill check pop-up (Accounts): one row per thing the bank showed. */
 .check-list { display: flex; flex-direction: column; gap: var(--s-2); }

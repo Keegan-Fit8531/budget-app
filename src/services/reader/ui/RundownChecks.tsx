@@ -11,7 +11,6 @@ import { Icon } from '../../../ui/Icon';
 import { Money } from './Rundown';
 import { Disclosure } from '../../../ui/components';
 
-/** A KiwiSaver statement or screen: which goal, the balance and its date, each fund, and what went in and was earned. */
 /** A bank's list of accounts: each line's balance, and which of your accounts it goes to (matched by number or name, to check). */
 export function BalancesCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: Draft) => void) => void }) {
   const { budget } = useBudget();
@@ -60,6 +59,7 @@ export function BalancesCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: Dr
   );
 }
 
+/** A KiwiSaver statement or screen: which goal, the balance and its date, each fund, and what went in and was earned. */
 export function KiwiSaverCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: Draft) => void) => void }) {
   const { budget } = useBudget();
   const k = draft.kiwisaver;

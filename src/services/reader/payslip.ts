@@ -54,8 +54,3 @@ export async function readPdfText(file: File): Promise<string> {
   }
   return text;
 }
-
-/** Read a PDF payslip in the browser and parse it. */
-export async function readPayslipPdf(file: File): Promise<Payslip | null> {
-  return parsePayslipText(await readPdfText(file));
-}

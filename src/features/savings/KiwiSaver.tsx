@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { axisMoney, Crosshair, GridLines, niceMax, useWidth } from '../../ui/chart';
 import { AccIcon, Modal, ModalFoot } from '../../ui/components';
 import { Donut } from '../../ui/Donut';
 import { Icon } from '../../ui/Icon';
@@ -141,31 +142,6 @@ export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoa
   );
 }
 
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(640);
-  useEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
-
-function niceMax(v: number): number {
-  if (v <= 0) return 100000;
-  const d = v / 100;
-  const pow = 10 ** Math.floor(Math.log10(d));
-  const step = [1, 2, 2.5, 5, 10].find((m) => m * pow * 4 >= d) ?? 10;
-  return step * pow * 4 * 100;
-}
-const axisMoney = (c: number) => {
-  const d = Math.abs(c) / 100;
-  const s = d >= 10000 ? `$${Math.round(d / 1000)}K` : `$${d.toLocaleString('en-NZ', { maximumFractionDigits: 0 })}`;
-  return c < 0 ? `−${s}` : s;
-};
-
 const RANGES = [{ months: 12, label: '1 year' }, { months: 36, label: '3 years' }, { months: 0, label: 'All' }];
 const monthYear = (d: ISODate) => `${fmtShort(d).replace(/^\d+\s/, '')} ${d.slice(0, 4)}`;
 
@@ -196,9 +172,8 @@ function KiwiChart({ goal, months: all, color }: { goal: SavingsGoal; months: Ki
   const innerW = Math.max(120, width - padL - padR);
   const t0 = months[0].date, span = Math.max(1, diffDays(t0, months[months.length - 1].date));
   const x = (d: ISODate) => padL + (diffDays(t0, d) / span) * innerW;
-  const minBal = 0;
   const maxBal = niceMax(Math.max(...months.map((p) => Math.max(p.balance, p.putIn))));
-  const yB = (v: number) => 12 + (1 - (v - minBal) / (maxBal - minBal)) * (topH - 12);
+  const yB = (v: number) => 12 + (1 - v / maxBal) * (topH - 12);
   const bars = months.slice(1);
   // Scaled to the biggest month, so the bars fill their space.
   const maxAdd = Math.max(100, ...bars.map((b) => b.added)) * 1.1;
@@ -208,7 +183,7 @@ function KiwiChart({ goal, months: all, color }: { goal: SavingsGoal; months: Ki
   const step = innerW / Math.max(1, months.length - 1);
 
   const line = months.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${yB(p.balance).toFixed(1)}`).join('');
-  const area = `${line}L${x(months[months.length - 1].date).toFixed(1)},${yB(minBal)}L${padL},${yB(minBal)}Z`;
+  const area = `${line}L${x(months[months.length - 1].date).toFixed(1)},${yB(0)}L${padL},${yB(0)}Z`;
   const putIn = months.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${yB(p.putIn).toFixed(1)}`).join('');
   const last = months[months.length - 1];
   const returns = last.balance - last.putIn - (months[0].balance - months[0].putIn);
@@ -250,15 +225,7 @@ function KiwiChart({ goal, months: all, color }: { goal: SavingsGoal; months: Ki
         <svg width={width} height={H} role="img" aria-label={`${summary} Use the left and right arrow keys to read each month.`}
           tabIndex={0} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
           style={{ display: 'block', touchAction: 'pan-y', outline: 'none' }}>
-          {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-            const v = minBal + (maxBal - minBal) * t;
-            return (
-              <g key={`b${t}`}>
-                <line x1={padL} x2={padL + innerW} y1={yB(v)} y2={yB(v)} stroke="var(--line)" strokeWidth="1" />
-                <text x={padL - 8} y={yB(v) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{axisMoney(v)}</text>
-              </g>
-            );
-          })}
+          <GridLines at={[0, 0.25, 0.5, 0.75, 1]} max={maxBal} y={yB} left={padL} width={innerW} />
           <path d={area} fill={color} opacity="0.14" />
           <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
           <path d={putIn} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="5 4" opacity="0.6" />
@@ -286,8 +253,7 @@ function KiwiChart({ goal, months: all, color }: { goal: SavingsGoal; months: Ki
           )))}
           {h && (
             <g>
-              <line x1={x(h.date)} x2={x(h.date)} y1={6} y2={topH} stroke="var(--ink)" strokeWidth="1" opacity="0.35" />
-              <line x1={x(h.date)} x2={x(h.date)} y1={barTop} y2={barTop + barH} stroke="var(--ink)" strokeWidth="1" opacity="0.35" />
+              <Crosshair x={x(h.date)} parts={[[6, topH], [barTop, barTop + barH]]} />
               <circle cx={x(h.date)} cy={yB(h.balance)} r="4.5" fill="var(--card)" stroke="var(--ink)" strokeWidth="2" />
             </g>
           )}

@@ -24,8 +24,6 @@ import { cash, moneyParts } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { Cents } from '../../core/types';
 
-// Loaded only when a document is chosen.
-
 export function PlannerPage() {
   const { budget, update } = useBudget();
   const today = todayISO();

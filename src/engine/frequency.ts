@@ -16,8 +16,3 @@ const WEEKS_IN: Record<View, number> = { week: 1, fortnight: 2, month: WEEKS_PER
 export function convert(amount: Cents, freq: Frequency, view: View): Cents {
   return Math.round(amount * PER_WEEK[freq] * WEEKS_IN[view]);
 }
-
-/** Convert an amount entered per `view` back into a per-`freq` amount. */
-export function convertFromView(amount: Cents, view: View, freq: Exclude<Frequency, 'once'>): Cents {
-  return Math.round((amount / WEEKS_IN[view]) / PER_WEEK[freq]);
-}

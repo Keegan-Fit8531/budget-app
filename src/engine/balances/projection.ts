@@ -5,16 +5,6 @@ import { estimateBalance, balanceOn, billKey, envelopeSpentBy, paidBeforeDue } f
 import { accountMode, type Outflow, outflows } from './outflows';
 import { depositFor } from './deposits';
 
-/**
- * Money an account can spare this pay: its lowest projected balance over the next `pays` pays,
- * minus its largest single payment in that time (kept in reserve). Needs an entered balance.
- * Envelope money (Food shop, Car gas) counts as spent as each payday funds it, or a food and gas
- * account looks like it piles up thousands and balancing trims it short.
- */
-export function spareBalance(b: Budget, accountId: string, period: Period, pays = 12, today: ISODate = todayISO()): Cents {
-  return spareInfo(b, accountId, period, pays, today)?.spare ?? 0;
-}
-
 export interface SpareInfo {
   /** Lowest projected balance over the next pays, and when. */
   low: Cents;
@@ -25,7 +15,10 @@ export interface SpareInfo {
 }
 
 /**
- * The details behind spareBalance (undefined when no balance is entered).
+ * What an account can spare this pay: its lowest projected balance over the next `pays` pays, less its largest
+ * single payment in that time (kept in reserve). Undefined when no balance is entered. Envelope money (Food
+ * shop, Car gas) counts as spent as each payday funds it, or a food and gas account looks like it piles up
+ * thousands and balancing trims it short.
  * On payday with a balance from a day or two before, the last pay's unspent envelope money counts as spare here
  * once its envelope resets, while a Level amount run (`runs.ts` → `runStart`) holds it as spoken for and
  * sends more. So balancing never trims those accounts for spare (`rebalance.ts` step 1): it took the money twice.

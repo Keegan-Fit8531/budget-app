@@ -15,6 +15,7 @@ logic go in `ui/` instead; a component only one page uses goes in that page's fo
 - `payLine.test.ts`: this pay, another pay, a day picked.
 - `PaySettings.tsx`: `PaySettings`, the pay settings (payday's day, changed only once confirmed; weekend rules; expected pay; the account it lands in; the next paydays). On Settings and in the Planner's Pay pop-up.
 - `Transactions.tsx`: a list of transactions, latest first, each with its spending category (`TransactionList`). Used by Accounts and Debts.
+- `Questions.tsx`: what Bill check (Accounts) and Plan check (Debts) share: `useOpensForNew` (the pop-up opens by itself when a sync turns up a question not shown on this device yet), `QuestionsButton` (the header button) and `YourAnswers` (each with Undo).
 - `SyncPill.tsx`: the pill that says where a balance came from (bank connection, entered, none) and how current it is; tapping it syncs. An entered balance a sync can still change (`canSync`: a card on Debts while the bank connection is set up) is a sync button too. Used by Accounts, Debts and Savings.
 
 ## Watch out for

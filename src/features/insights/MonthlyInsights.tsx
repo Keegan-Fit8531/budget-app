@@ -4,7 +4,8 @@ import { readBankConfig } from '../../services/bank/bankConfig';
 import { localDay } from '../../state/versions';
 import type { Period } from '../../engine/periods';
 import { cash } from '../../core/money';
-import { modelOf, readReaderConfig } from '../../services/reader/config';
+import { asker } from '../../services/reader/ask';
+import { readReaderConfig } from '../../services/reader/config';
 import { errorMessage, ReaderError } from '../../services/reader/errors';
 import { cycleSoFar, cycleTransactions, makeReview, parseReview, REVIEW_INSTRUCTIONS, REVIEW_SCHEMA, reviewDue, reviewForPay, reviewFrom, reviewInput, saveReview, type MonthlyReview } from './logic/review';
 import { useViewPeriod } from '../../state/period';
@@ -19,17 +20,8 @@ import { showToast } from '../../ui/toast';
 
 /** Send a cycle to Gemini and make its review (throws a ReaderError when it can't). */
 export async function generateReview(b: Budget, c: Period & { partial?: boolean }, fetchImpl?: typeof fetch): Promise<MonthlyReview> {
-  const conf = readReaderConfig();
-  if (!conf) throw new ReaderError('no_key');
-  // Loaded only now, so the reader's code stays out of the app's first load.
-  const { call } = await import('../../services/reader/gemini');
-  const r = await call({ key: conf.key, model: modelOf(conf) }, {
-    systemInstruction: { parts: [{ text: REVIEW_INSTRUCTIONS }] },
-    contents: [{ role: 'user', parts: [{ text: reviewInput(b, c) }] }],
-    generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: REVIEW_SCHEMA } }, maxOutputTokens: 4096 },
-  }, fetchImpl);
-  const text = r.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('');
-  const words = parseReview(text);
+  const ask = await asker(fetchImpl);
+  const words = parseReview(await ask({ instructions: REVIEW_INSTRUCTIONS, parts: [{ text: reviewInput(b, c) }], schema: REVIEW_SCHEMA, maxOutputTokens: 4096 }));
   if (!words) throw new ReaderError('unusable');
   return makeReview(b, c, words, new Date().toISOString());
 }

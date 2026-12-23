@@ -70,6 +70,3 @@ export function nextColor(used: string[]): string {
 export function colorAt(i: number): string {
   return `var(--pal-${SLOTS[((i % SLOTS.length) + SLOTS.length) % SLOTS.length].name})`;
 }
-
-/** Neutral: "the rest", "to go", "not assigned". Never matches a palette colour. */
-export const NEUTRAL_COLOR = 'var(--line)';
