@@ -83,6 +83,7 @@
   --r-pill: 999px;
 
   --tap: 44px;          /* smallest touch target */
+  --stick: 0px;         /* where a list's heading stops as it scrolls: under the phone's top bar, or a pop-up's edge (each sets its own) */
 
   /* Motion */
   --ease-out: cubic-bezier(.22, .8, .24, 1);

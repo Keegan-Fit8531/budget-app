@@ -24,6 +24,7 @@ Node scripts run by `npm` (see `package.json`), not part of the app itself.
 - A speed-up or tidy-up shows **No difference**. For a fix, read every line: one you didn't mean is a bug.
 - Run it in the background: a few minutes, twice that the first time against a commit (its walk is kept in the system's temp folder, with the report). While you work, narrow it: `--page savings --budget full`.
 - It only sees what its budgets hold: give `src/testing/fullBudget.ts` an example of anything new.
+  In a list with months (`src/ui/List.tsx`) it opens one row and one folded month, or it would tap thousands.
 - It taps nothing that changes the budget, unless `--deep`. A new button that does is put back after each tap, which is slow: add it to `CHANGES` in `walk.js`.
 
 ## Screenshot options

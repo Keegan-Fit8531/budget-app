@@ -12,7 +12,7 @@ import { useViewPeriod } from '../../state/period';
 import { useBudget } from '../../state/store';
 import { otherShops } from './logic/spending';
 import { allTxns, sortShops } from '../../services/reader/sortShops';
-import { SYNCED } from '../../services/bank/BankCard';
+import { SYNCED } from '../../services/bank/BankSync';
 import type { Budget } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { Chevron, Collapse, Disclosure } from '../../ui/components';

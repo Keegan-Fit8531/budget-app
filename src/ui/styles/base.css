@@ -37,7 +37,7 @@ h1, h2, h3, p { margin: 0; }
 .grow { flex: 1 1 0; min-width: 0; }
 .min0 { min-width: 0; }
 .gap-2 { gap: 2px; } .gap-4 { gap: var(--s-1); } .gap-6 { gap: 6px; } .gap-8 { gap: var(--s-2); } .gap-12 { gap: var(--s-3); }
-.gap-16 { gap: var(--s-4); } .gap-20 { gap: var(--s-5); } .gap-24 { gap: var(--s-6); }
+.gap-16 { gap: var(--s-4); } .gap-20 { gap: var(--s-5); }
 
 /* ---------- App shell ---------- */
 .app { display: flex; min-height: 100vh; }
@@ -66,7 +66,7 @@ h1, h2, h3, p { margin: 0; }
 
 @media (max-width: 899px) {
   .sidebar { display: none; }
-  .main { padding: var(--s-4) var(--s-4) 112px; gap: var(--s-4); }
+  .main { padding: var(--s-4) var(--s-4) 112px; gap: var(--s-4); --stick: calc(var(--tap) + 2 * var(--s-2)); }
   /* The top bar stays as the page scrolls, so Insights and Settings are a tap away from anywhere; its links
      look like the bottom bar's. */
   .mobile-top { display: flex; align-items: center; gap: var(--s-2); position: sticky; top: 0; z-index: 20; background: var(--bg);

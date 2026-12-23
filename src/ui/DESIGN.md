@@ -15,8 +15,18 @@ is the + button, never a page button (an empty page may offer its own Add).
 3. `Tiles` of two to four `Tile`s: label, figure, a note under ~15 characters.
 4. One line per item (envelopes, a bar from `PartsBar.tsx`), plus anything that needs doing.
 5. `DetailsToggle`, then the Details: a few sentences explaining the figures, then the lists as
-   `DetailTabs`, every row a `DateRow` (`DetailParts.tsx`), 5 rows then "Show more" (`ShortList`).
+   `DetailTabs`. Transactions are **A list**, below; the others are `DateRow`s (`DetailParts.tsx`), 5 then "Show more" (`ShortList`).
 The edit button opens one pop-up with a tab per thing to change (`.modal-tabs` > `.seg.fill`).
+
+## A list — `List.tsx`
+Laid out like a bank statement, for what you open it to find:
+- One line a row, straight on the card: never a box, a badge or an icon each. The day down the left margin, once; the name;
+  the amount lined up down the right in cents (`money`), the one thing that stands out. What doesn't count is `muted`.
+- What most rows would repeat goes in their heading, or behind a tap on the row (`more`). A second line only for what the others don't say.
+- `ListGroup` headings (a month, "Pending") stay put while the rows scroll and say what they come to. Long groups fold,
+  and what's finished is folded at the end.
+- Over 50 rows it has a search box. Never "Show 10 more": it takes 30 taps to go back two months.
+- Changing how one is laid out keeps every row and the total: test that (`shared/txnList.test.ts`).
 
 ## A pop-up — `components.tsx`, `confirm.tsx` ✓
 `Modal` always. Buttons in `ModalFoot`: Delete or Remove on the left, then Cancel, then the main button.

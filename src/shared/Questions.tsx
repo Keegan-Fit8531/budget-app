@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SYNCED } from '../services/bank/BankCard';
+import { SYNCED } from '../services/bank/BankSync';
 import { Icon } from '../ui/Icon';
 
 // What Bill check (Accounts) and Plan check (Debts) share: a pop-up of questions about what the bank shows,
