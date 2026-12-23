@@ -1,4 +1,4 @@
-import { Children, createContext, useCallback, useContext, useEffect, useSyncExternalStore, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Children, useCallback, useContext, useEffect, useSyncExternalStore, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtShort, todayISO } from '../core/dates';
 import { tone } from '../core/colors';
@@ -93,12 +93,6 @@ function useShown(chosen: boolean, setChosen: (v: boolean) => void, forceOpen = 
 }
 
 /**
- * Inside something already opened (a card's details), sections show straight away under a heading
- * rather than each opening again: one click to see everything, nothing nested.
- */
-export const FlatDetails = createContext(false);
-
-/**
  * Details kept behind a click: a title (with an optional note beside it) and a chevron.
  * `wide` puts the chevron at the far right, for a row that fills its card.
  */
@@ -113,18 +107,6 @@ export function Disclosure({ title, meta, children, defaultOpen = false, forceOp
   const [chosen, setChosen] = useOpen(storageKey, defaultOpen);
   const [open, toggle] = useShown(chosen, setChosen, forceOpen);
   const id = useId();
-  const flat = useContext(FlatDetails);
-  if (flat) {
-    return (
-      <section className={`detail-sec${className ? ` ${className}` : ''}`}>
-        <h3 className="detail-head">
-          <span className="disc-title">{title}</span>
-          {meta !== undefined && meta !== null && meta !== false && <span className="detail-meta">{meta}</span>}
-        </h3>
-        <div className="detail-body">{children}</div>
-      </section>
-    );
-  }
   return (
     <div className={`disc${ruled ? ' ruled' : ''}${className ? ` ${className}` : ''}`}>
       <button type="button" className={`disc-head${wide ? ' wide' : ''}`} aria-expanded={open} aria-controls={id} onClick={toggle}>
@@ -366,22 +348,5 @@ export function DetailsToggle({ open, onChange }: { open: boolean; onChange: (v:
     <div className="acct-foot">
       <button type="button" className="disc-head" aria-expanded={open} onClick={() => onChange(!open)}>Details<Chevron size={16} /></button>
     </div>
-  );
-}
-
-
-/** A list that shows its first few rows (5), and 10 more each time "Show more" is tapped. */
-export function ShortList({ children, first = 5, step = 10 }: { children: ReactNode; first?: number; step?: number }) {
-  const rows = Children.toArray(children);
-  const [shown, setShown] = useState(first);
-  return (
-    <>
-      <div>{rows.slice(0, shown)}</div>
-      {rows.length > shown && (
-        <button type="button" className="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setShown(shown + step)}>
-          Show {Math.min(step, rows.length - shown)} more
-        </button>
-      )}
-    </>
   );
 }

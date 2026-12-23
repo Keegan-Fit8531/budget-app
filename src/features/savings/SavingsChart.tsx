@@ -121,7 +121,7 @@ export function SavingsChart({ budget, goals }: { budget: Budget; goals: Savings
           <GridLines at={[0, 0.25, 0.5, 0.75, 1]} max={maxBal} y={yB} left={padL} width={innerW} />
           <GridLines at={[0, 0.5, 1]} max={maxAdd} y={yA} left={padL} width={innerW} />
           <line x1={0} x2={width} y1={topH + 14} y2={topH + 14} stroke="var(--line)" strokeWidth="1" />
-          <text x={0} y={barTop - 14} fontSize="13" fontWeight="700" fill="var(--ink)">Added each pay</text>
+          <text x={0} y={barTop - 14} fontSize="13" fontWeight="600" fill="var(--ink)">Added each pay</text>
 
           {target !== undefined && (
             <g>

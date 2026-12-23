@@ -50,12 +50,9 @@ export function YourAnswers({ answers }: { answers: { key: string; title: string
       <h3 className="h3">Your answers</h3>
       <div className="check-list">
         {answers.map((a) => (
-          <div className="ask-row" key={a.key}>
-            <span className="check-icon"><Icon name="check" size={16} /></span>
-            <div className="row gap-6 min0" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="small min0">{a.title}</span>
-              <button className="btn small ghost" onClick={a.undo}>Undo</button>
-            </div>
+          <div className="ask-row between nowrap" key={a.key}>
+            <span className="small min0">{a.title}</span>
+            <button className="btn small ghost" onClick={a.undo}>Undo</button>
           </div>
         ))}
       </div>

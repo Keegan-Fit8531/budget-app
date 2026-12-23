@@ -7,11 +7,12 @@ import { Chevron } from './components';
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Rows under one heading (a month, what's pending), with what they come to on the right. The heading stays at the top
- * of the screen while they scroll by. With `onToggle` a tap on it folds them away.
+ * Rows under one heading (a month, a day, what's pending), with what they come to on the right. The heading stays at
+ * the top of the screen while they scroll by. With `onToggle` a tap on it folds them away; `days` puts its chevron in
+ * the day margin, so the heading lines up with the names.
  */
-export function ListGroup({ title, total, open = true, onToggle, children }: {
-  title: string; total?: ReactNode; open?: boolean; onToggle?: () => void; children?: ReactNode;
+export function ListGroup({ title, note, total, open = true, onToggle, days, children }: {
+  title: ReactNode; note?: ReactNode; total?: ReactNode; open?: boolean; onToggle?: () => void; days?: boolean; children?: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   const was = useRef(open);
@@ -20,31 +21,66 @@ export function ListGroup({ title, total, open = true, onToggle, children }: {
     if (was.current && !open) ref.current?.scrollIntoView({ block: 'nearest' });
     was.current = open;
   }, [open]);
-  const words = <><span className="grow">{title}</span>{total && <span className="num muted">{total}</span>}</>;
+  const chevron = <Chevron size={16} />, sum = total && <span className="num muted">{total}</span>;
   return (
     <section ref={ref} className="list-group">
       {onToggle
-        ? <button type="button" className="list-head" aria-expanded={open} onClick={onToggle}><Chevron size={16} />{words}</button>
-        : <h3 className="list-head">{words}</h3>}
+        ? <button type="button" className="list-head" aria-expanded={open} onClick={onToggle}>{days && chevron}<Words name={title} note={note} end={!days && chevron} />{sum}</button>
+        : <h3 className="list-head"><Words name={title} note={note} />{sum}</h3>}
       {open && children}
     </section>
   );
 }
 
-/**
- * One row: the day in the left margin (blank when it's the same as the row above), what it is, the amount on the right.
- * `muted` for what doesn't count (money that only moved). A tap shows `more` under it.
- */
-export function ListLine({ day, name, amount, muted, more }: { day?: string; name: string; amount: string; muted?: boolean; more: () => ReactNode }) {
+/** A name, then a few muted words beside it (under it when they don't fit), and a heading's chevron after them. */
+const Words = ({ name, note, clip, end }: { name: ReactNode; note?: ReactNode; clip?: boolean; end?: ReactNode }) => (
+  <span className="line-name"><span className={clip ? 'clip' : undefined}>{name}</span>{note ? <span className="small muted">{note}{end}</span> : end}</span>
+);
+
+/** What's finished, at the end of a list: folded until its heading is tapped. */
+export function ListRest({ title, total, children }: { title: ReactNode; total?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  return (
-    <button type="button" className={`line${muted ? ' muted' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+  return <ListGroup title={title} total={total} open={open} onToggle={() => setOpen(!open)}>{children}</ListGroup>;
+}
+
+export interface Line {
+  /** The day, in the left margin: blank when it's the same as the row above, left out in a list without days. */
+  day?: string;
+  /** A small mark before the name instead (an account's `Dot`). */
+  mark?: ReactNode;
+  name: ReactNode;
+  /** A few muted words after the name: only what the other rows don't say. */
+  note?: ReactNode;
+  amount?: ReactNode;
+  /** What's left in the account after it, in a column of its own. */
+  after?: ReactNode;
+  /** It doesn't count (money that only moved), or it's done. */
+  muted?: boolean;
+  /** What a tap opens (the row's form), the page it's set on (`#/debts`), or what it shows under the row. */
+  onClick?: () => void;
+  href?: string;
+  more?: () => ReactNode;
+}
+
+/** One row: the day in the left margin, what it is, the amount on the right. */
+export function ListLine({ day, mark, name, note, amount, after, muted, onClick, href, more }: Line) {
+  const [open, setOpen] = useState(false);
+  const cls = `line${muted ? ' muted' : ''}`;
+  const row = (
+    <>
       {day !== undefined && <span className="line-day">{day}</span>}
-      <span className="grow min0">
-        <span className="clip block">{name}</span>
-        {open && <span className="small muted block">{more()}</span>}
-      </span>
-      <span className="num line-amt">{amount}</span>
-    </button>
+      {mark}
+      <Words name={name} note={note} clip={!!more && !note} />
+      {amount !== undefined && <span className="num line-amt">{amount}</span>}
+      {after !== undefined && <span className="num muted line-after">{after}</span>}
+    </>
+  );
+  if (href) return <a className={cls} href={href}>{row}</a>;
+  if (!more) return onClick ? <button type="button" className={cls} onClick={onClick}>{row}</button> : <div className={cls}>{row}</div>;
+  return (
+    <>
+      <button type="button" className={cls} aria-expanded={open} onClick={() => setOpen(!open)}>{row}</button>
+      {open && <div className={`line-more small muted${day === undefined ? '' : ' in'}`}>{more()}</div>}
+    </>
   );
 }

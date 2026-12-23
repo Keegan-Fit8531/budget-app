@@ -15,7 +15,8 @@ import { bills } from '../../engine/balances/outflows';
 import { periodContaining, shiftPeriod, type Period } from '../../engine/periods';
 import { cash, parseMoney } from '../../core/money';
 import { moveAmong } from '../../core/order';
-import { AccIcon, CardColumns, Collapse, DetailsToggle, Disclosure, MoveButtons, ReorderToggle, useFlip, FlatDetails } from '../../ui/components';
+import { AccIcon, CardColumns, Collapse, DetailsToggle, MoveButtons, ReorderToggle, useFlip } from '../../ui/components';
+import { ListGroup } from '../../ui/List';
 import { bankSync } from '../../services/bank/bank';
 import { setBalance } from './logic/history';
 import { lastMonthFlow } from './logic/moneyFlow';
@@ -217,15 +218,15 @@ function BalanceCard({ account: a, view, day, mover, onPick }: {
       {!tracked && toggle}
 
       {/* The tracker shows the lists itself, as tabs after This pay. */}
-      {(!tracked || view) && <Collapse open={open} stacked><FlatDetails.Provider value>
+      {(!tracked || view) && <Collapse open={open} stacked>
         <div className="acct-body">
           <DetailTabs name={a.name} tabs={[
-            { id: 'next', label: 'Next 6 pays', content: more.next },
+            { id: 'next', label: 'Next 6 pays', content: more.next && <div className="list">{more.next}</div> },
             { id: 'history', label: 'History', content: more.history },
             { id: 'bank', label: 'Transactions', content: more.bank },
           ]} />
         </div>
-      </FlatDetails.Provider></Collapse>}
+      </Collapse>}
 
       {editing && <AccountEditModal account={a} onClose={() => setEditing(false)} />}
     </section>
@@ -276,11 +277,11 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
       ) : <p className="small muted">Upload a statement or CSV export to see what goes in and out.</p>}
 
       {txns.length > 0 && <DetailsToggle open={open} onChange={setOpen} />}
-      <Collapse open={open} stacked><FlatDetails.Provider value>
+      <Collapse open={open} stacked>
         <div className="acct-body">
           <TransactionList items={txns} pending={budget.pendingTransactions?.[a.id]} />
         </div>
-      </FlatDetails.Provider></Collapse>
+      </Collapse>
     </section>
   );
 }
@@ -290,7 +291,7 @@ function SixPays({ forecast, lowest, view, onPick }: {
   forecast: ReturnType<typeof forecastBalances>; lowest?: number; view?: Period; onPick: (i: number) => void;
 }) {
   return (
-    <Disclosure title="Next 6 pays" meta={lowest !== undefined ? `lowest ${cash(lowest, { whole: true })}` : undefined}>
+    <ListGroup title="Next 6 pays" total={lowest !== undefined ? `lowest ${cash(lowest, { whole: true })}` : undefined}>
       <div className="table-scroll">
         <table className="table">
           <thead><tr><th>Pay</th><th>In</th><th>Out</th><th>Ends with</th></tr></thead>
@@ -308,6 +309,6 @@ function SixPays({ forecast, lowest, view, onPick }: {
           </tbody>
         </table>
       </div>
-    </Disclosure>
+    </ListGroup>
   );
 }

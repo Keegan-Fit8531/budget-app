@@ -42,17 +42,14 @@ export function PlanCheckModal({ questions, onClose }: { questions: PlanQuestion
             <div className="check-list">
               {questions.map((q) => (
                 <div className="ask-row" key={`${q.debtId}-${q.key}`}>
-                  <span className="check-icon"><Icon name="card" size={16} /></span>
-                  <div className="stack gap-6 min0">
-                    <b>{q.name} · {cash(q.amount)}</b>
-                    <span className="small muted">{q.debtName} · {fmtShort(q.date)} {q.date.slice(0, 4)}</span>
-                    {/* One dropdown, not a button per length: the list stays short enough to see Later. */}
-                    <select aria-label={`Plan for ${q.name}`} value="" style={{ maxWidth: 220 }} onChange={(e) => { if (e.target.value) answer(q, Number(e.target.value)); }}>
-                      <option value="">Choose its plan…</option>
-                      {GEM_PLAN_MONTHS.map((m) => <option key={m} value={m}>{m} months</option>)}
-                      <option value="0">No plan</option>
-                    </select>
-                  </div>
+                  <b>{q.name} · {cash(q.amount)}</b>
+                  <span className="small muted">{q.debtName} · {fmtShort(q.date)} {q.date.slice(0, 4)}</span>
+                  {/* One dropdown, not a button per length: the list stays short enough to see Later. */}
+                  <select aria-label={`Plan for ${q.name}`} value="" style={{ maxWidth: 220 }} onChange={(e) => { if (e.target.value) answer(q, Number(e.target.value)); }}>
+                    <option value="">Choose its plan…</option>
+                    {GEM_PLAN_MONTHS.map((m) => <option key={m} value={m}>{m} months</option>)}
+                    <option value="0">No plan</option>
+                  </select>
                 </div>
               ))}
             </div>

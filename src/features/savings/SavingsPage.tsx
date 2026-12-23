@@ -1,3 +1,4 @@
+import { MonthList, type ShownRow } from '../../shared/MonthList';
 import { SyncPill } from '../../shared/SyncPill';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Donut } from '../../ui/Donut';
@@ -6,7 +7,7 @@ import { AccIcon, Disclosure, MoveButtons, ReorderToggle, useFlip } from '../../
 import { moveAmong } from '../../core/order';
 import { bankSync } from '../../services/bank/bank';
 import { GoalCosts } from './GoalCosts';
-import { AddMoneyButton, PeopleChips } from './GoalGifts';
+import { AddMoneyButton, GoalPeople } from './GoalGifts';
 import { savedSlices, tracksPeople } from './logic/gifts';
 import { summariseCosts } from './logic/goalcosts';
 import { paidDirect } from './logic/contributions';
@@ -14,7 +15,7 @@ import { SavingsChart } from './SavingsChart';
 import { fmtShort, monthName, todayISO } from '../../core/dates';
 import { averageSplit, planFor } from '../../engine/plan';
 import { PayNav, useViewPeriod } from '../../state/period';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
 import { forecast } from './logic/savings';
 import { isKiwiSaver, kiwiPerPay } from './logic/kiwisaver';
 import { KiwiSaverCard } from './KiwiSaver';
@@ -97,24 +98,17 @@ export function SavingsPage() {
 /** Money paid into or taken out of a goal's fund, seen in your bank accounts (ANZ → Kernel). */
 function BankMoves({ goal: g }: { goal: SavingsGoal }) {
   const { budget } = useBudget();
-  const list = (g.bankMoves ?? []).slice().reverse();
-  const name = (id: string) => budget.accounts.find((a) => a.id === id)?.name ?? 'your bank';
-  return (
-    <Disclosure title="Moved from your bank" meta={`${list.length} · latest ${fmtShort(list[0].date)}`}>
-      <div>
-        {list.slice(0, 12).map((m, i) => (
-          <div key={`${m.date}-${i}`} className="list-row small">
-            <span style={{ flex: '0 0 56px' }} className="muted">{fmtShort(m.date)}</span>
-            <span className="grow min0">{m.amount > 0 ? `From ${name(m.from)}` : `To ${name(m.from)}`}
-              <span className="xs muted block">{m.counted ? `${m.amount > 0 ? 'Added to' : 'Taken off'} the balance (after it was last updated)` : 'Already in the balance'}</span>
-            </span>
-            <b className={`num${m.amount < 0 ? ' neg' : ''}`}>{m.amount > 0 ? '+' : '−'}{cash(Math.abs(m.amount))}</b>
-          </div>
-        ))}
-      </div>
-    </Disclosure>
-  );
+  const { accounts } = budget, moves = g.bankMoves;
+  const rows = useMemo(() => (moves ?? []).map((m, i): ShownRow => ({
+    id: String(i), date: m.date, amount: m.amount, show: signed(m.amount),
+    name: `${m.amount > 0 ? 'From' : 'To'} ${accounts.find((a) => a.id === m.from)?.name ?? 'your bank'}`,
+    more: () => (m.counted ? `${m.amount > 0 ? 'Added to' : 'Taken off'} the balance (after it was last updated)` : 'Already in the balance'),
+  })).reverse().sort((x, y) => y.date.localeCompare(x.date)), [moves, accounts]);
+  return <Disclosure title="Moved from your bank" meta={`${rows.length} · latest ${fmtShort(rows[0].date)}`}><MonthList rows={rows} what="moves" total={netIn} /></Disclosure>;
 }
+const signed = (c: number) => `${c < 0 ? '−' : '+'}${money(Math.abs(c))}`;
+/** What a month's moves come to. */
+const netIn = (rows: readonly ShownRow[]) => signed(rows.reduce((t, r) => t + r.amount, 0));
 
 /** One savings goal: a short summary (pie, saved, one status line), then its costs and money in and out. */
 function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; plan: ReturnType<typeof planFor>; onEdit: () => void; extra?: ReactNode }) {
@@ -166,7 +160,7 @@ function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; 
         <div className="grow min0 stack gap-4">
           <b className="fig lg">{cash(g.balance, { whole: true })}</b>
           <span className="small muted">{aim ? `of ${cash(aim, { whole: true })}${g.target ? ' target' : ' costs'}` : 'saved'}{direct && !c ? ` · ${cash(direct, { whole: true })} paid already` : ''}</span>
-          <span className={`small strong ${status.tone}`}>{status.text}</span>
+          <span className={`small ${status.tone}`}>{status.text}</span>
         </div>
       </div>
 
@@ -182,7 +176,7 @@ function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof forecast>; 
         <AddMoneyButton goal={g} />
       </div>
 
-      {people && <PeopleChips goal={g} />}
+      {people && <GoalPeople goal={g} />}
 
       {costs.length > 0 && <div style={{ borderTop: '1px solid var(--line)', paddingTop: 'var(--s-4)' }}><GoalCosts goal={g} /></div>}
 

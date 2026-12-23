@@ -5,12 +5,13 @@ import { errorMessage, ReaderError } from '../../services/reader/errors';
 import { showToast } from '../../ui/toast';
 import { colorAt, tone } from '../../core/colors';
 import { addDays, todayISO } from '../../core/dates';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
 import { CATEGORY_LABEL, otherShops, shopMap, summarize, type SpendCategory } from './logic/spending';
 import { useBudget } from '../../state/store';
 import type { Txn } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { Dot } from '../../ui/components';
+import { ListLine } from '../../ui/List';
 
 const RANGES = [{ days: 30, label: '30 days' }, { days: 91, label: '3 months' }, { days: 365, label: '12 months' }] as const;
 
@@ -92,22 +93,7 @@ export function SpendingCard() {
                   <b className="num right">{Math.round((c.total / (s.total || 1)) * 100)}%</b>
                   <div className="track" aria-hidden="true"><div style={{ width: `${(c.total / (s.categories[0]?.total || 1)) * 100}%`, background: tone(colorAt(i)) }} /></div>
                 </button>
-                {open === c.category && (
-                  <div className="inset stack gap-2" style={{ padding: 'var(--s-3)' }}>
-                    <span className="xs muted">{c.count} purchase{c.count === 1 ? '' : 's'}, about {cash(c.total / weeks, { whole: true })} a week</span>
-                    {c.shops.slice(0, 10).map((x) => (
-                      <div key={x.shop} className="row nowrap gap-8 small">
-                        <span className="grow min0 clip">{x.shop}{x.count > 1 ? ` (${x.count})` : ''}</span>
-                        <span className="num">{cash(x.total)}</span>
-                        <select aria-label={`Category for ${x.shop}`} className="select-sm" value={c.category} style={{ width: 132, flex: '0 0 auto' }}
-                          onChange={(e) => recategorize(x.shop, e.target.value as SpendCategory)}>
-                          {(Object.keys(CATEGORY_LABEL) as SpendCategory[]).map((k) => <option key={k} value={k}>{CATEGORY_LABEL[k]}</option>)}
-                        </select>
-                      </div>
-                    ))}
-                    <span className="xs muted">Change a shop’s category and it stays that way for its purchases.</span>
-                  </div>
-                )}
+                {open === c.category && <Shops key={c.category} category={c.category} shops={c.shops} note={`${c.count} purchase${c.count === 1 ? '' : 's'}, about ${cash(c.total / weeks, { whole: true })} a week`} onMove={recategorize} />}
               </div>
             ))}
           </div>
@@ -118,13 +104,29 @@ export function SpendingCard() {
               <button className="btn small" disabled={sorting || !readReaderConfig()} onClick={() => void sortNow()}><Icon name="wand" size={16} /> {sorting ? 'Sorting…' : 'Sort them'}</button>
             </div>
           )}
-          {tips.length > 0 && (
-            <div>
-              {tips.map((t) => <div className="list-row top small" key={t}><span className="muted" style={{ display: 'grid', marginTop: 2 }}><Icon name="bulb" size={16} /></span><span>{t}</span></div>)}
-            </div>
-          )}
+          {tips.map((t) => <p className="small" key={t}>{t}</p>)}
         </>
       )}
     </section>
+  );
+}
+
+/** A category's shops, the most spent first. A tap on one puts it in another category from now on. */
+function Shops({ category, shops, note, onMove }: { category: SpendCategory; shops: { shop: string; total: number; count: number }[]; note: string; onMove: (shop: string, to: SpendCategory) => void }) {
+  const [all, setAll] = useState(false);
+  return (
+    <div className="list">
+      <p className="small muted">{note}</p>
+      {(all ? shops : shops.slice(0, 10)).map((x) => (
+        <ListLine key={x.shop} name={x.shop} note={x.count > 1 ? `${x.count} times` : undefined} amount={money(x.total)} more={() => (
+          <label className="field">Its category from now on
+            <select value={category} onChange={(e) => onMove(x.shop, e.target.value as SpendCategory)}>
+              {(Object.keys(CATEGORY_LABEL) as SpendCategory[]).map((k) => <option key={k} value={k}>{CATEGORY_LABEL[k]}</option>)}
+            </select>
+          </label>
+        )} />
+      ))}
+      {!all && shops.length > 10 && <button className="btn small ghost" onClick={() => setAll(true)}>Show all {shops.length}</button>}
+    </div>
   );
 }

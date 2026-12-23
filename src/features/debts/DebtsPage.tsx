@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { DebtChart } from './DebtChart';
 import { Icon } from '../../ui/Icon';
 import {
-  AccIcon, CardColumns, Collapse, DetailsToggle, MoveButtons, ReorderToggle, useFlip, FlatDetails,
+  AccIcon, CardColumns, Collapse, DetailsToggle, MoveButtons, ReorderToggle, useFlip,
 } from '../../ui/components';
 import { moveAmong } from '../../core/order';
 import { bankSync, readBankConfig } from '../../services/bank/bank';
@@ -198,7 +198,7 @@ export function DebtsPage() {
             </Tiles>
 
             <DetailsToggle open={isOpen} onChange={() => toggle(d.id)} />
-            <Collapse open={isOpen} stacked><FlatDetails.Provider value>
+            <Collapse open={isOpen} stacked>
             <div className="acct-body sections">
             {d.payroll && <p className="small muted">Taken from your salary: about {cash(d.payroll.perPay)} each payday, before pay reaches you. Not part of the payday split.</p>}
             {adv && (
@@ -226,7 +226,7 @@ export function DebtsPage() {
               </> },
             ]} />
             </div>
-            </FlatDetails.Provider></Collapse>
+            </Collapse>
           </section>
         );
       })}
@@ -272,7 +272,7 @@ function AllocationRow({ advice: a, onApply }: { advice: DebtAdvice; onApply: ()
 
   return (
     <div className="row wrap bottom gap-8">
-      <div className="stat tight" style={{ minWidth: 120 }}>
+      <div className="stat" style={{ minWidth: 120 }}>
         <span className="small muted">Recommended</span>
         <b>{cash(a.recommended)}</b>
       </div>

@@ -1,10 +1,11 @@
 import { fmtShort } from '../../core/dates';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
+import { dayMark } from '../../core/order';
 import type { BillRow, BillTracker } from '../../engine/balances/billTracker';
 import type { Account, Budget } from '../../core/types';
-import { Disclosure, ShortList } from '../../ui/components';
-import { DateRow } from '../../ui/DetailParts';
+import { txnName } from '../../shared/txnList';
 import { Icon } from '../../ui/Icon';
+import { ListGroup, ListLine } from '../../ui/List';
 
 // What the bank shows for an account's bills this pay (bank-connected accounts): how each bill was paid,
 // money to move back for a bill paid on another card, and money you moved in or out yourself.
@@ -88,19 +89,16 @@ export function MovesSummary({ t }: { t: BillTracker }) {
 }
 
 /** Every transaction behind `MovesSummary`, in date order. */
-export function OtherMoves({ t, account }: { t: BillTracker; account: Account }) {
+export function OtherMoves({ t }: { t: BillTracker }) {
   if (!t.moves.length) return null;
   const net = t.moves.reduce((s, m) => s + m.txn.amount, 0);
+  const signed = (c: number) => (c > 0 ? `+${money(c)}` : money(-c));
+  const rows = t.moves.map((m) => ({ ...m, date: m.txn.date }));
   return (
-    <Disclosure title="Other money in and out" meta={net === 0 ? 'evens out' : `${net > 0 ? '+' : '−'}${cash(Math.abs(net))}`}>
-      <ShortList>
-        {t.moves.map(({ txn, other }, i) => (
-          <DateRow key={`${txn.date}-${txn.amount}-${i}`} date={fmtShort(txn.date)}
-            title={other ? `${txn.amount > 0 ? 'From' : 'To'} ${other.name}` : txn.merchant || txn.description}
-            amount={`${txn.amount > 0 ? '+' : '−'}${cash(Math.abs(txn.amount))}`} />
-        ))}
-      </ShortList>
-      <p className="xs muted">Money you moved in or out of {account.name} yourself (not payday’s deposit or a bill).</p>
-    </Disclosure>
+    <ListGroup title="Other money in and out" total={net === 0 ? 'evens out' : `${net > 0 ? '+' : '−'}${money(Math.abs(net))}`}>
+      {rows.map(({ txn, other }, i) => (
+        <ListLine key={`${txn.date}-${txn.amount}-${i}`} day={dayMark(rows, i)} name={other ? `${txn.amount > 0 ? 'From' : 'To'} ${other.name}` : txnName(txn)} amount={signed(txn.amount)} />
+      ))}
+    </ListGroup>
   );
 }

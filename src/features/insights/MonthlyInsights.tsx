@@ -97,19 +97,10 @@ export function ReviewAutoRun() {
 
 const made = (iso: string) => new Date(iso).toLocaleString('en-NZ', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-/** One of the review's three lists: a small tinted badge and its points. */
-function Points({ title, items, icon, tone }: { title: string; items: string[]; icon: string; tone: 'good' | 'bad' | 'tips' }) {
+/** One of the review's three lists. */
+function Points({ title, items }: { title: string; items: string[] }) {
   if (!items.length) return null;
-  return (
-    <section className={`rv-points ${tone}`}>
-      <h3 className="rv-sub">{title}</h3>
-      <ul>
-        {items.map((t) => (
-          <li key={t}><span className="rv-badge" aria-hidden="true"><Icon name={icon} size={14} /></span><span>{t}</span></li>
-        ))}
-      </ul>
-    </section>
-  );
+  return <section className="rv-points"><h3 className="h3">{title}</h3><ul>{items.map((t) => <li key={t}>{t}</li>)}</ul></section>;
 }
 
 /** Insights → Pay review: the review of the pay picked with the page's arrows, and a button for the pay so far. */
@@ -149,8 +140,8 @@ export function MonthlyInsights() {
       <button type="button" className="disc-head wide" style={{ minHeight: 0 }} aria-expanded={!r || open} disabled={!r} onClick={() => setOpen(!open)}>
         <span className="disc-title min0">
           <span className="h2 block">Pay review</span>
-          <span className="small muted block" style={{ fontWeight: 500 }}>
-            {r ? <>{fmtSpan(r.from, r.to)}{r.partial && <> · <span className="pill rv-pill">In progress</span></>}</>
+          <span className="small muted block" style={{ fontWeight: 400 }}>
+            {r ? <>{fmtSpan(r.from, r.to)}{r.partial && ' · in progress'}</>
               : reviews.length ? `No review for the ${fmtSpan(period.start, period.end)} pay` : 'A summary of each pay’s spending, written on payday'}
           </span>
         </span>
@@ -158,35 +149,30 @@ export function MonthlyInsights() {
       </button>
       <Collapse open={!r || open} stacked><div className="stack gap-20" style={{ paddingTop: 4 }}>
       {!r && !reviews.length && (
-        <div className="rv-empty">
-          <span className="rv-badge lg" aria-hidden="true"><Icon name="bulb" size={18} /></span>
-          <div className="stack gap-4">
-            <b>No reviews yet</b>
-            <p className="small muted">
-              On payday, the pay that just ended is summarised for you: where your money went, what went well, what to watch and what to try next.
-              It runs in the background while the app is open, using your transactions and payslip.
-            </p>
-            {!hasKey && <p className="small muted">To turn it on, add your Google API key in <a href="#/settings">Settings → Reading documents</a>.</p>}
-          </div>
+        <div className="stack gap-4">
+          <b>No reviews yet</b>
+          <p className="small muted">
+            On payday, the pay that just ended is summarised for you: where your money went, what went well, what to watch and what to try next.
+            It runs in the background while the app is open, using your transactions and payslip.
+          </p>
+          {!hasKey && <p className="small muted">To turn it on, add your Google API key in <a href="#/settings">Settings → Reading documents</a>.</p>}
         </div>
       )}
 
       {r && (
         <>
           <div className="rv-stats">
-            {r.pay !== undefined && <div className="stat tight"><span className="xs muted">Net pay</span><b className="num">{cash(r.pay, { whole: true })}</b></div>}
-            <div className="stat tight"><span className="xs muted">Spent</span><b className="num">{cash(r.spent, { whole: true })}</b></div>
-            <div className="stat tight"><span className="xs muted">Purchases</span><b className="num">{r.count}</b></div>
+            {r.pay !== undefined && <div className="stat"><span className="xs muted">Net pay</span><b className="num">{cash(r.pay, { whole: true })}</b></div>}
+            <div className="stat"><span className="xs muted">Spent</span><b className="num">{cash(r.spent, { whole: true })}</b></div>
+            <div className="stat"><span className="xs muted">Purchases</span><b className="num">{r.count}</b></div>
           </div>
 
-          <div className="rv-lead">
-            <p className="rv-headline">{r.headline}</p>
-          </div>
+          <p className="rv-headline">{r.headline}</p>
 
           <div className="rv-grid">
-            <Points title="What went well" items={r.good} icon="check" tone="good" />
-            <Points title="What to watch" items={r.bad} icon="alert" tone="bad" />
-            <Points title="Try next pay" items={r.tips} icon="bulb" tone="tips" />
+            <Points title="What went well" items={r.good} />
+            <Points title="What to watch" items={r.bad} />
+            <Points title="Try next pay" items={r.tips} />
           </div>
 
           {/* The longer write-up and the category totals (also shown lower on the page) are a tap away. */}
@@ -194,7 +180,7 @@ export function MonthlyInsights() {
           {r.summary && <p className="small muted">{r.summary}</p>}
           {r.categories.length > 0 && (
             <section className="stack gap-8">
-              <h3 className="rv-sub">Where it went</h3>
+              <h3 className="h3">Where it went</h3>
               <div className="bar-list">
                 {r.categories.map((c) => (
                   <div key={c.label} className="bar-list-row">

@@ -153,6 +153,15 @@ describe('folder rules (AGENTS.md)', () => {
     expect(bad).toEqual([]);
   });
 
+  it('text has three weights (400, 600, 700) and no small capitals, so few things compete on a page', () => {
+    const weight = (w: string) => ['400', '600', '700', 'inherit', "'bold'"].includes(w);
+    const bad = [
+      ...Object.entries(styles).flatMap(([f, text]) => [...text.matchAll(/text-transform: *uppercase|font-weight: *([^;}]+)/g)].filter((m) => !m[1] || !weight(m[1].trim())).map((m) => `${f}: ${m[0]}`)),
+      ...Object.entries(code).filter(([f]) => f.endsWith('.tsx')).flatMap(([f, text]) => [...text.matchAll(/textTransform: *'uppercase'|fontWeight(?:: *|=")([^,"}\s]+)/g)].filter((m) => !m[1] || !weight(m[1])).map((m) => `${f}: ${m[0]}`)),
+    ];
+    expect(bad, 'see ui/DESIGN.md → Size and touch').toEqual([]);
+  });
+
   it('a hover look is only for a pointer that hovers: on a phone a tapped button keeps it and looks stuck', () => {
     const bad: string[] = [];
     for (const [f, raw] of Object.entries(styles)) {

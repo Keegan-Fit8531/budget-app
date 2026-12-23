@@ -1,51 +1,51 @@
+import { useMemo } from 'react';
 import { addDays, fmtShort, todayISO } from '../../core/dates';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
 import type { Debt } from '../../core/types';
-import { cleanDescription } from '../insights/logic/spending';
+import { MonthList, type ShownRow } from '../../shared/MonthList';
+import { txnName } from '../../shared/txnList';
 import { useBudget } from '../../state/store';
-import { Disclosure, ShortList } from '../../ui/components';
+import { ListLine } from '../../ui/List';
 import { paydayHistory, paymentRows, type PaymentRow } from './logic/activity';
-import { DateRow } from '../../ui/DetailParts';
+import { TRANSFER } from './logic/gem/cardPlans';
 
-/** What a payment row's status line says. */
+/** What became of a payment, behind a tap on its row. */
 function stateOf(r: PaymentRow): string {
-  if (r.state === 'pending') return 'Pending';
-  if (r.state === 'received') return r.on && r.on !== r.date ? `Received ${fmtShort(r.on)}` : 'Received';
+  if (r.state === 'pending') return 'Not on the card yet';
+  if (r.state === 'received') return `Received ${fmtShort(r.on ?? r.date)}`;
   if (r.counted) return r.counted === r.amount ? 'Taken off what’s owed' : `${cash(r.amount - r.counted)} planned, ${cash(r.counted)} extra taken off`;
   return '';
 }
 
-/** Payments to a debt: from your bank (pending until the card shows them) and any the card shows from elsewhere. */
+/** "paid $120.00" on an open month. A card moving a purchase onto a plan isn't a payment, so it isn't counted. */
+const paidIn = (rows: readonly ShownRow[], open: boolean) => { const c = rows.reduce((t, r) => (r.muted ? t : t + r.amount), 0); return c > 0 ? `${open ? 'paid ' : ''}${money(c)}` : undefined; };
+
+/** Payments to a debt by month: from your bank (pending until the card shows them) and any the card shows from elsewhere. */
 export function DebtPayments({ debt: d, linked }: { debt: Debt; linked: boolean }) {
   const { budget } = useBudget();
-  const rows = paymentRows(d, linked, todayISO());
-  if (!rows.length) return null;
-  const name = (id: string) => budget.accounts.find((a) => a.id === id)?.name ?? 'your bank';
-  const pending = rows.filter((r) => r.state === 'pending').length;
-  return (
-    <Disclosure title="Payments" meta={`${pending ? `${pending} pending · ` : ''}latest ${fmtShort(rows[0].date)}`}>
-      <ShortList>
-        {rows.map((r, i) => (
-          <DateRow key={`${r.date}-${i}`} pending={r.state === 'pending'} date={fmtShort(r.date)}
-            title={r.from ? `From ${name(r.from)}` : cleanDescription(r.description ?? 'Payment')} note={stateOf(r) || undefined} amount={cash(r.amount)} />
-        ))}
-      </ShortList>
-    </Disclosure>
-  );
+  const { accounts } = budget;
+  const today = todayISO();
+  const rows = useMemo(() => paymentRows(d, linked, today).map((r, i): ShownRow => {
+    const state = stateOf(r);
+    return {
+      id: `${r.date}-${i}`, date: r.date, amount: r.amount, show: money(r.amount), pending: r.state === 'pending', muted: TRANSFER.test(r.description ?? ''),
+      name: r.from ? `From ${accounts.find((a) => a.id === r.from)?.name ?? 'your bank'}` : txnName({ description: r.description ?? 'Payment' }),
+      more: state ? () => state : undefined,
+    };
+  }), [d, linked, today, accounts]);
+  return <MonthList rows={rows} what="payments" total={paidIn} />;
 }
 
-/** What payday sent for a debt each pay (for a held debt, into the account that keeps it). */
+/** What payday sent for a debt each pay (for a held debt, into the account that keeps it), latest first. */
 export function DebtPaydayHistory({ debt: d }: { debt: Debt }) {
   const { budget } = useBudget();
   const rows = paydayHistory(budget, d, todayISO());
   if (!rows.length) return null;
   const hold = budget.accounts.find((a) => a.id === d.holdAccountId)?.name;
   return (
-    <Disclosure title="Payday history" meta={`last ${rows.length} pay${rows.length === 1 ? '' : 's'}`}>
-      <ShortList>
-        {rows.map((r) => <DateRow key={r.start} date={fmtShort(r.start)} title={hold ? `Into ${hold}` : 'Sent'} amount={cash(r.amount)} />)}
-      </ShortList>
-    </Disclosure>
+    <div className="list">
+      {rows.map((r) => <ListLine key={r.start} name={`${hold ? `Into ${hold}` : 'Sent'} ${fmtShort(r.start)}`} amount={money(r.amount)} />)}
+    </div>
   );
 }
 

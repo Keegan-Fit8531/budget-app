@@ -5,6 +5,7 @@ Plain functions for accounts (no React).
 ## Files
 - `history.ts`: an account's history (`budget.accountHistory`): `setBalance` (a balance from your banking app, noted in the history), `recordCost` (a one-off cost: taken off the balance straight away), `removeCost` (optionally putting the money back), `accountHistory` (latest first).
 - `history.test.ts`: balances and one-off costs.
+- `costList.ts`: `costList`, the costs paid from an account: by the month each next comes out, then what's put aside, then what's finished, with a note of what makes one different from a plain monthly bill. `costList.test.ts`: every cost once, its amount unchanged.
 - `billCheck.ts`: what the bill check asks after a bank sync (`billChecks`), each with its answers (`apply`, `asks`, `skip`; `edit` opens the cost's editor): a bill on another day (`usualShift`, or `realStart` for one not started yet), amount (`usualAmount`) or a whole number of times it (`wholeBill`: shared?), money to move back for a bill paid on another card, one not seen 3 days after it was due, a held debt paid from another account (`held`), and the rest of a part-paid held payment (`rest`). `answeredChecks`: answers from the last 40 days, each with an `undo` that puts the cost back.
 - `newBill.ts`: `realStart`: a monthly bill set to start after today that the bank already shows on another day (Canva set for the 10th, charged on the 20th), for the bill check's 'day' question. `usualShift` can't see it: a bill has no matches before its start.
 - `billCheck.test.ts`: the bill check.

@@ -8,13 +8,12 @@ import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
 import { Modal, ModalFoot } from '../../ui/components';
 import { useUnsaved } from '../../ui/unsaved';
-import { answeredChecks, billChecks, type Ask, type BillCheck, type CheckKind } from './logic/billCheck';
+import { answeredChecks, billChecks, type Ask, type BillCheck } from './logic/billCheck';
 
 // The bill check pop-up: after a bank sync, what the bank shows about your bills (a different day or
 // amount, several times its plan: shared?, a bill paid on another card to make up for, one not seen at all),
 // each with a change to make or a "no". Opens by itself when a sync turns up something you haven't been shown.
 
-const ICON: Record<CheckKind, string> = { day: 'calendar', amount: 'receipt', move: 'transfer', late: 'alert', held: 'card' };
 
 /** The checks now, and whether the pop-up is open. Opens by itself after a bank sync (or on arrival) when there's something new. */
 export function useBillCheck(): { checks: BillCheck[]; open: boolean; setOpen: (v: boolean) => void } {
@@ -86,29 +85,26 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
               <div className="check-list">
                 {checks.filter((c) => c.accountId === a.id).map((c) => (
                   <div className="ask-row" key={c.key}>
-                    <span className="check-icon"><Icon name={ICON[c.kind]} size={16} /></span>
-                    <div className="stack gap-6 min0">
-                      <b>{c.title}</b>
-                      <span className="small muted">{c.detail}</span>
-                      {c.seen.length > 0 && (
-                        <span className="xs muted">{seenLine(c, a.name)}</span>
-                      )}
-                      {(() => {
-                        const open = c.asks?.find((_, i) => asking === `${c.key}#${i}`);
-                        if (open) return <AskAmount key={asking} ask={open} onSave={(amount) => { answer(c, false, open, amount); setAsking(undefined); }} onCancel={() => setAsking(undefined)} />;
-                        const main = !!c.edit?.main;
-                        const edit = c.edit && <button className={`btn small ${main ? 'primary' : 'ghost'}`} onClick={() => setEditing(c)}>{c.edit.label}</button>;
-                        return (
-                          <div className="row wrap gap-6">
-                            {main && edit}
-                            {c.apply && <button className={`btn small${main ? '' : ' primary'}`} onClick={() => answer(c, true)}>{c.apply.label}</button>}
-                            {c.skip && <button className={`btn small${c.apply || main ? ' ghost' : c.asks ? ' primary' : ''}`} onClick={() => answer(c, false)}>{c.skip}</button>}
-                            {c.asks?.map((a, i) => <button key={a.label} className="btn small" onClick={() => setAsking(`${c.key}#${i}`)}>{a.label}</button>)}
-                            {!main && edit}
-                          </div>
-                        );
-                      })()}
-                    </div>
+                    <b>{c.title}</b>
+                    <span className="small muted">{c.detail}</span>
+                    {c.seen.length > 0 && (
+                      <span className="xs muted">{seenLine(c, a.name)}</span>
+                    )}
+                    {(() => {
+                      const open = c.asks?.find((_, i) => asking === `${c.key}#${i}`);
+                      if (open) return <AskAmount key={asking} ask={open} onSave={(amount) => { answer(c, false, open, amount); setAsking(undefined); }} onCancel={() => setAsking(undefined)} />;
+                      const main = !!c.edit?.main;
+                      const edit = c.edit && <button className={`btn small ${main ? 'primary' : 'ghost'}`} onClick={() => setEditing(c)}>{c.edit.label}</button>;
+                      return (
+                        <div className="row wrap gap-6">
+                          {main && edit}
+                          {c.apply && <button className={`btn small${main ? '' : ' primary'}`} onClick={() => answer(c, true)}>{c.apply.label}</button>}
+                          {c.skip && <button className={`btn small${c.apply || main ? ' ghost' : c.asks ? ' primary' : ''}`} onClick={() => answer(c, false)}>{c.skip}</button>}
+                          {c.asks?.map((a, i) => <button key={a.label} className="btn small" onClick={() => setAsking(`${c.key}#${i}`)}>{a.label}</button>)}
+                          {!main && edit}
+                        </div>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>

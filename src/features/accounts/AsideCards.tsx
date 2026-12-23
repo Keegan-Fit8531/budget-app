@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { addDays, fmtShort } from '../../core/dates';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
 import type { Account, Budget, Item } from '../../core/types';
 import type { BillTracker } from '../../engine/balances/billTracker';
 import { asideLabel, asideSplit, isSetAside, setAsidePerPay } from '../../engine/setAside';
+import { txnName } from '../../shared/txnList';
 import { useBudget } from '../../state/store';
-import { Disclosure, ShortList } from '../../ui/components';
+import { ListGroup, ListLine } from '../../ui/List';
 import { PartsBar } from '../../ui/PartsBar';
 import { asideSpends, asideSpentSince, unsortedAsideSpends, type AsideSpend } from './logic/asideSpends';
-import { DateRow } from '../../ui/DetailParts';
 import { Tile, Tiles } from '../../ui/Card';
 
 // An account that only holds money put aside (Car maintenance: WOF / rego, maintenance): what's built up
@@ -62,7 +62,7 @@ export function AsideSummary({ budget, account, t, maxAside, today }: {
 }
 
 /** The shop a spend paid, else where the money went. */
-const shopOf = (s: AsideSpend) => (s.paidFor ? s.paidFor.txn.merchant || s.paidFor.txn.description : `to ${s.to?.name ?? 'another account'}`);
+const shopOf = (s: AsideSpend) => (s.paidFor ? txnName(s.paidFor.txn) : `to ${s.to?.name ?? 'another account'}`);
 
 /** Which put-aside cost did this money out pay for? Your answer is kept (`budget.asideSpends`). */
 function SpendQuestion({ s, onDone }: { s: AsideSpend; onDone?: () => void }) {
@@ -87,34 +87,27 @@ function SpendQuestion({ s, onDone }: { s: AsideSpend; onDone?: () => void }) {
   );
 }
 
-/** Behind Details: everything the put-aside money paid for, with each cost's total over the last year. */
+/** Behind Details: everything the put-aside money paid for, latest first, with each cost's total over the last year. */
 export function AsideSpendsDetail({ budget, account, today }: { budget: Budget; account: Account; today: string }) {
   const spends = asideSpends(budget, account.id);
   const year = asideSpentSince(spends, addDays(today, -365));
   const total = [...year.values()].reduce((a, x) => a + x, 0);
   const name = (id?: string) => asideLabel(budget.items.find((i) => i.id === id)?.name ?? 'A removed cost');
+  const several = new Set(spends.map((s) => s.itemId)).size > 1;
   return (
-    <Disclosure title="What it was spent on" meta={total ? `${cash(total)} in the past year` : undefined}>
+    <ListGroup title="What it was spent on" total={total ? `${money(total)} past year` : undefined}>
       {spends.length === 0 && (
         <p className="small muted">Nothing yet. When money leaves {account.name}, the card asks what it was for and keeps it here.</p>
       )}
-      {spends.length > 1 && [...year].map(([id, amount]) => (
-        <div className="list-row small" key={id}>
-          <span className="grow">{name(id)}</span>
-          <b className="num">{cash(amount)}</b>
-        </div>
-      ))}
-      {spends.length > 0 && <ShortList>{spends.map((s) => <SpentRow key={s.key} s={s} name={name(s.itemId)} />)}</ShortList>}
-    </Disclosure>
+      {several && <p className="small muted">{[...year].map(([id, amount]) => `${name(id)} ${cash(amount)}`).join(' · ')}</p>}
+      {spends.map((s) => <SpentRow key={s.key} s={s} note={[fmtShort(s.txn.date), several && name(s.itemId)].filter(Boolean).join(' · ')} />)}
+    </ListGroup>
   );
 }
 
-/** "23 Nov  NZ Transport · WOF / rego  $200", with Change. */
-function SpentRow({ s, name }: { s: AsideSpend; name: string }) {
+/** "NZ Transport  23 Nov · WOF / rego  $200.00". A tap asks again what it was for. */
+function SpentRow({ s, note }: { s: AsideSpend; note: string }) {
   const [changing, setChanging] = useState(false);
   if (changing) return <SpendQuestion s={s} onDone={() => setChanging(false)} />;
-  return (
-    <DateRow date={fmtShort(s.txn.date)} title={shopOf(s)} note={name} amount={cash(-s.txn.amount)}
-      mark={<button className="btn small ghost" onClick={() => setChanging(true)}>Change</button>} />
-  );
+  return <ListLine name={shopOf(s)} note={note} amount={money(-s.txn.amount)} onClick={() => setChanging(true)} />;
 }

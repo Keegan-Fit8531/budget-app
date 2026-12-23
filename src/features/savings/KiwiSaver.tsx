@@ -232,11 +232,11 @@ function KiwiChart({ goal, months: all, color }: { goal: SavingsGoal; months: Ki
           <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
           <path d={putIn} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="5 4" opacity="0.6" />
           {/* The two lines named where they end, instead of a key. */}
-          <text x={x(last.date) + 8} y={yB(last.balance) + 4} fontSize="11" fontWeight="700" fill={color}>{axisMoney(last.balance)}</text>
+          <text x={x(last.date) + 8} y={yB(last.balance) + 4} fontSize="11" fontWeight="600" fill={color}>{axisMoney(last.balance)}</text>
           <text x={x(last.date) + 8} y={yB(last.putIn) + 4} fontSize="11" fill="var(--muted)">put in</text>
 
           <line x1={0} x2={width} y1={topH + axisH + 8} y2={topH + axisH + 8} stroke="var(--line)" strokeWidth="1" />
-          <text x={0} y={barTop - 12} fontSize="13" fontWeight="700" fill="var(--ink)">Went in each month</text>
+          <text x={0} y={barTop - 12} fontSize="13" fontWeight="600" fill="var(--ink)">Went in each month</text>
           <line x1={padL} x2={padL + innerW} y1={barTop + barH} y2={barTop + barH} stroke="var(--line)" strokeWidth="1" />
           <text x={padL - 8} y={yA(maxAdd / 1.1) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{axisMoney(maxAdd / 1.1)}</text>
           <line x1={padL} x2={padL + innerW} y1={yA(maxAdd / 1.1)} y2={yA(maxAdd / 1.1)} stroke="var(--line)" strokeWidth="1" strokeDasharray="2 3" />

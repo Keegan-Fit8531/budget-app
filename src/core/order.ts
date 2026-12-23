@@ -18,3 +18,13 @@ export function moveAmong<T extends { id: string }>(list: T[], shown: string[], 
   [list[i], list[j]] = [list[j], list[i]];
   return true;
 }
+
+/** Rows in date order, by the day they're on. */
+export function byDay<T extends { date: string }>(rows: readonly T[]): [string, T[]][] {
+  const days = new Map<string, T[]>();
+  for (const r of rows) { const day = days.get(r.date); if (day) day.push(r); else days.set(r.date, [r]); }
+  return [...days];
+}
+
+/** The day for a list's margin ("14"): blank when the row above is the same date's, so each date shows once. */
+export const dayMark = (rows: readonly { date: string }[], i: number): string => (rows[i - 1]?.date === rows[i].date ? '' : String(Number(rows[i].date.slice(8))));

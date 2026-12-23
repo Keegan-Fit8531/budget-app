@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { fmtShort } from '../../core/dates';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
+import { dayMark } from '../../core/order';
 import { PartsBar } from '../../ui/PartsBar';
 import type { Account, Budget, Txn } from '../../core/types';
 import { guessTransfer, isTransferOut, spanWord, transferKey, unsortedTransfers, type EnvelopeStatus } from '../../engine/envelope';
 import { ownTransfer } from '../../engine/transfers';
+import { txnName } from '../../shared/txnList';
 import { useBudget } from '../../state/store';
-import { Disclosure, ShortList } from '../../ui/components';
-import { DateRow } from '../../ui/DetailParts';
-import { cleanDescription } from '../insights/logic/spending';
+import { ListGroup, ListLine } from '../../ui/List';
 
 /**
  * An account's envelopes at a glance (Gas this pay, Food this week): one line each with what's left
@@ -78,7 +78,7 @@ function EnvelopeDetail({ budget, account, e, envelopes }: {
   // One short line, not a paragraph under every envelope: when it resets and what it counts.
   const counts = `${kind ?? 'purchases'}${split ? ` (${split})` : ''}`;
   return (
-    <Disclosure title={`${e.item.name} · ${e.label}`} meta={`${cash(e.spent)} of ${cash(e.budget)} spent`}>
+    <ListGroup title={`${e.item.name} · ${e.label}`} total={`${cash(e.spent)} of ${cash(e.budget)} spent`}>
       <p className="small muted">
         {e.over
           ? <>Over by {cash(-e.left)} this {spanWord(e.span)}. Next {spanWord(e.span)}’s {cash(e.budget)} starts fresh.</>
@@ -86,15 +86,9 @@ function EnvelopeDetail({ budget, account, e, envelopes }: {
         {' '}Counts {counts} and money moved out for them.
         {e.laterCount > 0 && <> Keeps {cash(e.later)} for the {e.laterCount} more {e.span}{e.laterCount === 1 ? '' : 's'} before payday.</>}
       </p>
-      {bought.length > 0 && (
-        <ShortList>
-          {bought.map((t, i) => (
-            <DateRow key={`${t.date}-${t.amount}-${i}`} date={fmtShort(t.date)} title={t.merchant || t.description} amount={cash(-t.amount)} />
-          ))}
-        </ShortList>
-      )}
+      {bought.map((t, i) => <ListLine key={`${t.date}-${t.amount}-${i}`} day={dayMark(bought, i)} name={txnName(t)} amount={money(-t.amount)} />)}
       {transfers.map((t) => <CountedTransfer key={transferKey(account.id, t)} budget={budget} account={account} t={t} envelopes={envelopes} />)}
-    </Disclosure>
+    </ListGroup>
   );
 }
 
@@ -109,7 +103,7 @@ function describe(budget: Budget, account: Account, t: Txn) {
     to: to?.name ?? 'another account',
     text: `${cash(-t.amount)} moved to ${to?.name ?? 'another account'} on ${fmtShort(t.date)}`,
     // The shop as the spending list names it, not the bank line with its card number.
-    reason: p ? `${p.txn.merchant || cleanDescription(p.txn.description)} ${cash(-p.txn.amount)} on ${fmtShort(p.txn.date)}${where}` : '',
+    reason: p ? `${txnName(p.txn)} ${cash(-p.txn.amount)} on ${fmtShort(p.txn.date)}${where}` : '',
   };
 }
 
@@ -119,11 +113,8 @@ function CountedTransfer({ budget, account, t, envelopes }: { budget: Budget; ac
   const { to, reason } = describe(budget, account, t);
   const mine = budget.envelopeTransfers?.[transferKey(account.id, t)] !== undefined;
   if (changing) return <TransferQuestion budget={budget} account={account} t={t} envelopes={envelopes} onDone={() => setChanging(false)} />;
-  // A row like every list in Details: the move, what it paid for underneath, then Change.
-  return (
-    <DateRow date={fmtShort(t.date)} title={`To ${to}`} note={mine ? 'You said so' : reason ? `For ${reason}` : undefined}
-      amount={`−${cash(-t.amount)}`} mark={<button className="btn small ghost" onClick={() => setChanging(true)}>Change</button>} />
-  );
+  // A tap asks again what it was for.
+  return <ListLine day={dayMark([t], 0)} name={`To ${to}`} note={!mine && reason ? `for ${reason}` : undefined} amount={money(-t.amount)} onClick={() => setChanging(true)} />;
 }
 
 /** Which envelope did this transfer pay for? Your answer is kept (`budget.envelopeTransfers`). */

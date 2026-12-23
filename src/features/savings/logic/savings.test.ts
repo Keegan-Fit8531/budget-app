@@ -143,6 +143,8 @@ describe('a goal’s costs by category', () => {
     expect(groups.reduce((t, x) => t + x.total, 0)).toBe(s.total);
     expect(groups.reduce((t, x) => t + x.left, 0)).toBe(s.toPay);
     expect(groups[1].done.map((c) => c.name)).toEqual(['Cake']);
+    // Each cost is in the list once: with what's left to pay, or with what's paid.
+    expect(groups.flatMap((x) => [...x.open.map((c) => c.cost.id), ...x.done.map((c) => c.id)]).sort()).toEqual(['a', 'b', 'c']);
   });
 });
 

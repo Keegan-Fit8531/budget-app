@@ -4,11 +4,13 @@ import { balanceOn } from '../../engine/balances/estimate';
 import { payProjection } from '../../engine/balances/projection';
 import { fmtDay, fmtShort, monthName, todayISO } from '../../core/dates';
 import { type Period } from '../../engine/periods';
-import { cash } from '../../core/money';
-import type { Account, Budget } from '../../core/types';
+import { cash, money } from '../../core/money';
+import { dayMark } from '../../core/order';
+import type { Account, Budget, Cents } from '../../core/types';
 import { Icon } from '../../ui/Icon';
-import { Collapse, FlatDetails } from '../../ui/components';
+import { Collapse } from '../../ui/components';
 import { Tile, Tiles } from '../../ui/Card';
+import { ListGroup, ListLine } from '../../ui/List';
 
 /**
  * A pay for one account, as projected, seen from a chosen day. Always shown: the balance that day,
@@ -28,14 +30,13 @@ export function PayProjectionView({ budget, account, period, day, today = todayI
   const showAfter = pr.rows.some((r) => r.after !== undefined);
   const kind = pr.depositKind === 'set' ? 'set amount' : pr.depositKind === 'adjusted' ? 'adjusted for this pay' : 'estimated';
   const steady = keepsBuffer(budget, account.id);
-  const row = (r: (typeof pr.rows)[number], i: number, done: boolean) => (
-    <div className={`list-row small${done ? ' muted' : ''}`} key={`${r.date}-${r.name}-${i}`}>
-      <span style={{ flex: '0 0 84px' }}>{fmtDay(r.date)}</span>
-      <span className="grow">{r.name}</span>
-      <span className="num">{r.amount < 0 ? `+${cash(-r.amount)}` : `−${cash(r.amount)}`}</span>
-      {showAfter && <b style={{ width: 70 }} className={`right num ${r.after !== undefined && r.after < 0 ? 'neg' : ''}`}>{r.after !== undefined ? cash(r.after, { whole: true }) : ''}</b>}
-      <span style={{ width: 18, display: 'grid', placeItems: 'center' }} aria-label={done ? 'paid by then' : 'still to come'}>{done ? <Icon name="check" size={14} /> : null}</span>
-    </div>
+  const whole = (c?: Cents) => (c === undefined ? '' : <span className={c < 0 ? 'neg' : undefined}>{cash(c, { whole: true })}</span>);
+  // Payday first, then every payment on its day: up to the chosen one, and after it.
+  const payday = { date: period.start, name: 'Payday', note: kind, amount: -pr.deposit, after: pr.start !== undefined ? pr.start + pr.deposit : undefined };
+  const part = (title: string, total: Cents, rows: { date: string; name: string; note?: string; amount: Cents; after?: Cents }[]) => rows.length > 0 && (
+    <ListGroup title={title} total={money(total)}>
+      {rows.map((r, i) => <ListLine key={`${r.date}-${r.name}-${i}`} day={dayMark(rows, i)} name={r.name} note={r.note} amount={r.amount < 0 ? `+${money(-r.amount)}` : money(r.amount)} after={showAfter ? whole(r.after) : undefined} />)}
+    </ListGroup>
   );
 
   return (
@@ -51,35 +52,13 @@ export function PayProjectionView({ budget, account, period, day, today = todayI
       )}
 
       {toggle}
-      <Collapse open={open} stacked><FlatDetails.Provider value>
+      <Collapse open={open} stacked>
         <div className="stack gap-8">
-          <div>
-            <div className="list-row small muted" style={{ paddingTop: 0 }}>
-              <span style={{ flex: '0 0 84px' }}>Date</span>
-              <span className="grow">What</span>
-              <span>Amount</span>
-              {showAfter && <span style={{ width: 70 }} className="right">After</span>}
-              <span style={{ width: 18 }} />
-            </div>
-            <div className={`list-row small${day >= period.start ? ' muted' : ''}`}>
-              <span style={{ flex: '0 0 84px' }}><b>{fmtDay(period.start)}</b></span>
-              <span className="grow"><b>Payday</b> <span className="muted">({kind})</span></span>
-              <b className="pos num">+{cash(pr.deposit, { whole: true })}</b>
-              {showAfter && <span style={{ width: 70 }} className="right num">{pr.start !== undefined ? cash(pr.start + pr.deposit, { whole: true }) : ''}</span>}
-              <span style={{ width: 18, display: 'grid', placeItems: 'center' }}><Icon name="check" size={14} /></span>
-            </div>
-            {paidRows.map((r, i) => row(r, i, true))}
-            <div className="list-row small picked" aria-label="Chosen day">
-              <span style={{ flex: '0 0 76px' }}><b>{fmtDay(day)}</b></span>
-              <span className="grow"><b>{day === today ? 'Today' : 'This day'}</b></span>
-              <b className={`num ${onDay !== undefined && onDay < 0 ? 'neg' : ''}`}>{onDay !== undefined ? cash(onDay, { whole: true }) : '—'}</b>
-            </div>
-            {comeRows.map((r, i) => row(r, i, false))}
+          <div className="list">
+            {part(`Paid by ${fmtDay(day)}`, paid, [payday, ...paidRows])}
+            {part('Still to come', toCome, comeRows)}
             {pr.rows.length === 0 && <p className="small muted">Nothing comes out of this account this pay.</p>}
-            <div className="list-row small">
-              <span className="grow"><b>Ends with</b> <span className="muted">on {fmtDay(period.end)}</span></span>
-              <b className={`num ${pr.end !== undefined && pr.end < 0 ? 'neg' : ''}`}>{pr.end !== undefined ? cash(pr.end, { whole: true }) : '—'}</b>
-            </div>
+            <ListGroup title={`Ends with on ${fmtDay(period.end)}`} total={pr.end !== undefined ? <span className={pr.end < 0 ? 'neg' : undefined}>{money(pr.end)}</span> : '—'} />
           </div>
           <p className="small muted">
             {monthName(period.start)} pay, {fmtShort(period.start)} – {fmtShort(period.end)}. Dates are when each payment is set to come out. Balances carry on from earlier pays ({pr.startFrom === 'balance' ? 'starting from the balance you entered' : pr.startFrom === 'empty' ? 'starting empty before the next payday' : 'no starting balance'}), so they're estimates
@@ -87,7 +66,7 @@ export function PayProjectionView({ budget, account, period, day, today = todayI
             {pr.startFrom === 'unknown' ? ' Enter this account’s balance to see a balance for each day.' : ''}
           </p>
         </div>
-      </FlatDetails.Provider></Collapse>
+      </Collapse>
     </>
   );
 }

@@ -3,7 +3,7 @@ import { addDays, dateError, diffDays, isDay, toDate, toISO } from './dates';
 import { amountError, dollars, money, parseMoney } from './money';
 import type { Budget } from './types';
 import { looksLikeBudget } from './valid';
-import { moveAmong } from './order';
+import { byDay, dayMark, moveAmong } from './order';
 import { budget } from '../testing/fixtures';
 
 describe('checking what comes in', () => {
@@ -69,6 +69,16 @@ describe('dates and amounts, written out by hand for speed', () => {
 
   it('dollars always has its cents, with commas', () => {
     expect([dollars(0), dollars(5), dollars(120000), dollars(123456789), dollars(-250)]).toEqual(['$0.00', '$0.05', '$1,200.00', '$1,234,567.89', '$-2.50']);
+  });
+});
+
+describe('a list by day', () => {
+  const rows = [['2026-11-04', 'a'], ['2026-11-04', 'b'], ['2026-11-19', 'c'], ['2026-12-19', 'd']].map(([date, id]) => ({ date, id }));
+  it('has a heading for each day and every row once, in the order given', () => {
+    expect(byDay(rows).map(([day, r]) => [day, r.map((x) => x.id).join('')])).toEqual([['2026-11-04', 'ab'], ['2026-11-19', 'c'], ['2026-12-19', 'd']]);
+  });
+  it('shows each date once: a row on the same date as the one above has no day beside it', () => {
+    expect(rows.map((_, i) => dayMark(rows, i))).toEqual(['4', '', '19', '19']);
   });
 });
 

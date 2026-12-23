@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Disclosure } from '../ui/components';
 import { DraftInput } from '../ui/DraftInput';
+import { ListLine } from '../ui/List';
 import { fmtDay, ordinal, todayISO } from '../core/dates';
 import { periodContaining, shiftPeriod } from '../engine/periods';
 import { amountError, centsToInput, parseMoney } from '../core/money';
@@ -81,7 +82,7 @@ export function PaySettings() {
         </label>
       </div>
       <Disclosure title="Your next paydays" meta={`next ${fmtDay(upcoming[1]?.start ?? upcoming[0].start)}`}>
-        <div className="conv">{upcoming.map((p) => <span key={p.start}>{fmtDay(p.start)} · {p.days} days</span>)}</div>
+        <div className="list">{upcoming.map((p) => <ListLine key={p.start} name={fmtDay(p.start)} note={`${p.days} days`} />)}</div>
       </Disclosure>
     </>
   );

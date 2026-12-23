@@ -4,9 +4,10 @@ import { PageHead, Section } from '../../ui/components';
 import { ColorPicker } from '../../ui/ColorPicker';
 import { askDelete } from '../../ui/confirm';
 import { DraftInput } from '../../ui/DraftInput';
+import { ListLine } from '../../ui/List';
 import { fmtDay, monthName, todayISO } from '../../core/dates';
 import { removePay } from '../planner/logic/thisPay';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
 import { nextColor } from '../../core/colors';
 import { CostCategoriesEditor } from '../savings/CostCategories';
 import { newId, useBudget } from '../../state/store';
@@ -100,29 +101,16 @@ export function SettingsPage() {
 
       <Section title="Pay history" summary={history.length ? `${history.length} pay${history.length === 1 ? '' : 's'} recorded · latest ${cash(history[0][1])}` : 'No pays recorded yet'}>
         {history.length === 0 && <p className="small muted">Upload a payslip (Add → Upload a document) to start your pay history.</p>}
-        <div>
+        <div className="list">
           {history.map(([start, net]) => {
-            const slip = budget.payslips?.[start];
+            const slip = budget.payslips?.[start], took = (what: string, c?: number) => (c === undefined ? undefined : `${what} ${cash(c)}`);
             return (
-              <div key={start} className="list-row top">
-                <span className="grow">
-                  {monthName(start)} {start.slice(0, 4)}
-                  <span className="small muted block">
-                    {slip
-                      ? `Paid ${fmtDay(slip.payDay)}` +
-                        (slip.paye !== undefined ? ` · PAYE ${cash(slip.paye)}` : '') +
-                        (slip.studentLoan !== undefined ? ` · student loan ${cash(slip.studentLoan)}` : '') +
-                        (slip.kiwisaver !== undefined ? ` · KiwiSaver ${cash(slip.kiwisaver)}` : '') +
-                        (slip.employerKiwisaver !== undefined ? ` + ${cash(slip.employerKiwisaver)} employer` : '')
-                      : 'Typed in'}
-                  </span>
-                </span>
-                <b className="num">{cash(net)}</b>
-                <button className="icon-btn mini plain" aria-label={`Remove ${monthName(start)} pay`}
-                  onClick={() => forget(start)}>
-                  <Icon name="x" size={16} />
-                </button>
-              </div>
+              <ListLine key={start} name={`${monthName(start)} ${start.slice(0, 4)}`} note={slip ? undefined : 'typed in'} amount={money(net)} more={() => (
+                <>
+                  {slip && <span>{[`Paid ${fmtDay(slip.payDay)}`, took('PAYE', slip.paye), took('student loan', slip.studentLoan), took('KiwiSaver', slip.kiwisaver), took('employer KiwiSaver', slip.employerKiwisaver)].filter(Boolean).join(' · ')}</span>}
+                  <button className="btn small" onClick={() => void forget(start)}>Remove</button>
+                </>
+              )} />
             );
           })}
         </div>
