@@ -1,4 +1,5 @@
 import { addDays, diffDays, todayISO, weekday, type ISODate } from '../core/dates';
+import { remember } from '../core/remember';
 import { bills as billsIn, type Outflow } from './balances/outflows';
 import { txnsIn } from './envelopeMatch';
 import { ownTransfer } from './transfers';
@@ -101,15 +102,20 @@ function near(a: string, b: string): boolean {
 }
 
 /** 2 = a word of the bill's name is in the transaction, 1 = a known alias (Mobile → Spark), 0 = neither. */
-export function nameMatch(name: string, t: Pick<Txn, 'description' | 'merchant'>): 0 | 1 | 2 {
-  const hay = `${t.description} ${t.merchant ?? ''}`;
+export const nameMatch = (name: string, t: Pick<Txn, 'description' | 'merchant'>): 0 | 1 | 2 =>
+  compare(`${name}\0${t.description} ${t.merchant ?? ''}`);
+
+/** The name, a character neither has in it (\0), then what the bank says. */
+const compare = remember((both): 0 | 1 | 2 => {
+  const at = both.indexOf('\0');
+  const name = both.slice(0, at), hay = both.slice(at + 1);
   const theirs = words(hay);
   if (words(name).some((w) => !GENERIC.has(w) && theirs.some((x) => near(w, x)))) return 2;
   // PayPal cuts the shop's name short ("Paypal *Canv" for Canva).
   const pp = /paypal \*\s*([a-z0-9]{3,})/i.exec(hay)?.[1].toLowerCase();
   if (pp && words(name).some((w) => !GENERIC.has(w) && w.length > pp.length && w.startsWith(pp))) return 2;
   return ALIASES.some(([mine, bank]) => mine.test(name) && bank.test(hay)) ? 1 : 0;
-}
+});
 
 // --- Matching --------------------------------------------------------------------------------------
 
@@ -138,10 +144,11 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
   const last = addDays(to, Math.max(AFTER, ...bills.map(wait)));
   const until = last < today ? last : today;
   let n = 0;
+  // Money out of any of your accounts: only that pays a bill.
   const seen: Seen[] = [];
   for (const a of b.accounts) {
     if (a.kind !== 'bank') continue;
-    for (const txn of txnsIn(b, a.id, addDays(start, -BEFORE), until)) seen.push({ txn, accountId: a.id, id: n++ });
+    for (const txn of txnsIn(b, a.id, addDays(start, -BEFORE), until)) if (txn.amount < 0) seen.push({ txn, accountId: a.id, id: n++ });
   }
   const used = new Set<number>();
   const res: BillMatch[] = bills.map((outflow) => ({ outflow }));
@@ -151,13 +158,13 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
   const pairs: { i: number; s: Seen; score: number }[] = [];
   res.forEach((m, i) => {
     const o = m.outflow;
+    const first = addDays(o.date, -BEFORE), latest = addDays(o.date, wait(o));
     for (const s of seen) {
       const t = s.txn;
-      if (t.amount >= 0 || own.get(s.id)) continue;
+      if (t.date < first || t.date > latest || own.get(s.id)) continue;
       // You said a payment from another account wasn't this one (Gem paid extra from Weekly allowance).
       if (s.accountId !== accountId && o.debtId && b.billChecks?.[checkKey('unpaid', o.debtId, o.date)]) continue;
       const gap = diffDays(o.date, t.date);
-      if (gap < -BEFORE || gap > wait(o)) continue;
       const nm = nameMatch(o.name, t);
       const paid = -t.amount;
       const r = Math.min(paid, o.amount) / Math.max(paid, o.amount);
@@ -215,7 +222,7 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
 
   // 4. One payment out of this account for several bills on a day (Tower: car $109.50 + contents $52.25).
   for (const s of seen) {
-    if (s.accountId !== accountId || used.has(s.id) || s.txn.amount >= 0 || own.get(s.id)) continue;
+    if (s.accountId !== accountId || used.has(s.id) || own.get(s.id)) continue;
     const days = new Map<ISODate, BillMatch[]>();
     for (const m of res) {
       if (m.how) continue;
@@ -232,7 +239,7 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
   }
 
   // 5. Paid on another account's card: the transfer from this account that made up for it.
-  const transfersOut = seen.filter((s) => s.accountId === accountId && s.txn.amount < 0 && own.get(s.id));
+  const transfersOut = seen.filter((s) => s.accountId === accountId && own.get(s.id));
   for (const m of res) {
     if (m.how !== 'card' || !m.txn || m.cover) continue;
     const t = m.txn;

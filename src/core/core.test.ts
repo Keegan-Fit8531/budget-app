@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dateError, isDay } from './dates';
-import { amountError, money, parseMoney } from './money';
+import { addDays, dateError, diffDays, isDay, toDate, toISO } from './dates';
+import { amountError, dollars, money, parseMoney } from './money';
 import type { Budget } from './types';
 import { looksLikeBudget } from './valid';
 import { moveAmong } from './order';
@@ -44,6 +44,31 @@ describe('checking what comes in', () => {
     const cut = budget() as Partial<Budget>;
     delete cut.split;
     for (const bad of [null, 'budget', [], { version: 1, accounts: [] }, { ...budget(), version: 2 }, cut, { ...budget(), items: [null] }]) expect(looksLikeBudget(bad)).toBe(false);
+  });
+});
+
+describe('dates and amounts, written out by hand for speed', () => {
+  it('toISO writes every day as toISOString does, and refuses a date that isn’t one', () => {
+    for (let t = Date.UTC(1899, 11, 25); t < Date.UTC(2101, 0, 5); t += 86400000) {
+      const d = new Date(t);
+      if (toISO(d) !== d.toISOString().slice(0, 10)) throw new Error(`${d.toISOString()} was written ${toISO(d)}`);
+    }
+    for (const y of [-1, 0, 202, 999, 1000, 9999, 10000, 27000]) {
+      const d = new Date(0);
+      d.setUTCFullYear(y, 1, 28);
+      expect(toISO(d), `year ${y}`).toBe(d.toISOString().slice(0, 10));
+    }
+    expect(() => toISO(toDate(''))).toThrow(RangeError);
+  });
+
+  it('counts days over a leap year, New Year and daylight saving', () => {
+    expect([addDays('2028-02-28', 1), addDays('2027-02-28', 1), addDays('2026-12-31', 1), addDays('2027-01-01', -1)])
+      .toEqual(['2028-02-29', '2027-03-01', '2027-01-01', '2026-12-31']);
+    expect([diffDays('2028-02-28', '2028-03-01'), diffDays('2026-09-26', '2026-09-28'), diffDays('2027-04-05', '2027-04-03')]).toEqual([2, 2, -2]);
+  });
+
+  it('dollars always has its cents, with commas', () => {
+    expect([dollars(0), dollars(5), dollars(120000), dollars(123456789), dollars(-250)]).toEqual(['$0.00', '$0.05', '$1,200.00', '$1,234,567.89', '$-2.50']);
   });
 });
 

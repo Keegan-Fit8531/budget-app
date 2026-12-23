@@ -12,12 +12,19 @@ if (!text) {
   process.exit(2);
 }
 
-/** The published code and stylesheet files, read fresh (not from a cache). */
+const BUILT = /[\w.]+-[\w-]{8}\.(?:js|css)/g; // name-hash.js, as in public/sw.js: a new name whenever what's in it changes
+const read = new Map(); // so each is downloaded once
+/** The file `text` is in: the ones the published page loads (read fresh, not from a cache), then every one those name (loaded later). */
 async function found() {
-  const page = await (await fetch(`${SITE}?t=${Date.now()}`, { cache: 'no-store' })).text();
-  const files = [...new Set(page.match(/assets\/index-[^"']+\.(?:js|css)/g) ?? [])];
+  const files = new Set((await (await fetch(`${SITE}?t=${Date.now()}`, { cache: 'no-store' })).text()).match(BUILT));
   for (const f of files) {
-    if ((await (await fetch(SITE + f)).text()).includes(text)) return f;
+    if (!read.has(f)) {
+      const res = await fetch(`${SITE}assets/${f}`);
+      if (!res.ok) continue;
+      read.set(f, await res.text());
+    }
+    if (read.get(f).includes(text)) return f;
+    for (const more of read.get(f).match(BUILT) ?? []) files.add(more);
   }
   return undefined;
 }

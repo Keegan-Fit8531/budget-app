@@ -1,5 +1,6 @@
 // All dates are plain ISO calendar dates ("YYYY-MM-DD"), handled in UTC so
 // there are no time-zone or daylight-saving surprises.
+import { remember } from './remember';
 
 export type ISODate = string;
 
@@ -8,8 +9,14 @@ export function toDate(iso: ISODate): Date {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
+const two = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+
+/** Written out by hand: `toISOString()` takes three times as long, and one change to the budget asks for thousands. */
 export function toISO(d: Date): ISODate {
-  return d.toISOString().slice(0, 10);
+  const y = d.getUTCFullYear();
+  // Any other year, or a date that isn't one, the slow way: it writes the first and refuses the second.
+  if (!(y >= 1000 && y <= 9999)) return d.toISOString().slice(0, 10);
+  return `${y}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
 }
 
 /** A real `YYYY-MM-DD` day (not "2026-13-45", or a year of five figures). */
@@ -25,14 +32,16 @@ export function dateError(d: string, optional = false): string {
   return isDay(d) && d >= '1900' && d < '2200' ? '' : 'Check the year in the date.';
 }
 
+const DAY = 86400000;
+/** Days since 1 January 1970. */
+const dayNumber = remember((iso) => toDate(iso).getTime() / DAY);
+
 export function addDays(iso: ISODate, n: number): ISODate {
-  const d = toDate(iso);
-  d.setUTCDate(d.getUTCDate() + n);
-  return toISO(d);
+  return toISO(new Date((dayNumber(iso) + n) * DAY));
 }
 
 export function diffDays(a: ISODate, b: ISODate): number {
-  return Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86400000);
+  return dayNumber(b) - dayNumber(a);
 }
 
 /** 0 = Sunday … 6 = Saturday */

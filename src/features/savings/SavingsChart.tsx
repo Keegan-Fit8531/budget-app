@@ -3,7 +3,7 @@ import { Disclosure } from '../../ui/components';
 import { tone } from '../../core/colors';
 import { monthName, todayISO } from '../../core/dates';
 import { budgetPeriod, shiftPeriod, type Period } from '../../engine/periods';
-import { planFor } from '../../engine/plan';
+import { fundedIn } from '../../engine/plan';
 import { cash } from '../../core/money';
 import { firstPayToCome } from './logic/savings';
 import { fundCostsDue } from './logic/goalcosts';
@@ -57,19 +57,18 @@ export function SavingsChart({ budget, goals }: { budget: Budget; goals: Savings
     let bal = chosen.reduce((t, g) => t + g.balance, 0);
     let p = budgetPeriod(budget, today);
     // What a pay adds to a goal: what payday sends, plus anything others add each pay.
-    const sent = (g: SavingsGoal, plan: ReturnType<typeof planFor>) => (plan.accounts.find((a) => a.account.id === g.accountId)?.funded ?? 0) + (g.otherPerPay ?? 0);
+    const sent = (g: SavingsGoal, pay: Period) => fundedIn(budget, g.accountId, pay) + (g.otherPerPay ?? 0);
     // A goal's balance already holds the pay it was last updated in, so that pay adds nothing more here
     // (it would be counted twice). Pays since then that came before the chart starts are added up front.
     const firstPay = new Map(chosen.map((g) => [g.id, firstPayToCome(budget, g, today)]));
     for (const g of chosen) {
-      for (let q = firstPay.get(g.id)!, n = 0; q.start < p.start && n < 120; q = shiftPeriod(q, 1, budget.settings), n++) bal += sent(g, planFor(budget, q));
+      for (let q = firstPay.get(g.id)!, n = 0; q.start < p.start && n < 120; q = shiftPeriod(q, 1, budget.settings), n++) bal += sent(g, q);
     }
     // A single goal with a date (e.g. the wedding) only matters up to that date.
     const until = one?.targetDate;
     for (let i = 0; i < pays && (!until || p.start < until); i++) {
-      const plan = planFor(budget, p);
       const gifts = chosen.reduce((t, g) => t + (g.gifts ?? []).filter((x) => !x.received && x.date >= p.start && x.date <= p.end).reduce((s, x) => s + x.amount, 0), 0);
-      const added = gifts + chosen.reduce((t, g) => t + (p.start >= firstPay.get(g.id)!.start ? sent(g, plan) : 0), 0);
+      const added = gifts + chosen.reduce((t, g) => t + (p.start >= firstPay.get(g.id)!.start ? sent(g, p) : 0), 0);
       // Costs the fund pays this pay (the wedding's) come off, so the line shows what's left, not all ever saved.
       const paidOut = chosen.reduce((t, g) => t + fundCostsDue(g, p.start, p.end, i === 0), 0);
       bal += added - paidOut;

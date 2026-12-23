@@ -173,6 +173,7 @@ for (const route of routes) {
     await browser.close();
     process.exit(1);
   }
+  await page.waitForSelector('.page-head', { timeout: 10_000 }).catch(() => {}); // its code comes after the app's
   await page.waitForTimeout(2000);
   // Bill check and Plan check open by themselves after a sync: crawl them, then close them.
   if (await modals(page)) {

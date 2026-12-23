@@ -1,10 +1,11 @@
 import { addDays, addMonths, dateInMonth, gemEndsFromMonthsLeft, todayISO, type ISODate } from '../../../../core/dates';
+import { dollars } from '../../../../core/money';
 import { periodContaining, shiftPeriod } from '../../../../engine/periods';
 import type { Cents, Debt, DebtPlan, PlanType, Settings } from '../../../../core/types';
 import { owed, unplanned } from '../amounts';
 import {
   type Payment, type PlanSchedule, HORIZON, type PerPay, usualPay, payFor, lastOneOff, firstPeriodFrom, last,
-  debtSchedules, fmt,
+  debtSchedules,
 } from '../schedule';
 import { type Applied, rememberPaid, later, recordPaymentHistory } from '../payments';
 
@@ -121,7 +122,7 @@ function gemSplit(buckets: Bucket[], amount: Cents, date: ISODate): Map<Bucket, 
 }
 
 export interface GemPlanResult {
-  schedules: PlanSchedule[];
+  schedules: readonly PlanSchedule[];
   /** Paid each pay in the forecast. */
   perPay: Cents;
   /** Smallest steady amount each pay that clears every interest-free plan before it ends. */
@@ -132,7 +133,26 @@ export interface GemPlanResult {
   instalmentsDue: Cents;
 }
 
-export function gemPlan(debt: Debt, s: Settings, perPayIn?: PerPay): GemPlanResult {
+const kept = new WeakMap<Debt, Map<string, { plans: DebtPlan[]; result: GemPlanResult }>>();
+
+/**
+ * The card's plan, worked out once until something it reads changes: one change to the budget asks for the same
+ * plan hundreds of times. Payments change a debt in place, so the key is everything it reads (read something new
+ * in `workOutGemPlan`? add it); and the answer holds the debt's own plans, so it only stands for those.
+ * Everyone shares the answer: don't change it.
+ */
+export function gemPlan(debt: Debt, s: Settings, perPay?: PerPay): GemPlanResult {
+  const key = JSON.stringify([todayISO(), debt.id, debt.statementDay, debt.balance, debt.plans, s.paydayDay, s.saturday, s.sunday, s.paydayMoves, perPay]);
+  let mine = kept.get(debt);
+  if (!mine) kept.set(debt, (mine = new Map()));
+  const hit = mine.get(key);
+  if (hit && hit.plans.every((p, i) => p === debt.plans[i])) return hit.result;
+  const result = workOutGemPlan(debt, s, perPay);
+  mine.set(key, { plans: [...debt.plans], result });
+  return result;
+}
+
+function workOutGemPlan(debt: Debt, s: Settings, perPayIn?: PerPay): GemPlanResult {
   const dates = [debt.balance?.asOf, ...debt.plans.map((p) => p.asOf)].filter(Boolean) as ISODate[];
   const start = dates.sort()[dates.length - 1] ?? todayISO();
   const buckets = gemBuckets(debt, start);
@@ -174,7 +194,7 @@ export function gemPlan(debt: Debt, s: Settings, perPayIn?: PerPay): GemPlanResu
     if (pay <= 0) { if (more && more > date) continue; break; }
     for (const b of buckets) {
       if (b.kind === 'promo' && b.left > 0 && b.end <= date && !warnings.has(b)) {
-        warnings.set(b, `${fmt(b.left)} will still be owed when interest-free ends on ${b.end}, so interest is charged on it from then.`);
+        warnings.set(b, `${dollars(b.left)} will still be owed when interest-free ends on ${b.end}, so interest is charged on it from then.`);
       }
     }
     for (const [b, x] of gemSplit(buckets, pay, date)) {
@@ -187,7 +207,7 @@ export function gemPlan(debt: Debt, s: Settings, perPayIn?: PerPay): GemPlanResu
       plan: b.plan, synthetic: b.synthetic, payments: ps, interest: 0,
       paidOffBy: b.left <= 0 ? last(ps)?.date : undefined,
       deadline: b.kind === 'other' ? undefined : b.end,
-      warning: warnings.get(b) ?? (b.left > 0 && ps.length > 0 ? `At ${fmt(amount)} a pay this isn't paid off within 10 years.` : undefined),
+      warning: warnings.get(b) ?? (b.left > 0 && ps.length > 0 ? `At ${dollars(amount)} a pay this isn't paid off within 10 years.` : undefined),
     };
   });
   return { schedules, perPay: amount, recommended, minimum, instalmentsDue };

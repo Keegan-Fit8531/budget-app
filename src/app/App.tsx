@@ -1,20 +1,42 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../ui/Icon';
 import { AddMenu } from './AddMenu';
-import { AccountsPage } from '../features/accounts/AccountsPage';
-import { InsightsPage } from '../features/insights/InsightsPage';
 import { PlannerPage } from '../features/planner/PlannerPage';
-import { SettingsPage } from '../features/settings/SettingsPage';
 import { PeriodProvider } from '../state/period';
-import { DebtsPage } from '../features/debts/DebtsPage';
-import { SavingsPage } from '../features/savings/SavingsPage';
 import { LogoMark } from '../ui/LogoMark';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
+import { onDemand } from './onDemand';
 import { BankAutoSync } from '../services/bank/BankCard';
 import { WeddingAutoSync } from '../services/wedding/WeddingSync';
 import { ReviewAutoRun, ShopSortAutoRun } from '../features/insights/MonthlyInsights';
 import { Notices } from './Notices';
 import { ConfirmHost } from '../ui/confirm';
+
+// The first download has the Planner, the page the app opens on. The others come after it.
+const AccountsPage = onDemand(() => import('../features/accounts/AccountsPage').then((m) => m.AccountsPage));
+const DebtsPage = onDemand(() => import('../features/debts/DebtsPage').then((m) => m.DebtsPage));
+const SavingsPage = onDemand(() => import('../features/savings/SavingsPage').then((m) => m.SavingsPage));
+const InsightsPage = onDemand(() => import('../features/insights/InsightsPage').then((m) => m.InsightsPage));
+const SettingsPage = onDemand(() => import('../features/settings/SettingsPage').then((m) => m.SettingsPage));
+const LATER = new Map<string, { load: () => Promise<void> }>([
+  ['accounts', AccountsPage], ['debts', DebtsPage], ['savings', SavingsPage], ['insights', InsightsPage], ['settings', SettingsPage],
+]);
+const fetchPage = (id: string) => LATER.get(id)?.load().catch(() => { /* asked for again when it's shown, which says what's wrong */ });
+
+// A tab reopened on one of them: it's asked for now, while the budget is being read.
+void fetchPage(window.location.hash.split('/')[1]);
+
+/**
+ * Fetches the rest quietly once something is drawn, one at a time, so each opens at once when it's tapped, and still opens
+ * in a tab left open while a new version goes live. Draws nothing: `main.tsx` puts it beside the lock screen, not behind it.
+ */
+export function OtherPages() {
+  useEffect(() => {
+    const t = setTimeout(async () => { for (const id of LATER.keys()) await fetchPage(id); }, 300);
+    return () => clearTimeout(t);
+  }, []);
+  return null;
+}
 
 function useHash(): string[] {
   const read = () => window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);

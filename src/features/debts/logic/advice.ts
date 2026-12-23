@@ -1,8 +1,9 @@
 import { fmtDay, ordinal, todayISO } from '../../../core/dates';
+import { dollars } from '../../../core/money';
 import { type Period } from '../../../engine/periods';
 import type { Budget, Cents, Debt } from '../../../core/types';
 import { debtPerPay, owed, unplanned } from './amounts';
-import { type PerPay, debtSchedules, fmt } from './schedule';
+import { debtSchedules } from './schedule';
 import { gemPlan } from './gem/gem';
 
 // ---------------------------------------------------------------------------------------------
@@ -35,11 +36,13 @@ export function offRecommended(a: DebtAdvice): boolean {
 export function debtAdvice(b: Budget, debt: Debt, period: Period): DebtAdvice {
   const s = b.settings;
   const line = b.split.find((l) => l.accountId === debt.accountId);
-  const fixed = debtPerPay(b, debt);
-  const inPeriod = (perPay?: PerPay) => debtSchedules(debt, s, perPay)
+  // What its plans need in this pay, by themselves (not what payday sends).
+  const schedules = debtSchedules(debt, s);
+  const inPeriod = (list: typeof schedules) => list
     .flatMap((x) => x.payments).filter((p) => p.date >= period.start && p.date <= period.end)
     .reduce((t, p) => t + p.amount, 0);
-  const usual = fixed !== undefined ? fixed : inPeriod();
+  const planned = inPeriod(schedules);
+  const usual = debtPerPay(b, debt) ?? planned;
   const once = debt.payroll ? undefined : b.overrides?.[period.start]?.[debt.accountId];
   const sending = once ?? usual;
   const total = owed(debt);
@@ -61,14 +64,13 @@ export function debtAdvice(b: Budget, debt: Debt, period: Period): DebtAdvice {
   if (debt.rules === 'gem') {
     const g = gemPlan(debt, s);
     // A later pay: what its statement needs to avoid interest by then, which drops as plans are paid off.
-    const recommended = period.start > todayISO() ? inPeriod(undefined) : g.recommended;
+    const recommended = period.start > todayISO() ? planned : g.recommended;
     return {
       ...base, recommended, minimum: g.minimum, apply: { mode: 'exact' },
-      reason: `Clears each plan before its interest-free time ends. Gem’s minimum is ${fmt(g.minimum)}.${debt.statementDay ? ` Pay on or after the ${ordinal(debt.statementDay)}.` : ''}`,
+      reason: `Clears each plan before its interest-free time ends. Gem’s minimum is ${dollars(g.minimum)}.${debt.statementDay ? ` Pay on or after the ${ordinal(debt.statementDay)}.` : ''}`,
     };
   }
 
-  const planned = inPeriod(undefined);
   const extra = unplanned(debt);
 
   if (debt.kind === 'bnpl' || debt.rules === 'afterpay') {
@@ -92,16 +94,15 @@ export function debtAdvice(b: Budget, debt: Debt, period: Period): DebtAdvice {
   }
 
   // Other credit cards (e.g. Mastercard, each purchase 3 months interest-free).
-  const planPart = debtSchedules(debt, s).filter((x) => !x.synthetic).flatMap((x) => x.payments)
-    .filter((p) => p.date >= period.start && p.date <= period.end).reduce((t, p) => t + p.amount, 0);
+  const planPart = inPeriod(schedules.filter((x) => !x.synthetic));
   const balancePart = planned - planPart;
   const parts: string[] = [];
-  if (planPart) parts.push(`${fmt(planPart)} keeps each interest-free purchase on track to clear before it ends`);
+  if (planPart) parts.push(`${dollars(planPart)} keeps each interest-free purchase on track to clear before it ends`);
   if (balancePart) {
-    const autos = debt.rules === 'mastercard' ? debtSchedules(debt, s).filter((x) => x.synthetic && x.deadline) : [];
+    const autos = debt.rules === 'mastercard' ? schedules.filter((x) => x.synthetic && x.deadline) : [];
     parts.push(autos.length
-      ? `${fmt(balancePart)} spreads the balance over the pays before its 3 months interest-free ends (${autos.map((x) => fmtDay(x.deadline!)).join(', ')}), so no interest is charged`
-      : `${fmt(balancePart)} pays off the balance in full, so no interest is charged`);
+      ? `${dollars(balancePart)} spreads the balance over the pays before its 3 months interest-free ends (${autos.map((x) => fmtDay(x.deadline!)).join(', ')}), so no interest is charged`
+      : `${dollars(balancePart)} pays off the balance in full, so no interest is charged`);
   }
   return {
     ...base, recommended: planned, apply: { mode: 'exact' },

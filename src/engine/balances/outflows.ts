@@ -118,17 +118,19 @@ function topUpGemHoldOutflows(b: Budget, accountId: string, from: ISODate, to: I
       continue;
     }
     if (debt.rules !== 'gem') continue;
+    const perPay = debtPay(b, debt);
+    const mine = out.filter((o) => o.name === debt.name);
     // Each pay in the range on its own (a projection asks for many pays at once).
     for (let period = periodContaining(from, b.settings); period.start <= to; period = shiftPeriod(period, 1, b.settings)) {
       const lo = period.start < from ? from : period.start;
       const hi = period.end > to ? to : period.end;
       // Never more than Gem is projected to still owe: once it's paid off, nothing is kept for it
       // (otherwise its recommended amount kept being held, and the hold account built up by that much every month).
-      let need = Math.min(debtAdvice(b, debt, period).recommended, projectedOwed(debt, b.settings, period.start, debtPay(b, debt)));
+      let need = Math.min(debtAdvice(b, debt, period).recommended, projectedOwed(debt, b.settings, period.start, perPay));
       const frozen = b.splitSent?.[period.start]?.[debt.accountId];
       if (frozen !== undefined && paySplitLocked(b, period, today)) need = Math.max(need, frozen);
       if (need <= 0) continue;
-      const rows = out.filter((o) => o.name === debt.name && o.date >= lo && o.date <= hi);
+      const rows = mine.filter((o) => o.date >= lo && o.date <= hi);
       const sum = rows.reduce((t, o) => t + o.amount, 0);
       if (need <= sum) continue;
       const stmt = gemStatementInRange(debt, lo, hi) ?? rows[0]?.date;

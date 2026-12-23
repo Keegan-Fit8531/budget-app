@@ -1,4 +1,5 @@
 import type { ISODate } from '../../../core/dates';
+import { remember } from '../../../core/remember';
 import type { Cents, Txn } from '../../../core/types';
 
 // ---------------------------------------------------------------------------------------------
@@ -85,10 +86,18 @@ function shopName(d: string): string {
 /** Categories you've chosen for shops (Insights → tap a category → change a shop's), by shop name in lower case. */
 export type ShopCategories = Record<string, SpendCategory>;
 
-export function categorize(description: string, mine?: ShopCategories): { category: SpendCategory; shop: string } {
+/** A description's category and shop. Read only: the rules' answer is kept and shared. */
+type Sorted = Readonly<{ category: SpendCategory; shop: string }>;
+
+/** What the rules alone make of a description. */
+const byRules = remember((description): Sorted => {
   const d = cleanDescription(description); // so a deal's "No Interest" isn't taken for interest charged
-  let found: { category: SpendCategory; shop: string } = { category: 'other', shop: shopName(d) };
-  for (const [re, category, shop] of RULES) if (re.test(d)) { found = { category, shop: shop ?? shopName(d) }; break; }
+  const [, category, shop] = RULES.find(([re]) => re.test(d)) ?? [undefined, 'other' as const];
+  return { category, shop: shop ?? shopName(d) };
+});
+
+export function categorize(description: string, mine?: ShopCategories): Sorted {
+  const found = byRules(description);
   const chosen = mine?.[found.shop.toLowerCase()];
   return chosen ? { ...found, category: chosen } : found;
 }
@@ -98,7 +107,7 @@ export function categorize(description: string, mine?: ShopCategories): { catego
  * bank's own category: the shop name is used to group it, and the bank's category when the shop's
  * name alone doesn't say. Your own choice for the shop always wins.
  */
-export function categorizeTxn(t: Pick<Txn, 'description' | 'merchant' | 'category'>, mine?: ShopCategories): { category: SpendCategory; shop: string } {
+export function categorizeTxn(t: Pick<Txn, 'description' | 'merchant' | 'category'>, mine?: ShopCategories): Sorted {
   const own = categorize(t.description, mine);
   if (!t.merchant && !t.category) return own;
   const shop = t.merchant?.trim() || own.shop;

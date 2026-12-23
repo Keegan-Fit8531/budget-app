@@ -2,17 +2,16 @@ import { accountMode, keepsBuffer } from './balances/outflows';
 import { paySplitLocked } from './balances/freeze';
 import { topsUp } from './balances/topUps';
 import { spareInfo } from './balances/projection';
-import { fmtShort } from '../core/dates';
+import { fmtShort, todayISO, type ISODate } from '../core/dates';
+import { dollars } from '../core/money';
 import { debtAdvice } from '../features/debts/logic/advice';
 import { fundingAccountId } from '../features/debts/logic/funding';
-import { todayISO } from '../core/dates';
 import {
   asideLabel, asideMaxSaved, asideSpareNow, envelopeOn, hasEnvelopes, hasSetAsides, isEnvelope, isHeldInAccount, isSetAside, setAsideOn,
 } from './setAside';
 import { periodContaining, shiftPeriod, upcomingPayPeriod, type Period } from './periods';
 import { planFor } from './plan';
 import { envelopeHeld } from './envelope';
-import type { ISODate } from '../core/dates';
 import type { Budget, Cents } from '../core/types';
 
 export interface BalanceChange {
@@ -117,7 +116,7 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
     const to = st ? Math.ceil((from + s.short) / st) * st : from + s.short;
     const onlyAside = !b.items.some((i) => i.accountId === s.accountId && !isHeldInAccount(i));
     changes.push({ accountId: s.accountId, name: s.name, from, to, topUp: true,
-      reason: onlyAside ? `Needs ${fmt(s.short)} more to put aside what's planned for ${asideNames(b, s.accountId)}.` : `Needs ${fmt(s.short)} more to cover its costs before next payday.` });
+      reason: onlyAside ? `Needs ${dollars(s.short)} more to put aside what's planned for ${asideNames(b, s.accountId)}.` : `Needs ${dollars(s.short)} more to cover its costs before next payday.` });
     topUps += to - from;
   }
   let short = topUps - plan.leftover;
@@ -165,12 +164,12 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
         }
         const excess = Math.max(0, spareNow - maxAside);
         if (excess <= 0) {
-          notSpare.push({ accountId: id, name, reason: `Put aside for ${asideNames(b, id)} is at its max (${fmt(maxAside)}), so none of it is spare.` });
+          notSpare.push({ accountId: id, name, reason: `Put aside for ${asideNames(b, id)} is at its max (${dollars(maxAside)}), so none of it is spare.` });
           continue;
         }
         if (funded(id) > 0) {
           cut(id, name, excess,
-            `${asideNames(b, id)} is at its max (${fmt(maxAside)}); the rest after bills is spare.`);
+            `${asideNames(b, id)} is at its max (${dollars(maxAside)}); the rest after bills is spare.`);
         }
         continue;
       }
@@ -185,7 +184,7 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
           notSpare.push({ accountId: id, name, reason: `What's left covers what's still budgeted in its envelopes (e.g. Gas this pay) — leftover when each resets is yours.` });
           continue;
         }
-        notSpare.push({ accountId: id, name, reason: `Its lowest point over the next 12 pays is ${fmt(info.low)} (${fmtShort(info.lowAt)}), which isn't more than the ${fmt(info.reserve)} it keeps in reserve.` });
+        notSpare.push({ accountId: id, name, reason: `Its lowest point over the next 12 pays is ${dollars(info.low)} (${fmtShort(info.lowAt)}), which isn't more than the ${dollars(info.reserve)} it keeps in reserve.` });
         continue;
       }
       if (spare > 0) {
@@ -205,7 +204,7 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
       const fundId = fundingAccountId(d);
       if (interestFree && extra > 0) {
         cut(fundId, d.name, extra,
-          `Paying more than ${fmt(adv.recommended)} saves no interest: ${d.rules === 'gem' ? 'every Gem plan still clears before it expires' : 'it’s interest-free'}.`);
+          `Paying more than ${dollars(adv.recommended)} saves no interest: ${d.rules === 'gem' ? 'every Gem plan still clears before it expires' : 'it’s interest-free'}.`);
       }
     }
     // 3. Savings contributions, largest first (not debts).
@@ -217,7 +216,7 @@ export function balancePay(input: Budget, period: Period, today: ISODate = today
     // owner wants savings to give way when the pay is short. What was set comes back once the pay covers it.
     for (const a of savers) {
       const set = keep.has(a.account.id);
-      cut(a.account.id, a.account.name, a.funded, set ? `Less than the ${fmt(a.funded)} set for this pay: savings give way first when a pay is short.`
+      cut(a.account.id, a.account.name, a.funded, set ? `Less than the ${dollars(a.funded)} set for this pay: savings give way first when a pay is short.`
         : 'Saved a bit less this pay only. It can catch up next pay.', true);
     }
     // 4. Money put aside for later costs (a WOF, tyres): there's no date to meet, so it can wait a pay.
@@ -257,8 +256,6 @@ export function applyBalance(b: Budget, period: Period, r: BalanceResult): Recor
   }
   return previous;
 }
-
-const fmt = (c: Cents) => `$${(c / 100).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** How many upcoming pays automatic balancing looks after. */
 export const AUTO_PAYS = 12;

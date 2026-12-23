@@ -7,7 +7,7 @@ import { planAt, planProgress } from './logic/activity';
 import { PLAN_LABEL, type PlanSchedule } from './logic/schedule';
 
 /** A debt card's payment plans: all of them paid against their total, then each plan's progress, months left and next payment. */
-export function DebtPlans({ debt: d, schedules, period, onEdit }: { debt: Debt; schedules: PlanSchedule[]; period: Period; onEdit: (p: DebtPlan) => void }) {
+export function DebtPlans({ debt: d, schedules, period, onEdit }: { debt: Debt; schedules: readonly PlanSchedule[]; period: Period; onEdit: (p: DebtPlan) => void }) {
   const today = todayISO();
   // Looking at a later pay: each plan as it will be then, after the payments before it.
   const at = period.start > today ? period.start : today;
