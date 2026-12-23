@@ -9,6 +9,7 @@ import type { SavingsGoal } from '../../core/types';
 import { Modal, ModalFoot } from '../../ui/components';
 import { useChanged } from '../../ui/unsaved';
 import { askConfirm } from '../../ui/confirm';
+import { NumberInput } from '../../ui/NumberInput';
 
 /** Add a goal, or (`embedded`) its Goal tab in GoalEditModal. */
 export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onClose: () => void; embedded?: boolean }) {
@@ -65,12 +66,12 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
       const i = b.savings.findIndex((x) => x.id === next.id);
       if (i >= 0) b.savings[i] = next; else b.savings.push(next);
       return b;
-    });
+    }, goal ? undefined : { say: `${name.trim()} added` });
     onClose();
   }
   async function remove() {
     if (!goal || !await askConfirm({ title: `Remove the ${goal.name} goal?`, text: 'The account stays in your payday split.', yes: 'Remove goal', danger: true })) return;
-    update((b) => ({ ...b, savings: (b.savings ?? []).filter((x) => x.id !== goal.id) }));
+    update((b) => ({ ...b, savings: (b.savings ?? []).filter((x) => x.id !== goal.id) }), { say: `${goal.name} removed` });
     onClose();
   }
 
@@ -91,10 +92,10 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
       </label>
       <div className="form-grid">
         <label className="field">{kiwi ? 'Balance' : 'Saved so far'}
-          <input inputMode="decimal" value={balance} onChange={(e) => setBalance(e.target.value)} placeholder="0.00" />
+          <NumberInput value={balance} onChange={(e) => setBalance(e.target.value)} placeholder="0.00" />
         </label>
         <label className="field">Target (optional)
-          <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="20,000.00" />
+          <NumberInput value={target} onChange={(e) => setTarget(e.target.value)} placeholder="20,000.00" />
         </label>
         {!kiwi && (
           <>
@@ -102,7 +103,7 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
               <input type="date" value={targetDate} onChange={(e) => { setTargetDate(e.target.value); setErr(''); }} />
             </label>
             <label className="field">Others add each pay (optional)
-              <input inputMode="decimal" value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. a partner's share" />
+              <NumberInput value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. a partner's share" />
             </label>
           </>
         )}
@@ -114,8 +115,7 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
       <p className="small muted">{kiwi
         ? 'Payday sends it nothing. Each balance you enter (or the bank connection brings in) is kept, to chart its gains and losses.'
         : 'Update "saved so far" whenever you check your balance. Investment fund returns aren\'t predicted.'}</p>
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot remove={goal && <button className="btn ghost danger" onClick={remove}>Remove goal</button>}>
+      <ModalFoot error={err} remove={goal && <button className="btn ghost danger" onClick={remove}>Remove goal</button>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>{goal ? 'Save' : 'Add'}</button>
       </ModalFoot>

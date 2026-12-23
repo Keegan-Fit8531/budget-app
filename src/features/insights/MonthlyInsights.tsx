@@ -122,7 +122,7 @@ export function MonthlyInsights() {
     setBusy(true); setErr(null);
     try {
       const got = await generateReview(budget, c);
-      update((b) => { saveReview(b, got); return b; });
+      update((b) => { saveReview(b, got); return b; }, { say: '' });
       setOpen(true);
     } catch (e) {
       const m = e instanceof ReaderError ? errorMessage(e) : { title: 'Something went wrong.', body: 'Try again.' };

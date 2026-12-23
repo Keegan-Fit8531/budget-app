@@ -7,6 +7,7 @@ import { QuestionsButton, useOpensForNew, YourAnswers } from '../../shared/Quest
 import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
 import { Modal, ModalFoot } from '../../ui/components';
+import { NumberInput } from '../../ui/NumberInput';
 import { useUnsaved } from '../../ui/unsaved';
 import { answeredChecks, billChecks, type Ask, type BillCheck } from './logic/billCheck';
 
@@ -47,7 +48,7 @@ function AskAmount({ ask, onSave, onCancel }: { ask: Ask; onSave: (amount: numbe
     <div className="stack gap-6">
       <span className="small">{ask.prompt}</span>
       <div className="row wrap gap-6">
-        <input className="input" style={{ maxWidth: 140 }} inputMode="decimal" autoFocus value={text} aria-label={ask.prompt}
+        <NumberInput style={{ maxWidth: 140 }} autoFocus value={text} aria-label={ask.prompt}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ok && onSave(amount!)} />
         <button className="btn small ghost" onClick={onCancel}>Cancel</button>
         <button className="btn small primary" disabled={!ok} onClick={() => ok && onSave(amount!)}>Save</button>
@@ -70,7 +71,7 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
     return b;
   });
   const answers = useMemo(() => answeredChecks(budget, today), [budget, today]);
-  const undo = (key: string) => update((b) => { answers.find((a) => a.key === key)?.undo(b); return b; });
+  const undo = (key: string) => update((b) => { answers.find((a) => a.key === key)?.undo(b); return b; }, { say: 'Undone' });
   const accounts = budget.accounts.filter((a) => checks.some((c) => c.accountId === a.id));
   return (
     <Modal title="Bill check" sub="What the bank shows about your bills" onClose={onClose}>

@@ -2,6 +2,7 @@ import { cash, parseMoney } from '../core/money';
 import type { Cents, PaidBack } from '../core/types';
 import { Disclosure } from '../ui/components';
 import { Icon } from '../ui/Icon';
+import { NumberInput } from '../ui/NumberInput';
 
 /** A person's line as it's being typed: name and amount as text. */
 export interface PaidBackDraft { who: string; amount: string }
@@ -39,8 +40,8 @@ export function PaidBackField({ drafts, onChange, total, open }: { drafts: PaidB
         <p className="small muted">For a shared bill you pay in full, like a phone bill with others’ plans on it. Their money counts as coming into this account for it, so payday sends only your share and their money isn’t spare. Name each person as the bank shows their payment, so two paying the same amount are told apart.</p>
         {drafts.map((d, i) => (
           <div key={i} className="row gap-8 nowrap">
-            <input aria-label="Who" className="input grow" value={d.who} placeholder="Name" autoFocus={open && i === 0 && !d.who} onChange={(e) => set(i, { who: e.target.value })} />
-            <input aria-label={`What ${d.who || 'they'} pay back`} className="input" inputMode="decimal" style={{ width: 96 }} value={d.amount} placeholder="0.00" onChange={(e) => set(i, { amount: e.target.value })} />
+            <input aria-label="Who" className="grow" value={d.who} placeholder="Name" autoFocus={open && i === 0 && !d.who} onChange={(e) => set(i, { who: e.target.value })} />
+            <NumberInput aria-label={`What ${d.who || 'they'} pay back`} style={{ width: 96 }} value={d.amount} placeholder="0.00" onChange={(e) => set(i, { amount: e.target.value })} />
             <button className="icon-btn" aria-label={`Remove ${d.who || 'this line'}`} onClick={() => onChange(drafts.filter((_, j) => j !== i))}><Icon name="x" /></button>
           </div>
         ))}

@@ -69,7 +69,7 @@ export function ReaderCard() {
       <Disclosure title="Advanced: model">
         <p className="small muted">Google retires models from time to time. If uploads say Google didn’t recognise the model, put a current one from Google’s models page here. Leave it empty for {DEFAULT_MODEL}.</p>
         <div className="row wrap">
-          <input value={model} placeholder={DEFAULT_MODEL} aria-label="Model" onChange={(e) => setModel(e.target.value)} />
+          <input className="grow" value={model} placeholder={DEFAULT_MODEL} aria-label="Model" onChange={(e) => setModel(e.target.value)} />
           <button className="btn" disabled={!conf} onClick={() => { if (conf) { save({ ...conf, model: model.trim() || undefined }); void test(conf.key, model.trim() || DEFAULT_MODEL); } }}>Save model</button>
         </div>
       </Disclosure>

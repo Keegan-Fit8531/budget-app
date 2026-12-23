@@ -35,7 +35,7 @@ export function DebtPayday({ debt: d, funded, period }: { debt: Debt; funded?: A
               : <>{hold} has paid <b>{cash(held.paid)}</b> for {fmtShort(held.date)}; <b>{cash(held.toCome)}</b> is still to send.</>}
           </span>
           {held.ended
-            ? <button className="btn small ghost" onClick={() => update((b) => { resumeHeld(b, d.id, held.date); return b; })}>Undo</button>
+            ? <button className="btn small ghost" onClick={() => update((b) => { resumeHeld(b, d.id, held.date); return b; }, { say: 'Undone' })}>Undo</button>
             : <button className="btn small" onClick={() => update((b) => { endHeld(b, d.id, held, today); return b; })}>{held.paid ? 'No more this month' : 'Not paying this month'}</button>}
         </div>
       )}

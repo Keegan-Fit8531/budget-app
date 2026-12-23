@@ -29,6 +29,27 @@ if (typeof window !== 'undefined') {
   }, true);
 }
 
+/**
+ * The second half of a double tap on what opened or closed a pop-up lands on something else: Save sits over a phone's
+ * bottom bar, so the page changed. Such a tap is eaten: the same spot as the last, before you could have seen the pop-up
+ * move (`moved`: when it did, which is after a slow save, not after the first tap). Elsewhere, or later, it counts.
+ */
+export function secondTap(last: Spot, next: Spot, at: number, moved: number): boolean {
+  return at - moved < 350 && Math.hypot(next.x - last.x, next.y - last.y) < 24;
+}
+interface Spot { x: number; y: number }
+let tap: Spot = { x: -99, y: -99 };
+let moved = -1e9;
+/** A pop-up is opening or closing: `Modal` says so. (Timed by the clock taps carry.) */
+export const popUpMoved = () => { moved = new Event('moved').timeStamp; };
+if (typeof window !== 'undefined') {
+  window.addEventListener('click', (e) => {
+    const next = { x: e.clientX, y: e.clientY }, again = e.isTrusted && secondTap(tap, next, e.timeStamp, moved);
+    tap = next;
+    if (again) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+}
+
 /** Back was pressed but the pop-up stays (you kept your unsaved work): its entry goes back on top, in place of the question's. */
 export function keepEntry(id: string): void {
   const top = topEntry();

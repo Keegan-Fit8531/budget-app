@@ -10,7 +10,6 @@ import { newId, useBudget } from '../../../state/store';
 import { failedDownload } from '../../../ui/ErrorBoundary';
 import { Icon } from '../../../ui/Icon';
 import { Modal } from '../../../ui/components';
-import { showToast } from '../../../ui/toast';
 import { Rundown } from './Rundown';
 
 // ---------------------------------------------------------------------------------------------
@@ -151,10 +150,10 @@ export function UploadFlow({ job: firstJob, onClose, onPayslip, queue }: {
           onEdit={(draft) => setPhase({ s: 'review', draft, edited: true })}
           onCancel={next} cancelLabel={queue ? 'Skip this one' : 'Cancel'}
           onConfirm={(proposal, pv) => {
-            update((b) => applyProposal(b, proposal, todayISO()));
-            if (proposal.kind === 'payslip' && pv.payStart) onPayslip?.(pv.payStart);
             const more = pv.lines.length - 1;
-            showToast(`Saved${queue ? ` ${queue.index + 1} of ${queue.total}` : ''}. ${pv.lines[0] ?? ''}${more > 0 ? ` (and ${more} more change${more === 1 ? '' : 's'})` : ''}`);
+            update((b) => applyProposal(b, proposal, todayISO()),
+              { say: `Saved${queue ? ` ${queue.index + 1} of ${queue.total}` : ''}. ${pv.lines[0] ?? ''}${more > 0 ? ` (and ${more} more change${more === 1 ? '' : 's'})` : ''}` });
+            if (proposal.kind === 'payslip' && pv.payStart) onPayslip?.(pv.payStart);
             next();
           }} />
       )}

@@ -146,7 +146,7 @@ button.sync-pill:disabled { cursor: default; }
 /* ---------- Lists and tables ---------- */
 /* ui/List.tsx: a list like a bank statement. One size of text, one line a row, and headings that stay put while it scrolls. */
 .list { display: flex; flex-direction: column; font-size: var(--fs-lg); }
-.list > .input { margin-bottom: var(--s-2); }
+.list > input { margin-bottom: var(--s-2); }
 .card-head + .list { margin-top: var(--s-2); }
 /* A short list with no headings runs in two columns on a laptop. */
 @media (min-width: 900px) { .list.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-8); } }
@@ -179,6 +179,9 @@ button.list-head:active, button.line:active, a.line:active { box-shadow: inset 0
 .line-after { flex: 0 0 64px; text-align: right; }
 .line.muted { color: var(--muted); }
 .line.muted .line-amt { font-weight: 400; }
+/* A row you tick, with a box for its amount. */
+.line.pick { align-items: center; padding: 2px 0; }
+.pick > label { flex: 1 1 0; min-width: 0; min-height: var(--tap); display: flex; align-items: center; gap: var(--s-3); cursor: pointer; }
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .table th { font-weight: 400; color: var(--muted); text-align: right; padding: 6px var(--s-1); }
 .table td { text-align: right; padding: var(--s-2) var(--s-1); border-top: 1px solid var(--line); }
@@ -215,20 +218,22 @@ button.list-head:active, button.line:active, a.line:active { box-shadow: inset 0
 
 /* ---------- Forms ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); color: var(--muted); min-width: 0; }
-.field input, .field select, .field textarea, .input {
+/* A box you type in looks the same wherever it is (a tick box, a slider and a file aren't boxes). */
+input:where(:not([type="checkbox"], [type="range"], [type="file"])), textarea, .field select {
   min-height: var(--tap); padding: 0 var(--s-3); border-radius: var(--r-md); border: 1px solid var(--line); background-color: var(--card); color: var(--ink); font-size: var(--fs-lg); min-width: 0; width: 100%;
 }
-.field textarea { padding: 10px var(--s-3); min-height: 72px; }
+textarea { padding: 10px var(--s-3); min-height: 72px; }
 /* Date fields: iOS draws its own control, which ignores the width and height above (it spills out of a
    narrow column, sits shorter than the fields beside it, shrinks when empty) and centres the date. */
 /* Its height comes from padding around one line of text (iOS puts the date at the top of a box that's
    given a fixed height), and the empty value keeps that line so an empty field is the same size. */
 input[type="date"] { -webkit-appearance: none; appearance: none; display: block; height: auto; min-height: var(--tap); padding-top: 8px; padding-bottom: 8px; line-height: 24px; text-align: left; max-width: 100%; }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 24px; line-height: 24px; }
-.field input:focus, .field select:focus, .field textarea:focus, .input:focus { outline: 2px solid var(--brand-2); outline-offset: 1px; }
+input:where(:not([type="checkbox"], [type="range"], [type="file"])):focus, textarea:focus, .field select:focus { outline: 2px solid var(--brand-2); outline-offset: 1px; }
 /* A box whose content can't be used (`aria-invalid`, set by `DraftInput`'s check and the forms): the reason sits under it in `.error`. */
-.field input[aria-invalid="true"], .input[aria-invalid="true"] { border-color: var(--bad); }
-.field input[type="checkbox"], .check { width: 20px; height: 20px; min-height: 0; accent-color: var(--brand); flex: 0 0 auto; }
+input[aria-invalid="true"] { border-color: var(--bad); }
+.amt { flex: 0 0 auto; width: 116px; text-align: right; font-variant-numeric: tabular-nums; }   /* an amount at the end of a row */
+input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; accent-color: var(--brand); flex: 0 0 auto; }
 input[type="range"] { accent-color: var(--brand); }
 /* Dropdowns: our own chevron with the same padding as the text on the left (the browser's sits on the edge). */
 select {
@@ -263,9 +268,6 @@ select.select-sm { min-height: 30px; padding-left: 10px; padding-right: 28px !im
 @media (min-width: 420px) { .form-grid > .under { order: 1; } }
 /* A tick box with its label: the whole row is the target */
 .check-row { display: flex; align-items: center; gap: var(--s-3); min-height: var(--tap); cursor: pointer; font-size: var(--fs-md); }
-/* A choice you tick, outlined when it's on */
-.pick { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s-2) var(--s-3); display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-.pick.on { border-color: var(--brand-2); }
 /* A quieter panel inside a card */
 .inset { background: var(--soft); border-radius: var(--r-md); padding: var(--s-1) var(--s-3); }
 /* A table-like run of form rows: the labels show once (on the first row) when the fields sit side by side */

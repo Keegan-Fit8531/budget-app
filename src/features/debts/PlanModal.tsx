@@ -10,6 +10,7 @@ import { newId, useBudget } from '../../state/store';
 import type { Debt, DebtPlan, PlanType } from '../../core/types';
 import { Modal, ModalFoot } from '../../ui/components';
 import { askDelete } from '../../ui/confirm';
+import { NumberInput } from '../../ui/NumberInput';
 import { useChanged } from '../../ui/unsaved';
 
 export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: Debt; plan?: DebtPlan; prefill?: number; onClose: () => void; embedded?: boolean }) {
@@ -86,7 +87,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
       if (!plan) exactForFirstPlan(b, d);
       recordHistory(d, todayISO());
       return b;
-    });
+    }, plan ? undefined : { say: `${next.name} added` });
     onClose();
   }
   async function remove() {
@@ -97,7 +98,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
       const d = (b.debts ?? []).find((x) => x.id === debt.id);
       if (d) { d.plans = d.plans.filter((x) => x.id !== plan.id); recordHistory(d, todayISO()); }
       return b;
-    });
+    }, { say: `${plan.name} deleted` });
     onClose();
   }
 
@@ -110,7 +111,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
       </label>
       <div className="form-grid">
         <label className="field">{isPerson ? 'Amount borrowed' : 'Purchase amount'}
-          <input inputMode="decimal" value={amount} onChange={(e) => onAmount(e.target.value)} placeholder="1,200.00" />
+          <NumberInput value={amount} onChange={(e) => onAmount(e.target.value)} placeholder="1,200.00" />
         </label>
         <label className="field">{isPerson ? 'Date' : 'Purchase date'}
           <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
@@ -138,7 +139,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
         )}
         {type === 'balance' && (
           <label className="field">Pay each payday
-            <input inputMode="decimal" value={payment} onChange={(e) => setPayment(e.target.value)} placeholder="200.00" />
+            <NumberInput value={payment} onChange={(e) => setPayment(e.target.value)} placeholder="200.00" />
           </label>
         )}
         {pausable && (
@@ -148,7 +149,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
         )}
       </div>
       <label className="field">Still owed today {plan ? '' : '(leave blank if nothing paid yet)'}
-        <input inputMode="decimal" value={remaining} onChange={(e) => setRemaining(e.target.value)} placeholder={amount || '0.00'} />
+        <NumberInput value={remaining} onChange={(e) => setRemaining(e.target.value)} placeholder={amount || '0.00'} />
       </label>
       {debt.rules === 'gem' && <p className="small muted">Gem: $250+ purchases are 6 months interest-free. Deals can be 12, 24, 36 or 60 months with equal payments. Pick the length to match the Gem app; the end date follows Gem’s month reset on the 20th.</p>}
       {debt.rules === 'mastercard' && <p className="small muted">Mastercard: every purchase is 3 months interest-free.</p>}
@@ -168,8 +169,7 @@ export function PlanModal({ debt, plan, prefill, onClose, embedded }: { debt: De
           </span>
         </div>
       )}
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot remove={plan && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
+      <ModalFoot error={err} remove={plan && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>{plan ? 'Save' : 'Add'}</button>
       </ModalFoot>

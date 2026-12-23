@@ -5,6 +5,7 @@ import { cash, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
 import { Modal, ModalFoot } from '../../ui/components';
+import { NumberInput } from '../../ui/NumberInput';
 import { useChanged } from '../../ui/unsaved';
 
 /** Spend money from the goal: pick a cost (or add a new one); comes off the saved balance and that cost. */
@@ -47,7 +48,7 @@ export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
     <Modal title={<>{goal.name}: spend money</>} onClose={onClose} dirty={dirty}>
       <div className="form-grid">
         <label className="field">Amount spent
-          <input autoFocus inputMode="decimal" value={amount} placeholder="200.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }} />
+          <NumberInput autoFocus value={amount} placeholder="200.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }} />
         </label>
         <label className="field">Date
           <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setErr(''); }} />
@@ -86,8 +87,7 @@ export function SpendModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
           {target && c > leftOn(target) ? ` That's ${cash(c - leftOn(target))} more than was budgeted.` : ''}
         </p>
       )}
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot>
+      <ModalFoot error={err}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Spend</button>
       </ModalFoot>

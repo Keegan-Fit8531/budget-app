@@ -10,6 +10,7 @@
 //   touch screen (any --tap turns touch on). Both repeatable, in order with the clicks:
 //     --tap '.acct:has-text("Misc bills") .parts-bar button[aria-label^="Haircut"]' --only '.acct:has-text("Misc bills")'
 //   --dark: dark mode, as the owner's phone.
+//   --keyboard 300: as if the phone's keyboard were up, covering that many pixels (after the clicks: is Save still in reach?).
 //   --only <selector> pictures just that element (one card) instead of the whole page.
 // Saves the picture outside the repo (it shows the owner's money) and prints where. Needs Playwright
 // (installed in Claude's cloud sessions; elsewhere `npm i -D playwright` and `npx playwright install chromium`).
@@ -31,6 +32,7 @@ const opt = (name, fallback) => {
 const file = resolve(opt('--file', '../budget-data/budget.json'));
 const today = opt('--today');
 const width = Number(opt('--width', '900'));
+const keyboard = Number(opt('--keyboard', '0'));
 // Every --click, --hover and --tap, in the order given (Playwright selectors: 'text="Later"' (quoted: exact text), '.acct:has-text("Rent") >> text=Details').
 const steps = [];
 for (let i = 0; i < args.length; i++) {
@@ -87,6 +89,11 @@ for (const { how, sel } of steps) {
   } catch {
     console.error(`Nothing to ${how} for ${sel}; carrying on.`);
   }
+}
+if (keyboard) {
+  // An iPhone's keyboard lies over the page: only the visual viewport gets shorter.
+  await page.evaluate((kb) => { Object.defineProperty(visualViewport, 'height', { get: () => innerHeight - kb }); visualViewport.dispatchEvent(new Event('resize')); }, keyboard);
+  await page.waitForTimeout(500);
 }
 if (only) await page.locator(only).first().screenshot({ path: out });
 else await page.screenshot({ path: out, fullPage: true });

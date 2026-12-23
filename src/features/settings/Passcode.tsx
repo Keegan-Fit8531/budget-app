@@ -81,7 +81,7 @@ function PasscodeForm({ changing, onSave, onCancel }: {
       {err && <p className="error small" role="alert">{err}</p>}
       {!changing && (
         <label className="check-row">
-          <input type="checkbox" className="check" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           Remember this browser
         </label>
       )}

@@ -136,7 +136,7 @@ export function AccountSection({ account: a, open, bare, nav, onToggle, periodNe
               {mode === 'fixed' && (
                 <>
                   <label className="field" style={{ maxWidth: 260 }}>Sent here each payday (NZD)
-                    <DraftInput inputMode="decimal" value={centsToInput(split)} check={(t) => amountError(parseMoney(t), true)}
+                    <DraftInput number value={centsToInput(split)} check={(t) => amountError(parseMoney(t), true)}
                       onCommit={(t) => { const c = parseMoney(t); if (c !== null && c >= 0) setSplit(c); }} />
                   </label>
                   {items.length > 0 && (

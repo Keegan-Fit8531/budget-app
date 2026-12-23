@@ -10,6 +10,7 @@ import { addPerson, paidShares, peopleOf } from './logic/contributions';
 import { Icon } from '../../ui/Icon';
 import { Modal, ModalFoot } from '../../ui/components';
 import { askDelete } from '../../ui/confirm';
+import { NumberInput } from '../../ui/NumberInput';
 import { useChanged } from '../../ui/unsaved';
 
 export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: GoalCost; onClose: () => void }) {
@@ -31,35 +32,29 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
   const nameOf = (v: string) => (v.startsWith(NEW_PERSON) ? v.slice(NEW_PERSON.length).trim() : v);
   const splitCents = (total: number) => split.map((r) => ({ person: nameOf(r.person), amount: split.length === 1 && !r.amount.trim() ? total : parseMoney(r.amount) }));
   const [paidOn, setPaidOn] = useState(cost?.paidOn ?? todayISO());
-  const [errAt, setErrAt] = useState<'name' | 'amount' | 'category' | 'split' | 'date' | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
-  /** Show the problem under the field it's about, and jump there (it may be scrolled out of view). */
-  const fail = (msg: string, at: NonNullable<typeof errAt>) => {
-    setErr(msg); setErrAt(at);
-    const el = at === 'name' ? nameRef.current : at === 'amount' ? amountRef.current : null;
-    el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.focus();
-  };
-  const fieldErr = (at: typeof errAt) => (err && errAt === at ? <span className="error small" role="alert">{err}</span> : null);
   const [err, setErr] = useState('');
+  /** Say what's wrong (beside Save), and go to the box it's about, which can be scrolled out of view. */
+  const fail = (msg: string, box?: HTMLInputElement | null) => { setErr(msg); box?.focus(); };
   const dirty = useChanged({ name, amount, category, newCategory, due, pay, split, paidOn });
 
   function save() {
     const c = parseMoney(amount);
-    if (!name.trim()) return fail('Give the cost a name, e.g. Wedding bands.', 'name');
-    if (c === null || c <= 0) return fail(amountError(c), 'amount');
+    if (!name.trim()) return fail('Give the cost a name, e.g. Wedding bands.', nameRef.current);
+    if (c === null || c <= 0) return fail(amountError(c), amountRef.current);
     const cat = category === '__new' ? newCategory.trim() : category;
-    if (!cat) return fail('Enter a name for the new category.', 'category');
+    if (!cat) return fail('Enter a name for the new category.');
     if (pay === 'outside') {
       const rows = splitCents(c);
-      if (rows.some((r) => !r.person)) return fail('Enter who paid it.', 'split');
-      if (rows.some((r) => r.amount === null || r.amount <= 0)) return fail('Enter how much each person paid.', 'split');
+      if (rows.some((r) => !r.person)) return fail('Enter who paid it.');
+      if (rows.some((r) => r.amount === null || r.amount <= 0)) return fail('Enter how much each person paid.');
       const sum = rows.reduce((t, r) => t + (r.amount ?? 0), 0);
-      if (sum !== c) return fail(`The amounts add up to ${cash(sum)}, but the cost is ${cash(c)}.`, 'split');
-      if (new Set(rows.map((r) => r.person)).size !== rows.length) return fail('Each person can only be listed once.', 'split');
+      if (sum !== c) return fail(`The amounts add up to ${cash(sum)}, but the cost is ${cash(c)}.`);
+      if (new Set(rows.map((r) => r.person)).size !== rows.length) return fail('Each person can only be listed once.');
     }
     const badDate = dateError(pay === 'no' ? due : paidOn, true);
-    if (badDate) return fail(badDate, 'date');
+    if (badDate) return fail(badDate);
     update((b) => {
       const g = (b.savings ?? []).find((x) => x.id === goal.id);
       if (!g) return b;
@@ -85,7 +80,7 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
       const i = g.costs.findIndex((x) => x.id === next.id);
       if (i >= 0) g.costs[i] = next; else g.costs.push(next);
       return b;
-    });
+    }, cost ? undefined : { say: `${name.trim()} added` });
     onClose();
   }
   async function remove() {
@@ -96,7 +91,7 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
       const g = (b.savings ?? []).find((x) => x.id === goal.id);
       if (g?.costs) g.costs = g.costs.filter((x) => x.id !== cost.id);
       return b;
-    });
+    }, { say: `${cost.name} deleted` });
     onClose();
   }
 
@@ -104,12 +99,10 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
     <Modal title={cost ? `Edit ${cost.name}` : `${goal.name}: add a cost`} onClose={onClose} dirty={dirty}>
       <label className="field">What it is
         <input ref={nameRef} autoFocus={!cost} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Wedding bands" />
-        {fieldErr('name')}
       </label>
       <div className="form-grid">
         <label className="field">Amount
-          <input ref={amountRef} inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setErr(''); }} placeholder="3,000.00" />
-          {fieldErr('amount')}
+          <NumberInput ref={amountRef} value={amount} onChange={(e) => { setAmount(e.target.value); setErr(''); }} placeholder="3,000.00" />
         </label>
         <label className="field">Category
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -120,7 +113,6 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
         {category === '__new' && (
           <label className="field">New category name
             <input autoFocus value={newCategory} onChange={(e) => { setNewCategory(e.target.value); setErr(''); }} placeholder="Cake" />
-            {fieldErr('category')}
           </label>
         )}
       </div>
@@ -145,7 +137,7 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
                       onChange={(v) => { setSplit((sp) => sp.map((x) => (x.key === r.key ? { ...x, person: v } : x))); setErr(''); }} />
                   </div>
                   <label className="field" style={{ width: 120, flex: '0 0 120px' }}>{i === 0 ? 'Amount' : ' '}
-                    <input inputMode="decimal" value={r.amount} placeholder={split.length === 1 ? 'All of it' : '0.00'}
+                    <NumberInput value={r.amount} placeholder={split.length === 1 ? 'All of it' : '0.00'}
                       onChange={(e) => { setSplit((sp) => sp.map((x) => (x.key === r.key ? { ...x, amount: e.target.value } : x))); setErr(''); }} />
                   </label>
                   {split.length > 1 && (
@@ -160,7 +152,6 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
                   const first = sp.length === 1 && !sp[0].amount.trim() ? [{ ...sp[0], amount: '' }] : sp;
                   return [...first, { key: `r${Date.now()}`, person: next, amount: '' }];
                 })}><Icon name="plus" size={16} /> Add another person</button>
-                {fieldErr('split')}
                 {split.length > 1 && total > 0 && (
                   <b className={sum === total ? 'pos' : 'neg'}>{sum === total ? 'Adds up' : sum < total ? `${cash(total - sum)} still to split` : `${cash(sum - total)} too much`}</b>
                 )}
@@ -172,7 +163,6 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
           <div className="form-grid">
             <label className="field">Paid on
               <input type="date" value={paidOn} onChange={(e) => { setPaidOn(e.target.value); setErr(''); }} />
-              {fieldErr('date')}
             </label>
           </div>
         )}
@@ -182,15 +172,13 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
           <div className="row gap-8 bottom">
             <label className="field" style={{ flex: 1 }}>Due date (optional)
               <input type="date" value={due} onChange={(e) => { setDue(e.target.value); setErr(''); }} />
-              {fieldErr('date')}
             </label>
             {due && <button className="btn small ghost" onClick={() => setDue('')}>Clear</button>}
           </div>
           <p className="small muted">No due date? It's checked against the wedding date{goal.targetDate ? ` (${fmtShort(goal.targetDate)})` : ''}.</p>
         </div>
       )}
-      {err && <p className="error small" role="status">{errAt === 'name' ? '\u2191 ' : ''}{err}</p>}
-      <ModalFoot remove={cost && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
+      <ModalFoot error={err} remove={cost && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>{cost ? 'Save' : 'Add'}</button>
       </ModalFoot>

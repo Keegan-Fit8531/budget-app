@@ -9,6 +9,7 @@ import type { Cents, DateRange, EnvelopeSpan, Frequency, Item } from '../core/ty
 import { Modal, ModalFoot } from '../ui/components';
 import { useChanged } from '../ui/unsaved';
 import { askDelete } from '../ui/confirm';
+import { NumberInput } from '../ui/NumberInput';
 import { accountChoices } from './accountChoices';
 import { BreaksField, withDraft } from './BreaksField';
 import { PaidBackField, fromDrafts, toDrafts } from './PaidBackField';
@@ -121,14 +122,14 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
       const i = b.items.findIndex((x) => x.id === next.id);
       if (i >= 0) b.items[i] = next; else b.items.push(next);
       return b;
-    });
+    }, item ? undefined : { say: `${next.name} added to ${budget.accounts.find((a) => a.id === acc)?.name}` });
     onClose();
   }
 
   async function remove() {
     if (!item) return;
     if (!await askDelete(item.name, 'It stops being planned from now on.')) return;
-    update((b) => ({ ...b, items: b.items.filter((x) => x.id !== item.id) }));
+    update((b) => ({ ...b, items: b.items.filter((x) => x.id !== item.id) }), { say: `${item.name} deleted` });
     onClose();
   }
 
@@ -140,7 +141,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
 
       <div className="form-grid">
         <label className="field">Amount (NZD)
-          <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setErr(''); }} placeholder="18.00" />
+          <NumberInput value={amount} onChange={(e) => { setAmount(e.target.value); setErr(''); }} placeholder="18.00" />
         </label>
         <label className="field">How often
           <select value={freq} onChange={(e) => setFreq(e.target.value as Frequency)}>
@@ -160,7 +161,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
 
       {freq !== 'once' && (
         <label className="check-row" style={{ alignItems: 'flex-start' }}>
-          <input type="checkbox" checked={aside} disabled={envelope} onChange={(e) => { setAside(e.target.checked); if (e.target.checked) setEnvelope(false); }} style={{ width: 20, height: 20, flex: 'none', marginTop: 2, accentColor: 'var(--brand)' }} />
+          <input type="checkbox" checked={aside} disabled={envelope} onChange={(e) => { setAside(e.target.checked); if (e.target.checked) setEnvelope(false); }} style={{ marginTop: 2 }} />
           <span>
             Put aside, don't pay out
             <span className="small muted block">
@@ -174,7 +175,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
 
       {freq !== 'once' && (
         <label className="check-row" style={{ alignItems: 'flex-start' }}>
-          <input type="checkbox" checked={envelope} disabled={aside} onChange={(e) => { setEnvelope(e.target.checked); if (e.target.checked) setAside(false); }} style={{ width: 20, height: 20, flex: 'none', marginTop: 2, accentColor: 'var(--brand)' }} />
+          <input type="checkbox" checked={envelope} disabled={aside} onChange={(e) => { setEnvelope(e.target.checked); if (e.target.checked) setAside(false); }} style={{ marginTop: 2 }} />
           <span>
             Put aside for the {envOn ? spanWord(span) : 'week, fortnight or pay'}
             <span className="small muted block">
@@ -196,14 +197,14 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
 
       {envOn && (
         <label className="field">Only purchases under (optional)
-          <input inputMode="decimal" value={under} onChange={(e) => { setUnder(e.target.value); setErr(''); }} placeholder="50.00" />
+          <NumberInput value={under} onChange={(e) => { setUnder(e.target.value); setErr(''); }} placeholder="50.00" />
           <span className="small muted">For two envelopes that use the same shops, like Scooter gas and Car gas: fills under this go here, bigger ones to the other.</span>
         </label>
       )}
 
       {keep && (
         <label className="field">Max saved (optional)
-          <input inputMode="decimal" value={maxSaved} onChange={(e) => { setMaxSaved(e.target.value); setErr(''); }} placeholder="60.00" />
+          <NumberInput value={maxSaved} onChange={(e) => { setMaxSaved(e.target.value); setErr(''); }} placeholder="60.00" />
           <span className="small muted">Once this much is already aside after bills, payday stops adding more until you spend some (e.g. Haircut $60).</span>
         </label>
       )}
@@ -253,7 +254,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
 
       {weekly && (
         <label className="check-row">
-          <input type="checkbox" checked={inWeeks} onChange={(e) => setInWeeks(e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--brand)' }} />
+          <input type="checkbox" checked={inWeeks} onChange={(e) => setInWeeks(e.target.checked)} />
           <span>Show in "Weeks this pay" on the Planner</span>
         </label>
       )}
@@ -268,9 +269,7 @@ export function ItemModal({ item, accountId, checkDate, shared, onClose }: {
         </label>
       )}
 
-      {err && <p className="error" role="alert">{err}</p>}
-
-      <ModalFoot remove={item && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
+      <ModalFoot error={err} remove={item && <button className="btn ghost danger" onClick={remove}>Delete</button>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>{item ? 'Save' : 'Add'}</button>
       </ModalFoot>

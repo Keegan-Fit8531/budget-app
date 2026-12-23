@@ -11,12 +11,13 @@ import { useBudget } from '../../../state/store';
 import { Icon } from '../../../ui/Icon';
 import { BalancesCheck, ChargeCheck, KiwiSaverCheck, TransactionsCheck } from './RundownChecks';
 import { Disclosure, ModalFoot } from '../../../ui/components';
+import { NumberInput } from '../../../ui/NumberInput';
 
 /** An amount box: what was read, with the document's own label for it. */
 export function Money({ label, fig, onChange, placeholder }: { label: string; fig: DraftFig; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <label className="field">{label}
-      <input inputMode="decimal" value={fig.value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      <NumberInput value={fig.value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       {fig.label && <span className="xs muted">On the document: “{fig.label}”</span>}
     </label>
   );
@@ -152,7 +153,7 @@ export function Rundown({ draft, sourceLabel, onEdit, onCancel, cancelLabel, onC
       {draft.kind === 'afterpay' && ap && (
         <>
           <label className="check-row" style={{ alignItems: 'flex-start' }}>
-            <input type="checkbox" checked={draft.afterpay.listsAllDue} onChange={(e) => edit((d) => { d.afterpay.listsAllDue = e.target.checked; })} style={{ width: 20, height: 20, flex: 'none', marginTop: 2, accentColor: 'var(--brand)' }} />
+            <input type="checkbox" checked={draft.afterpay.listsAllDue} onChange={(e) => edit((d) => { d.afterpay.listsAllDue = e.target.checked; })} style={{ marginTop: 2 }} />
             <span>
               This is Upcoming payments (everything still due)
               <span className="small muted block">Orders not on it are marked paid off. Leave it off for one order’s details.</span>

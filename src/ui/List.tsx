@@ -33,7 +33,7 @@ export function ListGroup({ title, note, total, open = true, onToggle, days, chi
 }
 
 /** A name, then a few muted words beside it (under it when they don't fit), and a heading's chevron after them. */
-const Words = ({ name, note, clip, end }: { name: ReactNode; note?: ReactNode; clip?: boolean; end?: ReactNode }) => (
+export const Words = ({ name, note, clip, end }: { name: ReactNode; note?: ReactNode; clip?: boolean; end?: ReactNode }) => (
   <span className="line-name"><span className={clip ? 'clip' : undefined}>{name}</span>{note ? <span className="small muted">{note}{end}</span> : end}</span>
 );
 

@@ -4,7 +4,8 @@ import { fmtShort, todayISO } from '../core/dates';
 import { tone } from '../core/colors';
 import { Icon } from './Icon';
 import { ReportDirty, useReport } from './unsaved';
-import { keepEntry, popUpKeys, useModalFocus } from './useModalFocus';
+import { useAboveKeyboard } from './useAboveKeyboard';
+import { keepEntry, popUpKeys, popUpMoved, useModalFocus } from './useModalFocus';
 
 /**
  * The shared building blocks every page is made of. Sizes, colours and spacing all come from the
@@ -173,6 +174,7 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
   const downOnBack = useRef(false);
   const close = useCallback(() => {
     if (inline || reducedMotion()) { done.current(); return; }
+    popUpMoved();
     setClosing(true);
     setTimeout(() => done.current(), 180);
   }, [inline]);
@@ -189,9 +191,11 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
   const panelRef = useRef<HTMLDivElement>(null);
   // Focus in and back, Tab kept inside, Back closes the top one (ui/useModalFocus.ts).
   useModalFocus(panelRef, id, () => openModals[openModals.length - 1] === me, () => dismiss(true), !inline, history);
+  useAboveKeyboard(panelRef, !inline);
   useEffect(() => {
     if (inline) return;
     openModals.push(me);
+    popUpMoved();
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && openModals[openModals.length - 1] === me) { e.stopPropagation(); dismiss(); } };
     document.addEventListener('keydown', key);
     const was = document.body.style.overflow;
@@ -199,6 +203,7 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
     return () => {
       document.removeEventListener('keydown', key);
       openModals.splice(openModals.indexOf(me), 1);
+      popUpMoved();
       if (!openModals.length) document.body.style.overflow = was;
     };
   }, [dismiss, inline, me]);
@@ -242,13 +247,16 @@ export function Modal({ title, sub, onClose, children, width = 540, actions, cla
 }
 
 /**
- * A pop-up's buttons, laid out one way everywhere: `remove` (Delete, Remove) on the left, then the
- * children on the right, Cancel first and the main button last (`structure.test.ts` checks the order).
+ * A pop-up's buttons, always in reach: they stay at its bottom edge while the form scrolls. Laid out one way
+ * everywhere: `remove` (Delete, Remove) or a running `total` on the left, then the children on the right, Cancel
+ * first and the main button last (`structure.test.ts` checks the order). `error`: what's wrong with what's typed,
+ * said here because the box it's about can be scrolled out of sight.
  */
-export function ModalFoot({ remove, children }: { remove?: ReactNode; children: ReactNode }) {
+export function ModalFoot({ remove, total, error, children }: { remove?: ReactNode; total?: ReactNode; error?: string; children: ReactNode }) {
   return (
     <div className="modal-foot">
-      {remove}
+      {error && <p className="error" role="alert">{error}</p>}
+      {remove}{total}
       <div className="row">{children}</div>
     </div>
   );

@@ -32,12 +32,19 @@ Every list is laid out like a bank statement, for what you open it to find:
 - Changing how one is laid out keeps every row and the total: test that where it's sorted (`logic/costList.test.ts`, `logic/planList.test.ts`).
 
 ## A pop-up — `components.tsx`, `confirm.tsx` ✓
-`Modal` always. Buttons in `ModalFoot`: Delete or Remove on the left, then Cancel, then the main button.
+`Modal` always. Buttons in `ModalFoot`: Delete or Remove on the left, then Cancel, then the main button. They stay on screen
+while the form scrolls, above the keyboard too, so what's wrong (`error`) and what's left to hand out (`total`) are said there.
 Deleting anything saved asks first, from a list's ✕ too: `askDelete(what, what else that changes)`. Any other
 "Are you sure?" is `askConfirm`, never the browser's. A form shown as another pop-up's tab is `inline`.
 A form with a Save button passes `dirty={useChanged({ …its fields })}`, or calls `useUnsaved({ … })` when it's drawn
 inside another pop-up: Back is a swipe from the phone's edge, so closing it any way but its own buttons asks before
 typing is lost.
+
+## What you type, and saying it's saved ✓
+- A number is a `NumberInput`, or a `DraftInput number` that saves as you leave it: typing replaces the old amount. Every box has the
+  same look without a class; at the end of a row it's `className="amt"`.
+- Every change says it was saved: `update(fn)` shows "Saved". Pass `{ say: 'Gym added' }` where other words say more (added, deleted,
+  undone), and `{ say: '' }` only where the page itself shows it.
 
 ## Choices and things that open ✓
 - Up to four short choices: `.seg`. Names (accounts, debts, goals) or longer lists: `<select>`.

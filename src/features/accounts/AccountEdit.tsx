@@ -8,6 +8,7 @@ import type { Account } from '../../core/types';
 import { AccountPayday } from './Deposits';
 import { OneOffCostForm } from './AccountHistory';
 import { ModalFoot } from '../../ui/components';
+import { NumberInput } from '../../ui/NumberInput';
 import { TabsModal } from '../../ui/TabsModal';
 import { useUnsaved } from '../../ui/unsaved';
 
@@ -58,13 +59,12 @@ function BalanceForm({ account: a, onDone }: { account: Account; onDone: () => v
   return (
     <>
       <label className="field">Balance right now
-        <input inputMode="decimal" autoFocus value={text} placeholder="0.00" onChange={(e) => { setText(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
+        <NumberInput autoFocus value={text} placeholder="0.00" onChange={(e) => { setText(e.target.value); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
       </label>
       <p className="small muted">
         {entry ? `Last entered: ${cash(entry.amount)} on ${fmtShort(entry.asOf)}.` : 'Enter what your banking app shows.'} Payments and paydays since are counted from here.
       </p>
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot>
+      <ModalFoot error={err}>
         <button className="btn" onClick={onDone}>Cancel</button>
         <button className="btn primary" onClick={save}>Save balance</button>
       </ModalFoot>

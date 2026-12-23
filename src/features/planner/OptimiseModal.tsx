@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Dot, Modal, ModalFoot } from '../../ui/components';
+import { ListGroup, Words } from '../../ui/List';
+import { NumberInput } from '../../ui/NumberInput';
 import { useChanged } from '../../ui/unsaved';
-import { allocationTargets, allowancePerWeek, applyAllocation, existingExtras, typedError, undoAllocation, type AllocationUndo, type AllocMode } from './logic/allocate';
+import { allocationTargets, allowancePerWeek, applyAllocation, existingExtras, typedError, undoAllocation, type AllocationUndo, type AllocMode, type AllocTarget } from './logic/allocate';
 import { fmtShort, monthName, todayISO } from '../../core/dates';
 import { planFor } from '../../engine/plan';
 import { type Period } from '../../engine/periods';
@@ -10,6 +12,8 @@ import { useBudget } from '../../state/store';
 import type { Budget } from '../../core/types';
 
 const UNDO_KEY = 'paydays.optimise.undo';
+/** The list's headings, and what goes under each. */
+const GROUPS: [string, ...AllocTarget['kind'][]][] = [['Savings', 'goal'], ['Debts', 'debt'], ['Spending', 'allowance', 'spend']];
 
 export interface OptimiseUndo extends AllocationUndo {
   at: string; label: string;
@@ -123,57 +127,47 @@ export function OptimiseModal({ period, leftover: leftNow, previous: record, onC
   }
 
   return (
-    <Modal title={previous ? `Change where ${cash(leftover)} goes` : `Put ${cash(leftover)} to work`} onClose={onClose} dirty={dirty}>
-      <p className="small muted">Left over from the {fmtShort(period.start)} pay after everything's budgeted. Choose where it goes.</p>
-
+    <Modal title={previous ? `Change where ${cash(leftover)} goes` : `Put ${cash(leftover)} to work`} sub={`Left from the ${fmtShort(period.start)} pay`} onClose={onClose} dirty={dirty}>
       <div className="seg" role="group" aria-label="How often" style={{ alignSelf: 'flex-start' }}>
         <button aria-pressed={mode === 'once'} onClick={() => setMode('once')}>This pay only</button>
         <button aria-pressed={mode === 'every'} onClick={() => setMode('every')}>Every pay from now</button>
       </div>
 
-      <div className="stack gap-8">
-        {targets.map((t) => {
-          const on = ticked.includes(t.id);
-          const amt = cents(t.id);
-          const weekly = t.kind === 'allowance' && amt > 0 ? allowancePerWeek(budget, period, t, amt, mode) : null;
-          return (
-            <div key={t.id} className={`pick${on ? ' on' : ''}`}>
-              <label className="check-row" style={{ flex: '1 1 180px' }}>
-                <input type="checkbox" checked={on} onChange={(e) => toggle(t.id, e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--brand)' }} />
-                <Dot color={t.color} />
-                <span className="min0">
-                  <b>{t.name}</b>
-                  <span className="small muted block">
-                    {weekly ? (mode === 'once' ? `+${cash(weekly.perWeek)} a week this pay (${weekly.weeks} transfers)` : `+${cash(weekly.perWeek)} on each weekly transfer from now`) : t.detail}
-                  </span>
-                </span>
-              </label>
-              {on && (
-                <span className="row gap-6">
-                  <input aria-label={`Amount for ${t.name}`} inputMode="decimal" value={amounts[t.id] ?? ''} placeholder="0.00"
-                    onChange={(e) => { setErr(''); setAmounts((a) => ({ ...a, [t.id]: e.target.value })); }}
-                    className="input" style={{ width: 110, fontWeight: 600 }} />
-                  <button className="btn small ghost" onClick={() => allTo(t.id)}>All</button>
-                </span>
-              )}
-            </div>
-          );
-        })}
+      <div className="list">
+        {GROUPS.map(([title, ...kinds]) => ({ title, rows: targets.filter((t) => kinds.includes(t.kind)) })).filter((g) => g.rows.length).map(({ title, rows }) => (
+          <ListGroup key={title} title={title}>
+            {rows.map((t) => {
+              const on = ticked.includes(t.id);
+              const amt = cents(t.id);
+              const weekly = t.kind === 'allowance' && amt > 0 ? allowancePerWeek(budget, period, t, amt, mode) : null;
+              return (
+                <div key={t.id} className="line pick">
+                  <label>
+                    <input type="checkbox" checked={on} onChange={(e) => toggle(t.id, e.target.checked)} />
+                    <Dot color={t.color} />
+                    <Words name={t.name} note={weekly && `+${cash(weekly.perWeek)} a week${mode === 'once' ? `, ${weekly.weeks} weeks` : ''}`} />
+                  </label>
+                  {on && (
+                    <>
+                      <button className="btn small ghost" onClick={() => allTo(t.id)}>All</button>
+                      <NumberInput aria-label={`Amount for ${t.name}`} value={amounts[t.id] ?? ''} placeholder="0.00"
+                        onChange={(e) => { setErr(''); setAmounts((a) => ({ ...a, [t.id]: e.target.value })); }} className="amt" />
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </ListGroup>
+        ))}
       </div>
 
-      <div className="between">
-        <button className="btn small" onClick={splitEvenly}>Split evenly between ticked</button>
-        <span className={left < 0 ? 'neg' : left === 0 ? 'pos' : ''}>
-          <b>{left < 0 ? `${cash(-left)} too much` : left === 0 ? 'All allocated' : `${cash(left)} still left`}</b>
-        </span>
-      </div>
+      <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={splitEvenly}>Split evenly between ticked</button>
       {mode === 'every' && <p className="small muted">Every pay raises the normal amounts from now on (allowance: each weekly transfer goes up). Check the next pays still balance on the Planner.</p>}
       {left > 0 && <p className="small muted">Anything not allocated stays as spending money.</p>}
 
-      {err && <p className="error" role="alert">{err}</p>}
-      <ModalFoot>
+      <ModalFoot error={err} total={<b className={left < 0 ? 'neg' : left === 0 ? 'pos' : ''}>{left < 0 ? `${cash(-left)} too much` : left === 0 ? 'All allocated' : `${cash(left)} left`}</b>}>
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" onClick={apply} disabled={left < 0} title={left < 0 ? 'Allocate no more than is left over' : undefined}>{previous ? 'Save changes' : 'Apply'}</button>
+        <button className="btn primary" onClick={apply} disabled={left < 0}>{previous ? 'Save changes' : 'Apply'}</button>
       </ModalFoot>
     </Modal>
   );

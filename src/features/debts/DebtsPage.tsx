@@ -51,7 +51,7 @@ export function DebtsPage() {
   const [reorder, setReorder] = useState(false);
   const order = debts.map((d) => d.id);
   const flip = useFlip(order.join());
-  const move = (id: string, dir: -1 | 1) => { flip.capture(); update((b) => { moveAmong(b.debts ?? [], order, id, dir); return b; }); };
+  const move = (id: string, dir: -1 | 1) => { flip.capture(); update((b) => { moveAmong(b.debts ?? [], order, id, dir); return b; }, { say: '' }); };
   // Every card starts closed.
   const [open, setOpen] = useState<string[]>([]);
   const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
@@ -241,7 +241,7 @@ export function DebtsPage() {
           const a = b.accounts.find((x) => x.id === dd.accountId);
           if (a) a.archived = true;
           return b;
-        });
+        }, { say: `${dd.name} removed` });
         setEditDebt(null);
       }} /> : null; })()}
       {check.open && <PlanCheckModal questions={check.questions} onClose={() => check.setOpen(false)} />}
@@ -278,7 +278,7 @@ function AllocationRow({ advice: a, onApply }: { advice: DebtAdvice; onApply: ()
       </div>
       <label className="field" style={{ width: 150 }}>
         <span>Sent each pay</span>
-        <DraftInput inputMode="decimal" value={centsToInput(each)} aria-label={`${a.debt.name} amount each pay`}
+        <DraftInput number value={centsToInput(each)} aria-label={`${a.debt.name} amount each pay`}
           check={(t) => amountError(parseMoney(t), true)} onCommit={commit} style={{ fontWeight: 600 }} />
       </label>
       {diff !== 0 && (

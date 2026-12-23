@@ -12,6 +12,7 @@ import type { Account, AccountEvent } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { MonthList, type ShownRow } from '../../shared/MonthList';
 import { Modal, ModalFoot } from '../../ui/components';
+import { NumberInput } from '../../ui/NumberInput';
 import { useUnsaved } from '../../ui/unsaved';
 
 /** Record money spent from an account outside its plan (a tyre puncture): it comes off what's in the account. A tab in the account's pop-up. */
@@ -55,7 +56,7 @@ export function OneOffCostForm({ account: a, onDone }: { account: Account; onDon
         </label>
         <div className="form-grid">
           <label className="field">Amount (NZD)
-            <input inputMode="decimal" value={amount} placeholder="180.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }}
+            <NumberInput value={amount} placeholder="180.00" onChange={(e) => { setAmount(e.target.value); setErr(''); }}
               onKeyDown={(e) => e.key === 'Enter' && save()} />
           </label>
           <label className="field">Paid on
@@ -75,8 +76,7 @@ export function OneOffCostForm({ account: a, onDone }: { account: Account; onDon
           </span>
         </div>
 
-        {err && <p className="error" role="alert">{err}</p>}
-        <ModalFoot>
+        <ModalFoot error={err}>
           <button className="btn" onClick={close}>Cancel</button>
           <button className="btn primary" onClick={() => save(close)}>Record cost</button>
         </ModalFoot>
@@ -98,7 +98,7 @@ export function AccountHistoryList({ account: a }: { account: Account }) {
   function remove(putBack: boolean) {
     if (!removing) return;
     const id = removing.id;
-    update((b) => { removeCost(b, a.id, id, putBack); return b; });
+    update((b) => { removeCost(b, a.id, id, putBack); return b; }, { say: 'Removed' });
     setRemoving(null);
   }
 
