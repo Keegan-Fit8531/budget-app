@@ -17,7 +17,8 @@ import { fitPlansToBalance } from '../payments';
 
 /** How long the plan is that Gem moves a big purchase to by itself. */
 const PLAN_MONTHS = 6;
-const TRANSFER = /plan transfer/i;
+/** The card moving a purchase onto a plan, in and out in a pair: nothing was bought or paid. */
+export const TRANSFER = /plan transfer/i;
 /** Gem puts purchases of this much or more on a plan. */
 export const PLAN_MIN: Cents = 25000;
 

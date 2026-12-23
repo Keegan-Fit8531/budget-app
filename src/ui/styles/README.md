@@ -13,6 +13,8 @@ The whole stylesheet, imported once by `src/main.tsx` through `index.css`. Plain
 ## Watch out for
 - New colours or sizes go in `tokens.css` as tokens (with a dark value too), never as raw values in a class.
 - A class used by one page goes in `pages.css` under that page's heading; once two pages use it, move it to `components.css`.
+- What sticks as it scrolls sits at `top: var(--stick)`: under the phone's top bar on a page, at a pop-up's edge inside one. It also
+  needs `scroll-margin-top: var(--stick)` if anything scrolls to it, or it lands under the bar.
 - A tap shows at once: a pressed button gets the `--press` overlay (`:active`, `components.css` → Buttons), which works on any
   colour. A `:hover` look goes in `@media (hover: hover)`, or a phone keeps it after a tap (`testing/structure.test.ts`).
 - Each file is split into sections by `/* ---------- Name ---------- */` headings. Add new rules to the right section.

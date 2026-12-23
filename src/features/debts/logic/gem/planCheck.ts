@@ -1,7 +1,7 @@
 import { addDays, diffDays, fmtShort, type ISODate } from '../../../../core/dates';
 import { cash } from '../../../../core/money';
 import type { Budget, Cents, DebtPlan } from '../../../../core/types';
-import { movedOnPlan, PLAN_MIN, planForPurchase, refitPlans, tidy } from './cardPlans';
+import { movedOnPlan, PLAN_MIN, planForPurchase, refitPlans, tidy, TRANSFER } from './cardPlans';
 import { gemPlanEnds, gemPlanType } from './gem';
 
 // ---------------------------------------------------------------------------------------------
@@ -25,7 +25,6 @@ export interface PlanQuestion {
 }
 
 const keyOf = (date: ISODate, amount: Cents) => `${date}|${amount}`;
-const TRANSFER = /plan transfer/i;
 
 const planFor = planForPurchase;
 

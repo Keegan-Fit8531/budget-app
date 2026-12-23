@@ -6,7 +6,7 @@ const said: string[] = [];
 vi.mock('../../ui/toast', () => ({ showToast: (t: string) => { said.push(t); } }));
 // The store looks at the address as it loads (a connect link).
 vi.stubGlobal('location', { hash: '' });
-const { syncBank } = await import('./BankCard');
+const { syncBank } = await import('./BankSync');
 
 describe('syncBank, when React runs the change a moment after it’s asked for', () => {
   const card = { id: 'acc_9', name: 'Gem Visa', number: null, type: 'CREDITCARD', institution: 'Latitude', balance: -500, transactions: true };

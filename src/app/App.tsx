@@ -6,7 +6,7 @@ import { PeriodProvider } from '../state/period';
 import { LogoMark } from '../ui/LogoMark';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { onDemand } from './onDemand';
-import { BankAutoSync } from '../services/bank/BankCard';
+import { BankAutoSync } from '../services/bank/BankSync';
 import { WeddingAutoSync } from '../services/wedding/WeddingSync';
 import { ReviewAutoRun, ShopSortAutoRun } from '../features/insights/MonthlyInsights';
 import { Notices } from './Notices';

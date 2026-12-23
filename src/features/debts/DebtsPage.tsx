@@ -219,7 +219,7 @@ export function DebtsPage() {
             <DetailTabs name={d.name} tabs={[
               { id: 'plans', label: 'Plans', content: !(d.payroll && !d.plans.length) && <DebtPlans debt={d} schedules={schedules} period={period} onEdit={(p) => setPlanModal({ debt: d, plan: p })} /> },
               { id: 'payments', label: 'Payments', content: paymentRows(d, bankSync(budget, `debt:${d.id}`).linked, today).length > 0 && <DebtPayments debt={d} linked={bankSync(budget, `debt:${d.id}`).linked} /> },
-              { id: 'bank', label: 'Transactions', content: ((d.transactions?.length ?? 0) > 0 || (d.pending?.length ?? 0) > 0) && <TransactionList items={d.transactions ?? []} pending={d.pending} card /> },
+              { id: 'bank', label: 'Transactions', content: ((d.transactions?.length ?? 0) > 0 || (d.pending?.length ?? 0) > 0) && <TransactionList items={d.transactions ?? []} pending={d.pending} /> },
               { id: 'payday', label: 'Payday', content: !d.payroll && <>
                 {d.kind !== 'person' && <DebtPaydayHistory debt={d} />}
                 <DebtPayday debt={d} funded={funded} period={period} />

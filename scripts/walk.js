@@ -136,11 +136,21 @@
     }
     return '';
   }
+  /** A list (ui/List.tsx) has a row for every payment and a heading for every month, which all open alike: use the first closed one of each. */
+  const picks = new WeakMap();
+  function oneOfMany(el) {
+    const list = el.matches('.line[aria-expanded], button.list-head') && el.closest('.list');
+    if (!list) return true;
+    if (!picks.has(list)) picks.set(list, {});
+    const picked = picks.get(list), kind = el.classList[0];
+    if (!picked[kind]?.isConnected) picked[kind] = closed(el) ? el : undefined;
+    return picked[kind] === el;
+  }
   /** Everything in `root` a finger can use, each with a name that stays the same when its figures change. */
   function things(root) {
     if (!root) return [];
     const count = new Map();
-    return [...root.querySelectorAll(THINGS)].filter((el) => shown(el) && !el.disabled && !el.closest('.parts-bar')).map((el) => {
+    return [...root.querySelectorAll(THINGS)].filter((el) => shown(el) && !el.disabled && !el.closest('.parts-bar') && oneOfMany(el)).map((el) => {
       const text = label(el);
       const name = noFigures([heading(el, root), text].filter(Boolean).join(': '));
       const n = (count.get(name) ?? 0) + 1;

@@ -278,7 +278,7 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
       {txns.length > 0 && <DetailsToggle open={open} onChange={setOpen} />}
       <Collapse open={open} stacked><FlatDetails.Provider value>
         <div className="acct-body">
-          <TransactionList items={txns} pending={budget.pendingTransactions?.[a.id]} first={10} />
+          <TransactionList items={txns} pending={budget.pendingTransactions?.[a.id]} />
         </div>
       </FlatDetails.Provider></Collapse>
     </section>

@@ -1,6 +1,6 @@
 import { useBudget } from '../state/store';
 import { fmtShort } from '../core/dates';
-import { syncBank, useBankSyncing } from '../services/bank/BankCard';
+import { syncBank, useBankSyncing } from '../services/bank/BankSync';
 import { Icon } from '../ui/Icon';
 import { ago } from '../ui/components';
 
