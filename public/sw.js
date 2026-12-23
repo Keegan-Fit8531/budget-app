@@ -3,6 +3,7 @@
 // Built files are the other way round: a file that changes gets a new name, so a kept copy is used without asking.
 const CACHE = 'paydays-v1';
 const WAIT_MS = 3000;
+let keeping = Promise.resolve();
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
@@ -26,7 +27,12 @@ self.addEventListener('fetch', (e) => {
   // Nothing kept yet (the first open, a new build's file): it waits for the network after all.
   const kept = () => caches.match(e.request).then((r) => r || (opening ? caches.match(self.registration.scope) : r));
   e.respondWith(Promise.race([got, late]).catch(() => kept().then((r) => r || got)));
-  if (opening) e.waitUntil(got.then(() => page && keepVersion(e.request, page, slow)).catch(() => {}));
+  // One at a time: opened twice, either side of an update, each would drop the other's files.
+  const keep = () => {
+    if (page) keeping = keeping.then(() => keepVersion(e.request, page, slow)).catch(() => {});
+    return keeping;
+  };
+  if (opening) e.waitUntil(got.then(keep, () => {}));
 });
 
 // A built file's name: name-hash.ext (Vite's 8-character hash), as the page and the files name each other.

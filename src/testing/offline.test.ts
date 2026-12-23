@@ -12,12 +12,12 @@ let online: Record<string, string | number>;
 let asked: string[];
 let kept: Map<string, Res>;
 let ask: (name: string, mode?: string) => Promise<Res>;
-/** How long the page takes to answer (ms). */
-let wait: number;
+/** How long something takes to answer (ms), if not at once. */
+let wait: Record<string, number>;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  online = {}; asked = []; kept = new Map(); wait = 0;
+  online = {}; asked = []; kept = new Map(); wait = {};
   const at = (r: { url: string } | string) => (typeof r === 'string' ? r : r.url);
   const cache = {
     match: async (r: { url: string } | string) => kept.get(at(r)),
@@ -32,7 +32,7 @@ beforeEach(() => {
     if (got === 'stuck') return new Promise(() => {});
     if (got === undefined) return Promise.reject(new TypeError('Failed to fetch'));
     const res = typeof got === 'number' ? file('an error page', got) : file(got);
-    return name || !wait ? Promise.resolve(res) : new Promise((ok) => setTimeout(() => ok(res), wait));
+    return wait[name] ? new Promise((ok) => setTimeout(() => ok(res), wait[name])) : Promise.resolve(res);
   };
   const on: Record<string, (e: unknown) => void> = {};
   const self = { addEventListener: (what: string, f: (e: unknown) => void) => { on[what] = f; }, registration: { scope: SITE }, skipWaiting: () => {}, clients: { claim: () => {} } };
@@ -40,7 +40,7 @@ beforeEach(() => {
   ask = async (name, mode = 'cors') => {
     let answer: Promise<Res> | undefined; const after: Promise<unknown>[] = [];
     on.fetch({ request: { method: 'GET', url: SITE + name, mode }, respondWith: (p: Promise<Res>) => { answer = p; }, waitUntil: (p: Promise<unknown>) => after.push(p) });
-    const late = vi.advanceTimersByTimeAsync(3000 + wait); // as long as a kept copy waits for the network, and the network's own answer
+    const late = vi.advanceTimersByTimeAsync(3000 + Math.max(0, ...Object.values(wait))); // as long as a kept copy waits for the network, and the network's own answer
     const res = await answer!;
     await late;
     if (online[name] !== 'stuck') await Promise.all(after);
@@ -101,10 +101,21 @@ describe('the offline copy (public/sw.js)', () => {
   it('a new version that answers too late: the kept one opens and still has its files; the new one is there, whole, next time', async () => {
     online = ONE;
     await ask('', 'navigate');
-    online = TWO; wait = 5000;
+    online = TWO; wait = { '': 5000 };
     expect(await (await ask('', 'navigate')).text()).toBe(ONE['']);
     expect(names()).toEqual([...new Set([...Object.keys(ONE), ...Object.keys(TWO)])].sort());
     expect(await kept.get(SITE)!.text()).toBe(TWO['']);
+  });
+
+  it.each([['its files', 'assets/DebtsPage-aaaaaaaa.js'], ['its page', '']])('opened again after an update while %s of the first are still arriving: what’s kept is one whole version', async (_, late) => {
+    wait = { [late]: 2000 };
+    online = { ...TWO, ...ONE };
+    const first = ask('', 'navigate');
+    if (!late) wait = {};
+    online = { ...ONE, ...TWO };
+    await Promise.all([first, ask('', 'navigate')]);
+    const page = await kept.get(SITE)!.text();
+    expect(names()).toEqual(Object.keys(page === ONE[''] ? ONE : TWO).sort());
   });
 
   it('a page that isn’t the app (a Wi-Fi sign-in page) doesn’t replace it', async () => {
