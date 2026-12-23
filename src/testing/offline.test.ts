@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { build, type Rollup } from 'vite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The app's offline copy (`public/sw.js`), run with a made-up browser around it: a cache, a network and its events.
@@ -8,7 +9,7 @@ const file = (text: string, status = 200) => ({ ok: status === 200, status, clon
 type Res = ReturnType<typeof file>;
 
 /** What the network has: a file, a status it answers with, or 'stuck' (it neither answers nor fails). Anything else: no connection. */
-let online: Record<string, string | number>;
+let online: Record<string, string | number | undefined>;
 let asked: string[];
 let kept: Map<string, Res>;
 let ask: (name: string, mode?: string) => Promise<Res>;
@@ -86,11 +87,11 @@ describe('the offline copy (public/sw.js)', () => {
     }
   });
 
-  it('a connection lost before all of a new version is here: the last one is still kept, whole', async () => {
+  it.each([['a connection lost', undefined], ['a file gone (another version is already live)', 404]])('%s before all of a new version is here: the last one is still kept, whole', async (_, status) => {
     online = ONE;
     await ask('', 'navigate');
     for (const file of ['assets/index-bbbbbbbb.js', 'assets/DebtsPage-bbbbbbbb.js']) {
-      online = Object.fromEntries(Object.entries(TWO).filter(([name]) => name !== file));
+      online = { ...TWO, [file]: status };
       expect(await (await ask('', 'navigate')).text()).toBe(TWO['']);
       expect(kept.get(SITE)).toBeDefined();
       expect(await kept.get(SITE)!.text()).toBe(ONE['']);
@@ -126,6 +127,18 @@ describe('the offline copy (public/sw.js)', () => {
     online = {};
     expect(await (await ask('', 'navigate')).text()).toBe(ONE['']);
   });
+
+  it('the real app: all its files are kept, and none is looked for that isn’t there, or no update would ever be kept', async () => {
+    vi.useRealTimers();
+    vi.stubEnv('NODE_ENV', 'production'); // as it's published
+    const { output } = await build({ logLevel: 'silent', build: { write: false } }) as Rollup.RollupOutput;
+    vi.unstubAllEnvs();
+    online = Object.fromEntries(output.map((f) => [f.fileName === 'index.html' ? '' : f.fileName, f.type === 'chunk' ? f.code : Buffer.from(f.source).toString()]));
+    vi.useFakeTimers();
+    await ask('', 'navigate');
+    expect(asked.filter((name) => online[name] === undefined), 'only looks like a built file’s name (BUILT in sw.js): change the text it’s in').toEqual([]);
+    expect(names()).toEqual(Object.keys(online).sort());
+  }, 120000);
 });
 
 it('nothing from another site holds up the first draw (index.html): the app stayed blank until the web font answered', () => {

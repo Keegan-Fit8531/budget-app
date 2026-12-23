@@ -29,7 +29,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(Promise.race([got, late]).catch(() => kept().then((r) => r || got)));
   // One at a time: opened twice, either side of an update, each would drop the other's files.
   const keep = () => {
-    if (page) keeping = keeping.then(() => keepVersion(e.request, page, slow)).catch(() => {});
+    const wasSlow = slow; // not once it's waited its turn
+    if (page) keeping = keeping.then(() => keepVersion(e.request, page, wasSlow)).catch(() => {});
     return keeping;
   };
   if (opening) e.waitUntil(got.then(keep, () => {}));
@@ -47,7 +48,7 @@ const isBuilt = (url) => {
  * Keep the version just opened: every file its page reaches (and what those load, a few levels down), even those not asked
  * for yet, as the app may be locked or closed before it asks. Then the page itself, then forget the files only older
  * versions used, so the offline copy doesn't grow with every update. In that order, so what's kept is always one whole
- * version: when the connection goes half way, that's still the last one.
+ * version: when the connection goes half way, or a file is gone (another version is already live), that's still the last one.
  * `slow`: the kept page opened instead, so the files it uses stay until next time.
  */
 async function keepVersion(request, page, slow) {
@@ -64,8 +65,7 @@ async function keepVersion(request, page, slow) {
     let res = await cache.match(url);
     if (!res) {
       res = await fetch(url); // No connection: this stops here.
-      if (!res.ok && named.includes(name)) return;
-      if (!res.ok) continue; // Not a file after all: only a name that looks like one.
+      if (!res.ok) return;
       await cache.put(url, res.clone());
     }
     for (const more of (await res.text()).match(BUILT) || []) if (!keep.has(more)) { keep.add(more); todo.push(more); }

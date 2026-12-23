@@ -77,7 +77,8 @@
   /** Where each thing in `root` sits, its size, colours and type, and a drawing's lines: a change of layout shows here. */
   function look(root) {
     const at = root.getBoundingClientRect();
-    const n = (x) => Math.round(x * 2) / 2;
+    // (A hair more, so a size halfway between two steps, like an icon's 8.75, always rounds the same way.)
+    const n = (x) => Math.round(x * 2 + 0.01) / 2;
     return [...root.querySelectorAll('*')].filter(shown).map((el) => {
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
       const drawn = el.namespaceURI?.endsWith('svg') ? DRAWN.flatMap((a) => (el.getAttribute(a) ? [`${a}=${el.getAttribute(a)}`] : [])) : [];

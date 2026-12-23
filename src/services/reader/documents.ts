@@ -115,9 +115,9 @@ async function readImageText(file: File, onProgress?: (fraction: number) => void
   const worker = await createWorker('eng', 1, {
     workerPath: `${base}worker.min.js`, corePath: base.replace(/\/$/, ''), langPath: base.replace(/\/$/, ''),
     logger: (m: { status: string; progress: number }) => { if (m.status === 'recognizing text') onProgress?.(m.progress); },
-  }).catch((e) => {
-    // Its files are downloaded the first time it's used: with no connection, it isn't the photo that's the trouble.
-    throw navigator.onLine ? e : new ReaderError('offline');
+  }).catch(() => {
+    // Its files are downloaded the first time it's used, and they didn't come: it isn't the photo that's the trouble.
+    throw new ReaderError(navigator.onLine ? 'app_updated' : 'offline');
   });
   try {
     return (await worker.recognize(file)).data.text;
