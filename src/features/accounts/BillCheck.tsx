@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtShort, todayISO } from '../../core/dates';
 import { cash, parseMoney } from '../../core/money';
-import { SYNCED } from '../../services/bank/BankCard';
 import { ItemModal } from '../../shared/ItemModal';
+import { QuestionsButton, useOpensForNew, YourAnswers } from '../../shared/Questions';
 import { useBudget } from '../../state/store';
 import { Icon } from '../../ui/Icon';
 import { Modal, ModalFoot } from '../../ui/components';
@@ -15,34 +15,11 @@ import { answeredChecks, billChecks, type Ask, type BillCheck, type CheckKind } 
 
 const ICON: Record<CheckKind, string> = { day: 'calendar', amount: 'receipt', move: 'transfer', late: 'alert', held: 'card' };
 
-/** Check keys already shown in a pop-up on this device, so it only opens by itself for new ones. */
-const SEEN_KEY = 'paydays.billcheck.seen';
-const readSeen = (): Set<string> => {
-  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]') as string[]); } catch { return new Set(); }
-};
-const writeSeen = (keys: Iterable<string>) => {
-  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...keys].slice(-300))); } catch { /* private window: it just asks again */ }
-};
-
 /** The checks now, and whether the pop-up is open. Opens by itself after a bank sync (or on arrival) when there's something new. */
 export function useBillCheck(): { checks: BillCheck[]; open: boolean; setOpen: (v: boolean) => void } {
   const { budget } = useBudget();
   const checks = useMemo(() => billChecks(budget, todayISO()), [budget]);
-  const [open, setOpen] = useState(false);
-  const [synced, setSynced] = useState(0);
-  useEffect(() => {
-    const on = () => setSynced((n) => n + 1);
-    window.addEventListener(SYNCED, on);
-    return () => window.removeEventListener(SYNCED, on);
-  }, []);
-  const fresh = checks.filter((c) => !readSeen().has(c.key)).map((c) => c.key).join();
-  useEffect(() => {
-    if (fresh) setOpen(true);
-  }, [fresh, synced]);
-  useEffect(() => {
-    if (open) writeSeen(new Set([...readSeen(), ...checks.map((c) => c.key)]));
-  }, [open, checks]);
-  return { checks, open, setOpen };
+  return { checks, ...useOpensForNew('paydays.billcheck.seen', checks) };
 }
 
 /** "Weekly allowance card: 19 Oct $83 · 19 Nov $83": where it was paid said once when it's always the same place. */
@@ -57,12 +34,7 @@ function seenLine(c: BillCheck, home: string): string {
 export function BillCheckButton({ count, onClick }: { count: number; onClick: () => void }) {
   const { budget } = useBudget();
   const answers = useMemo(() => answeredChecks(budget, todayISO()).length, [budget]);
-  if (!count && !answers) return null;
-  return (
-    <button className="btn" onClick={onClick} aria-label={count ? `Bill check: ${count} to look at` : 'Bill check: your answers'}>
-      <Icon name="receipt" size={16} /> Bill check {count > 0 && <span className="pill">{count}</span>}
-    </button>
-  );
+  return <QuestionsButton name="Bill check" icon="receipt" count={count} answers={answers} onClick={onClick} />;
 }
 
 /** "No, Misc bills paid it": how much, before it's saved. */
@@ -140,22 +112,7 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
               </div>
             </section>
           ))}
-          {answers.length > 0 && (
-            <section className="stack gap-8">
-              <h3 className="h3">Your answers</h3>
-              <div className="check-list">
-                {answers.map((a) => (
-                  <div className="ask-row" key={a.key}>
-                    <span className="check-icon"><Icon name="check" size={16} /></span>
-                    <div className="row gap-6 min0" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span className="small min0">{a.title}</span>
-                      <button className="btn small ghost" onClick={() => undo(a.key)}>Undo</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          <YourAnswers answers={answers.map((a) => ({ ...a, undo: () => undo(a.key) }))} />
           <ModalFoot>
             <button className="btn" onClick={close}>{checks.length ? 'Later' : 'Close'}</button>
           </ModalFoot>

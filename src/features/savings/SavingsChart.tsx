@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { columnPath, Crosshair, GridLines, niceMax, TipRow, useWidth } from '../../ui/chart';
 import { Disclosure } from '../../ui/components';
 import { tone } from '../../core/colors';
 import { monthName, todayISO } from '../../core/dates';
@@ -11,34 +12,12 @@ import type { Budget, SavingsGoal } from '../../core/types';
 
 interface Point { period: Period; label: string; balance: number; added: number; paidOut: number }
 
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(640);
-  useEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
-
-function niceMax(v: number): number {
-  if (v <= 0) return 100000;
-  const d = v / 100;
-  const pow = 10 ** Math.floor(Math.log10(d));
-  const step = [1, 2, 2.5, 5, 10].find((m) => m * pow * 4 >= d) ?? 10;
-  return step * pow * 4 * 100;
-}
-const axisMoney = (c: number) => {
-  const d = c / 100;
-  return d >= 10000 ? `$${Math.round(d / 1000)}K` : `$${d.toLocaleString('en-NZ', { maximumFractionDigits: 0 })}`;
-};
-
 const RANGES = [{ n: 12, label: '1 year' }, { n: 24, label: '2 years' }, { n: 36, label: '3 years' }, { n: 60, label: '5 years' }];
 
-/** Projected savings balance per pay (with what goes in each pay), against the goal's target and date. */
-/** `goals`: the ones to chart (not KiwiSaver). `budget` is the store's own, so the engine's caches for it are used. */
+/**
+ * Projected savings balance per pay (with what goes in each pay), against the goal's target and date.
+ * `goals`: the ones to chart (not KiwiSaver). `budget` is the store's own, so the engine's caches for it are used.
+ */
 export function SavingsChart({ budget, goals }: { budget: Budget; goals: SavingsGoal[] }) {
   const today = todayISO();
   const [sel, setSel] = useState('all');
@@ -139,18 +118,8 @@ export function SavingsChart({ budget, goals }: { budget: Budget; goals: Savings
         <svg width={width} height={H} role="img" aria-label={`${summary} Use the left and right arrow keys to read each pay.`}
           tabIndex={0} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
           style={{ display: 'block', touchAction: 'pan-y', outline: 'none' }}>
-          {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-            <g key={`b${t}`}>
-              <line x1={padL} x2={padL + innerW} y1={yB(maxBal * t)} y2={yB(maxBal * t)} stroke="var(--line)" strokeWidth="1" />
-              <text x={padL - 8} y={yB(maxBal * t) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{axisMoney(maxBal * t)}</text>
-            </g>
-          ))}
-          {[0, 0.5, 1].map((t) => (
-            <g key={`a${t}`}>
-              <line x1={padL} x2={padL + innerW} y1={yA(maxAdd * t)} y2={yA(maxAdd * t)} stroke="var(--line)" strokeWidth="1" />
-              <text x={padL - 8} y={yA(maxAdd * t) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{axisMoney(maxAdd * t)}</text>
-            </g>
-          ))}
+          <GridLines at={[0, 0.25, 0.5, 0.75, 1]} max={maxBal} y={yB} left={padL} width={innerW} />
+          <GridLines at={[0, 0.5, 1]} max={maxAdd} y={yA} left={padL} width={innerW} />
           <line x1={0} x2={width} y1={topH + 14} y2={topH + 14} stroke="var(--line)" strokeWidth="1" />
           <text x={0} y={barTop - 14} fontSize="13" fontWeight="700" fill="var(--ink)">Added each pay</text>
 
@@ -172,30 +141,21 @@ export function SavingsChart({ budget, goals }: { budget: Budget; goals: Savings
           {reachedI >= 0 && <circle cx={x(reachedI)} cy={yB(points[reachedI].balance)} r="5" fill={color} stroke="var(--card)" strokeWidth="2" />}
           {hover !== null && <circle cx={x(hover)} cy={yB(points[hover].balance)} r="4.5" fill="var(--card)" stroke={color} strokeWidth="2" />}
 
-          {points.map((p, i) => {
-            if (p.added <= 0) return null;
-            const top = yA(p.added), bh = barTop + barH - top, r = Math.min(4, bh), x0 = x(i) - barW / 2;
-            return <path key={`c${i}`} fill={color} opacity={hover === null || hover === i ? 0.7 : 0.35}
-              d={`M${x0},${barTop + barH}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + barW - r}Q${x0 + barW},${top} ${x0 + barW},${top + r}V${barTop + barH}Z`} />;
-          })}
+          {points.map((p, i) => p.added > 0 && (
+            <path key={`c${i}`} fill={color} opacity={hover === null || hover === i ? 0.7 : 0.35} d={columnPath(x(i), barW, yA(p.added), barTop + barH)} />
+          ))}
 
           {points.map((p, i) => (i % labelEvery === 0 ? (
             <text key={`x${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)">{p.label}</text>
           ) : null))}
-          {hover !== null && <><line x1={x(hover)} x2={x(hover)} y1={6} y2={topH} stroke="var(--ink)" strokeWidth="1" opacity="0.35" /><line x1={x(hover)} x2={x(hover)} y1={barTop} y2={barTop + barH} stroke="var(--ink)" strokeWidth="1" opacity="0.35" /></>}
+          {hover !== null && <Crosshair x={x(hover)} parts={[[6, topH], [barTop, barTop + barH]]} />}
         </svg>
 
         {h && (
           <div role="status" className="pop-card" style={{ position: 'absolute', top: 8, left: Math.min(Math.max(0, x(hover!) + 12), width - 200), width: 188 }}>
             <span className="muted">{monthName(h.period.start)} {h.period.start.slice(0, 4)} pay</span>
-            <span className="row gap-8">
-              <svg width="14" height="10" aria-hidden="true"><line x1="0" y1="5" x2="14" y2="5" stroke={color} strokeWidth="2" strokeLinecap="round" /></svg>
-              <b>{cash(h.balance)}</b><span className="muted">saved</span>
-            </span>
-            <span className="row gap-8">
-              <svg width="14" height="10" aria-hidden="true"><rect y="1" width="10" height="8" rx="2" fill={color} opacity="0.7" /></svg>
-              <b>{cash(h.added)}</b><span className="muted">added this pay</span>
-            </span>
+            <TipRow color={color} value={h.balance} label="saved" />
+            <TipRow color={color} bar value={h.added} label="added this pay" />
             {target !== undefined && <span className="muted">{h.balance >= target ? 'Target reached' : `${cash(target - h.balance)} to go`}</span>}
           </div>
         )}

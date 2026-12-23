@@ -7,7 +7,7 @@ import { useBudget } from '../../state/store';
 import type { GoalGift, SavingsGoal } from '../../core/types';
 import { Icon } from '../../ui/Icon';
 import { GiftModal, PersonModal, SplitModal } from './GiftModals';
-import { NEW, saveGift, personLabel, colorFor } from './logic/gifts';
+import { NEW_PERSON, saveGift, personLabel, colorFor } from './logic/gifts';
 
 /** One-off deposit into a goal (on the card, and again under Money in and out). */
 export function AddMoneyButton({ goal }: { goal: SavingsGoal }) {
@@ -115,14 +115,14 @@ export function PersonPicker({ goal, value, onChange, label }: { goal: SavingsGo
   return (
     <>
       <label className="field">{label}
-        <select value={value.startsWith(NEW) ? NEW : value} onChange={(e) => onChange(e.target.value === NEW ? `${NEW}${custom}` : e.target.value)}>
+        <select value={value.startsWith(NEW_PERSON) ? NEW_PERSON : value} onChange={(e) => onChange(e.target.value === NEW_PERSON ? `${NEW_PERSON}${custom}` : e.target.value)}>
           {people.map((p) => <option key={p} value={p}>{personLabel(p)}</option>)}
-          <option value={NEW}>+ New person…</option>
+          <option value={NEW_PERSON}>+ New person…</option>
         </select>
       </label>
-      {value.startsWith(NEW) && (
+      {value.startsWith(NEW_PERSON) && (
         <label className="field">Their name
-          <input autoFocus value={custom} placeholder="Mum and Dad" onChange={(e) => { setCustom(e.target.value); onChange(`${NEW}${e.target.value}`); }} />
+          <input autoFocus value={custom} placeholder="Mum and Dad" onChange={(e) => { setCustom(e.target.value); onChange(`${NEW_PERSON}${e.target.value}`); }} />
         </label>
       )}
     </>

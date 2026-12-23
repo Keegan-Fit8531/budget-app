@@ -126,9 +126,9 @@ export function balanceToday(b: Budget, accountId: string, today: ISODate = toda
 
 export interface PeriodForecast { period: Period; deposit: Cents; out: Cents; end: Cents | undefined }
 
-/** Balance forecast for `count` pay periods starting with the one containing `today`. */
 const sub = (a: Cents | undefined, c: Cents) => (a === undefined ? undefined : a - c);
 
+/** Balance forecast for `count` pay periods starting with the one containing `today`. */
 export function forecastBalances(b: Budget, accountId: string, count: number, today: ISODate = todayISO()): PeriodForecast[] {
   const entry = b.balances?.[accountId];
   const pending = !!entry && depositPending(b, accountId, entry, today);

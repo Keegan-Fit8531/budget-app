@@ -1,4 +1,4 @@
-import { toDate, toISO, type ISODate } from '../../../core/dates';
+import { isDay, type ISODate } from '../../../core/dates';
 import type { Budget, Cents, Debt } from '../../../core/types';
 import type { Fig } from '../types';
 import { MAX_CENTS, type DraftFig } from './draft';
@@ -19,10 +19,7 @@ export function toCents(s: string | undefined): { cents: Cents; credit: boolean 
 /** A real YYYY-MM-DD date between 2000 and 2100, or undefined. */
 export function validDate(s: string | undefined): ISODate | undefined {
   const t = (s ?? '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return undefined;
-  const y = Number(t.slice(0, 4));
-  if (y < 2000 || y > 2100) return undefined;
-  return toISO(toDate(t)) === t ? t : undefined;
+  return isDay(t) && t >= '2000' && t < '2101' ? t : undefined;
 }
 
 export const fig = (f: Fig | undefined): DraftFig => ({ value: f?.amount ?? '', label: f?.label });

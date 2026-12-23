@@ -8,8 +8,8 @@ import { todayISO, type ISODate } from '../../../core/dates';
 import { changeSaved } from './goalcosts';
 import type { Budget, GoalGift, SavingsGoal } from '../../../core/types';
 
+/** "+ New person…" in a list of people; the name typed for them follows it ("__newMum"). */
 export const NEW_PERSON = '__new';
-export const NEW = NEW_PERSON;
 export const signed = (x?: GoalGift) => (!x || !x.received ? 0 : x.out ? -x.amount : x.amount);
 
 /** Add or change money in/out; received money goes straight into (or out of) the saved balance (`changeSaved`). */
@@ -47,10 +47,4 @@ export function savedSlices(budget: Budget, goal: SavingsGoal, target = goal.tar
     ...(unassigned > 0 ? [{ label: 'Not assigned', value: unassigned, color: colorFor(goal, UNASSIGNED) }] : []),
     ...(target && target > covered ? [{ label: 'To go', value: target - covered, color: 'var(--soft)' }] : []),
   ];
-}
-
-/** What the middle of the saved pie says: the balance, or everyone's total when that's bigger (costs already spent). */
-export function savedCentre(budget: Budget, goal: SavingsGoal): { amount: number; label: string } {
-  const named = contributions(budget, goal).filter((p) => p.person !== UNASSIGNED).reduce((t, p) => t + Math.max(0, p.total), 0);
-  return named > goal.balance ? { amount: named, label: 'put in' } : { amount: goal.balance, label: 'saved' };
 }

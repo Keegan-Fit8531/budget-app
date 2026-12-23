@@ -7,11 +7,6 @@ import { type PerPay, last, debtSchedules } from './schedule';
 
 export interface Applied { planId: string; planName: string; date: ISODate; amount: Cents; cleared: boolean }
 
-/**
- * Apply a payment to a debt, paying off what's due soonest first (across all its plans).
- * Changes `debt` in place and returns what each part of the payment went to. Anything left over
- * (paying more than is scheduled) reduces an entered balance only.
- */
 /** What's wrong with a payment typed in (empty if fine): nothing, or more than is owed (up to $1 over is let through, for rounding). */
 export function paymentError(amount: Cents | null, owedNow: Cents, owedText: string): string {
   if (amount === null || amount <= 0) return 'Enter how much you paid.';
@@ -24,6 +19,11 @@ export function rememberPaid(debt: Debt, log: PaidPayment[]): void {
   debt.paid = [...(debt.paid ?? []), ...log].sort((a, b) => a.date.localeCompare(b.date)).slice(-PAID_KEPT);
 }
 
+/**
+ * Apply a payment to a debt, paying off what's due soonest first (across all its plans).
+ * Changes `debt` in place and returns what each part of the payment went to. Anything left over
+ * (paying more than is scheduled) reduces an entered balance only.
+ */
 export function applyPayment(debt: Debt, amount: Cents, s: Settings, date: ISODate): { applied: Applied[]; leftover: Cents } {
   if (debt.rules === 'gem') return gemApply(debt, amount, s, date);
   // Paid on a payday: that's the payday's own payment, so the next one planned is the payday after

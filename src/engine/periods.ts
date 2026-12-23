@@ -70,7 +70,7 @@ export function budgetPeriod(b: Pick<Budget, 'settings'>, today: ISODate): Perio
 }
 
 /**
- * The budget's first pay: the first payday on or after the budget start . With no
+ * The budget's first pay: the first payday on or after the budget start. With no
  * balance entered, every projection starts here, from what the pay before it left, so the numbers stay
  * put as days pass (they don't restart when payday arrives). No start date: the next pay after today.
  */

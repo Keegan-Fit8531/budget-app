@@ -56,25 +56,6 @@ export function Donut({ slices, size = 200, children }: { slices: Slice[]; size?
   );
 }
 
-/** Each slice's name and share; with `amounts`, its amount too (largest first, so the big ones are read first). */
-export function Legend({ slices, amounts }: { slices: Slice[]; amounts?: boolean }) {
-  const total = slices.reduce((s, x) => s + Math.max(0, x.value), 0) || 1;
-  const shown = slices.filter((s) => s.value > 0);
-  if (amounts) shown.sort((a, b) => b.value - a.value);
-  return (
-    <div className="legend">
-      {shown.map((s) => (
-        <div key={s.label} className="legend-row">
-          <Dot color={s.color} />
-          <span className="grow clip">{s.label}</span>
-          {amounts && <span className="num muted">{cash(s.value, { whole: true })}</span>}
-          <b className="num pct">{Math.round((s.value / total) * 100)}%</b>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /**
  * A ranked list for many items (e.g. every account): name, amount and share, each with its own
  * thin bar. Easier to read than a ring with a dozen slices, and the colour is only a mark.

@@ -7,7 +7,8 @@ import { newId, useBudget } from '../../state/store';
 import type { Account } from '../../core/types';
 import { AccountPayday } from './Deposits';
 import { OneOffCostForm } from './AccountHistory';
-import { Modal, ModalFoot } from '../../ui/components';
+import { ModalFoot } from '../../ui/components';
+import { TabsModal } from '../../ui/TabsModal';
 
 export type AccountTab = 'balance' | 'cost' | 'payday';
 
@@ -26,23 +27,15 @@ export function AccountEditModal({ account: a, tab: first = 'balance', onClose }
     { id: 'payday', label: 'Payday split' },
   ];
   return (
-    // One size for every tab, and pinned to the top, so switching tabs doesn't move or resize the pop-up.
-    <Modal title={a.name} width={680} className="pinned" onClose={onClose}>
+    <TabsModal title={a.name} width={680} tabs={tabs} tab={tab} onTab={setTab} onClose={onClose}>
       {(close) => (
         <>
-          <div className="modal-tabs">
-            <div className="seg fill" role="tablist" aria-label={`${a.name}: what to change`}>
-              {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
-            </div>
-          </div>
-          <div role="tabpanel" className="stack gap-16">
-            {tab === 'balance' && <BalanceForm account={a} onDone={close} />}
-            {tab === 'cost' && <OneOffCostForm account={a} onDone={close} />}
-            {tab === 'payday' && <AccountPayday account={a} />}
-          </div>
+          {tab === 'balance' && <BalanceForm account={a} onDone={close} />}
+          {tab === 'cost' && <OneOffCostForm account={a} onDone={close} />}
+          {tab === 'payday' && <AccountPayday account={a} />}
         </>
       )}
-    </Modal>
+    </TabsModal>
   );
 }
 

@@ -68,7 +68,7 @@ export function AddMenu({ render }: { render: (open: () => void) => React.ReactN
       )}
       {adding === 'cost' && <ItemModal onClose={close} />}
       {adding === 'goal' && <GoalModal onClose={close} />}
-      {adding === 'debt' && <DebtModal onClose={close} onDelete={close} />}
+      {adding === 'debt' && <DebtModal onClose={close} />}
       {adding === 'pay' && <PayAnyDebt onClose={close} />}
       {jobs && (
         // Outside the page's own error boundary, so it has its own: a failure here mustn't blank the app.

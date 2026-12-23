@@ -1,6 +1,6 @@
 import { addDays, isDay, type ISODate } from '../../core/dates';
 import type { DateRange } from '../../core/types';
-import { modelOf, readReaderConfig } from './config';
+import { asker } from './ask';
 import { ReaderError } from './errors';
 
 // ---------------------------------------------------------------------------------------------
@@ -96,17 +96,12 @@ export function withTimetable(existing: DateRange[], t: Timetable, oldEnd?: ISOD
 
 /** Read a timetable photo or PDF with Gemini (the key from Settings → Reading documents). Throws a ReaderError when it can't. */
 export async function readTimetable(file: File, fetchImpl?: typeof fetch): Promise<Timetable> {
-  const conf = readReaderConfig();
-  if (!conf) throw new ReaderError('no_key');
-  // Loaded only now, so the reader's code stays out of the app's first load (as job.ts does).
-  const [{ call }, { prepareFile }] = await Promise.all([import('./gemini'), import('./prepare')]);
+  const [ask, { prepareFile }] = await Promise.all([asker(fetchImpl), import('./prepare')]);
   const f = await prepareFile(file);
-  const r = await call({ key: conf.key, model: modelOf(conf) }, {
-    systemInstruction: { parts: [{ text: TIMETABLE_INSTRUCTIONS }] },
-    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: f.mimeType, data: f.base64 } }, { text: 'The term dates in this timetable.' }] }],
-    generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: SCHEMA } }, maxOutputTokens: 4096 },
-  }, fetchImpl);
-  const t = parseTimetable(r.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join(''));
+  const t = parseTimetable(await ask({
+    instructions: TIMETABLE_INSTRUCTIONS, schema: SCHEMA, maxOutputTokens: 4096,
+    parts: [{ inlineData: { mimeType: f.mimeType, data: f.base64 } }, { text: 'The term dates in this timetable.' }],
+  }));
   if (!t.terms.length && !t.holidays.length) throw new ReaderError('unusable', { detail: 'No term dates found in that.' });
   return t;
 }

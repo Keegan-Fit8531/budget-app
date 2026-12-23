@@ -28,6 +28,12 @@ export function depositFor(b: Budget, accountId: string, p: Period, today: ISODa
   return liveDepositFor(b, accountId, p, today, opts);
 }
 
+/** A savings account whose goals have all passed their target date (e.g. after the wedding) gets nothing more. */
+function goalsPast(b: Budget, accountId: string, p: Period): boolean {
+  const goals = (b.savings ?? []).filter((g) => g.accountId === accountId);
+  return goals.length > 0 && goals.every((g) => !!g.targetDate && g.targetDate <= p.start);
+}
+
 /** Live (unfrozen) deposit amount — used to build the freeze snapshot and for unlocked pays. */
 export function liveDepositFor(b: Budget, accountId: string, p: Period, today: ISODate, opts: { usual?: boolean } = {}): Cents {
   // Debt card whose money is held elsewhere (e.g. Gem → Misc bills): always show this pay's send amount
@@ -39,9 +45,7 @@ export function liveDepositFor(b: Budget, accountId: string, p: Period, today: I
   // A pay before the budget started (already split): what it actually sent.
   const sentEarlier = sentBeforeBudget(b, accountId, p);
   if (sentEarlier !== undefined) return sentEarlier;
-  // A savings account whose goals have all passed their target date (e.g. after the wedding) gets nothing more.
-  const goals = (b.savings ?? []).filter((g) => g.accountId === accountId);
-  if (goals.length && goals.every((g) => g.targetDate && g.targetDate <= p.start)) return 0;
+  if (goalsPast(b, accountId, p)) return 0;
   const line = b.split.find((l) => l.accountId === accountId);
   const mode = modeOf(line);
   if (mode === 'exact') return topsUp(b, accountId) ? exactTopUp(b, accountId, p, today) : exactNeed(b, accountId, p);
@@ -72,13 +76,8 @@ export function depositSansBalance(b: Budget, accountId: string, p: Period, toda
   const override = b.overrides?.[p.start]?.[accountId];
   if (override !== undefined) return override;
   const start = b.settings.budgetStart;
-  if (start && p.start < start) {
-    const line = b.split.find((l) => l.accountId === accountId);
-    const acc = b.accounts.find((a) => a.id === accountId);
-    return acc?.kind === 'bank' && line && line.amount > 0 ? line.amount : 0;
-  }
-  const goals = (b.savings ?? []).filter((g) => g.accountId === accountId);
-  if (goals.length && goals.every((g) => g.targetDate && g.targetDate <= p.start)) return 0;
+  if (start && p.start < start) return sentBeforeBudget(b, accountId, p) ?? 0;
+  if (goalsPast(b, accountId, p)) return 0;
   const line = b.split.find((l) => l.accountId === accountId);
   const mode = modeOf(line);
   if (mode === 'exact') return exactNeed(b, accountId, p);

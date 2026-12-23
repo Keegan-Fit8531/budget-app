@@ -8,7 +8,7 @@ import { statementEarned, statementIn } from '../../../features/savings/logic/ki
 import type { Budget, Cents, Debt, DebtPlan, KiwiReading, KiwiStatement } from '../../../core/types';
 import {
   NEW_GOAL, NOT_MINE, ENDS_SLACK_DAYS, type DraftFig, type DraftPlanRow, type DraftOrder, type Draft,
-  type KiwiFigure, type Issue, type Review,
+  issueList, type KiwiFigure, type Review,
 } from './draft';
 import { toCents, validDate, sameName, ordersOnly } from './figures';
 import { reviewStatement, reviewAfterpay } from './statement';
@@ -101,9 +101,7 @@ export function review(d: Draft, b: Budget, today: ISODate): Review {
 }
 
 function reviewKiwiSaver(d: Draft, b: Budget, today: ISODate): Review {
-  const issues: Issue[] = [];
-  const block = (text: string) => issues.push({ level: 'block', text });
-  const note = (text: string) => issues.push({ level: 'note', text });
+  const { issues, block, note, blocked } = issueList();
   const k = d.kiwisaver;
   const NAMES: Record<KiwiFigure, string> = {
     balance: 'balance', opening: 'opening value', employee: 'employee contributions', employer: 'employer contributions', government: 'government contribution',
@@ -135,7 +133,7 @@ function reviewKiwiSaver(d: Draft, b: Budget, today: ISODate): Review {
     if (c === null) block(`Check ${name}’s value: it should look like 1,240.50.`);
     else if (c) funds[name] = (funds[name] ?? 0) + c.cents;
   }
-  if (issues.some((i) => i.level === 'block') || balance === undefined || !date) return { proposal: null, issues, ignored: [] };
+  if (blocked() || balance === undefined || !date) return { proposal: null, issues, ignored: [] };
 
   const sum = Object.values(funds).reduce((t, v) => t + v, 0);
   if (Object.keys(funds).length && Math.abs(sum - balance) > 100) note(`The funds add up to ${cash(sum)}, not the ${cash(balance)} balance. They’re kept as each fund’s share of it.`);
@@ -164,9 +162,7 @@ function reviewKiwiSaver(d: Draft, b: Budget, today: ISODate): Review {
 }
 
 function reviewPayslip(d: Draft, b: Budget, today: ISODate): Review {
-  const issues: Issue[] = [];
-  const block = (text: string) => issues.push({ level: 'block', text });
-  const note = (text: string) => issues.push({ level: 'note', text });
+  const { issues, block, note, blocked } = issueList();
   const p = d.payslip;
   const amount = (f: DraftFig, name: string): Cents | undefined => {
     const c = toCents(f.value);
@@ -185,7 +181,7 @@ function reviewPayslip(d: Draft, b: Budget, today: ISODate): Review {
   const studentLoan = amount(p.studentLoan, 'student loan');
   const kiwisaver = amount(p.kiwisaver, 'KiwiSaver');
   const employerKiwisaver = amount(p.employerKiwisaver, 'employer KiwiSaver');
-  if (issues.some((i) => i.level === 'block') || !payDay || net === undefined) return { proposal: null, issues, ignored: [] };
+  if (blocked() || !payDay || net === undefined) return { proposal: null, issues, ignored: [] };
 
   // Cross-check: net should be gross less the deductions (other deductions can explain a gap).
   const g = gross ?? taxableGross;

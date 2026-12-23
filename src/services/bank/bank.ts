@@ -7,7 +7,7 @@ import { isKiwiSaver, recordReading } from '../../features/savings/logic/kiwisav
 import { applyProposal, applyStatement } from '../reader/apply';
 import { newTransactions } from '../reader/check/transactions';
 import type { BankConfig } from './bankConfig';
-import { nextColor } from '../../core/colors';
+import { addAccountFor } from '../../engine/newAccount';
 import { debtLinked, debtNamed, recordCardPayments, type SeenPayment } from './cardPayments';
 import { syncCardPlans } from '../../features/debts/logic/gem/cardPlans';
 import { cardOwed } from './cardOwed';
@@ -111,11 +111,10 @@ const bankDay = (acc: BankAccount, today: ISODate): ISODate => {
 
 /** A new savings goal (with its own account, sent nothing from pay) for a bank account, e.g. KiwiSaver. Returns its link. */
 export function addGoalFor(b: Budget, acc: BankAccount, id: string, accountId: string, today: ISODate = todayISO()): string {
-  const groupId = b.groups.find((g) => g.id === 'savings')?.id ?? b.groups.find((g) => g.bucket === 'savings')?.id ?? b.groups[0]?.id ?? '';
   const kiwi = /kiwi ?saver/i.test(`${acc.name} ${acc.type}`) || acc.type === 'KIWISAVER';
   const name = kiwi ? 'KiwiSaver' : acc.name;
   const balance = Math.round((acc.balance ?? 0) * 100);
-  b.accounts.push({ id: accountId, name, kind: 'bank', color: nextColor(b.accounts.map((x) => x.color)), groupId });
+  addAccountFor(b, 'savings', accountId, name);
   // KiwiSaver comes out of your salary, so payday never sends it anything.
   if (!kiwi) b.split.push({ accountId, amount: 0 });
   b.savings = [...(b.savings ?? []), {

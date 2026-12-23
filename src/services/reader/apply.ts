@@ -1,10 +1,11 @@
-import { nextColor } from '../../core/colors';
 import { fmtDay, fmtShort, fmtSpan, monthName, type ISODate } from '../../core/dates';
 import { applyPayment, fitPlansToBalance, settleDue } from '../../features/debts/logic/payments';
-import { debtPay, exactForFirstPlan, owed } from '../../features/debts/logic/amounts';
+import { debtPay, exactForFirstPlan, owed, recordHistory } from '../../features/debts/logic/amounts';
+import { addDebt } from '../../features/debts/logic/debtForm';
 import { planEnds } from '../../features/debts/logic/gem/gem';
 import { recordPayslip } from './documents';
 import { pendingPlans } from '../../features/debts/logic/gem/cardPlans';
+import { addAccountFor } from '../../engine/newAccount';
 import { paydayFor, recordPayday } from '../../engine/periods';
 import { planFor } from '../../engine/plan';
 import { cash } from '../../core/money';
@@ -44,7 +45,7 @@ function applyProposalInner(b: Budget, p: Proposal, today: ISODate): Budget {
     return b;
   }
   if (p.kind === 'statement') {
-    if (p.newDebt) addDebt(b, p.debtId, p.newDebt.name);
+    if (p.newDebt && !(b.debts ?? []).some((d) => d.id === p.debtId)) addDebt(b, p.debtId, { name: p.newDebt.name, kind: 'card' });
     // A card app's current balance (today's) leaves out purchases still pending, as the bank's does: those
     // the bank connection has seen are owed too, and their plans aren't brought down.
     const was = (b.debts ?? []).find((d) => d.id === p.debtId);
@@ -98,14 +99,18 @@ function applyBalances(b: Budget, p: Extract<Proposal, { kind: 'balances' }>): v
   }
 }
 
-/** A debt that isn't set up yet: added with its own payday account, paid from the split like any other. */
-function addDebt(b: Budget, id: string, name: string): void {
-  if ((b.debts ?? []).some((d) => d.id === id)) return;
-  b.debts = b.debts ?? [];
-  const groupId = b.groups.find((g) => g.id === 'debt')?.id ?? b.groups.find((g) => g.bucket === 'savings')?.id ?? b.groups[0]?.id ?? '';
-  b.accounts.push({ id, name, kind: 'external', color: nextColor(b.accounts.map((x) => x.color)), groupId });
-  b.split.push({ accountId: id, amount: 0, mode: 'exact' });
-  b.debts.push({ id, name, kind: 'card', accountId: id, plans: [] });
+/** A KiwiSaver statement: its balances go into the goal's history (a new goal if it's the first). Payday never sends KiwiSaver anything. */
+export function applyKiwiSaver(b: Budget, p: Extract<Proposal, { kind: 'kiwisaver' }>): void {
+  b.savings = b.savings ?? [];
+  let goal = b.savings.find((g) => g.id === p.goalId);
+  if (!goal && p.newGoal) {
+    addAccountFor(b, 'savings', p.newGoal.accountId, 'KiwiSaver');
+    const first = p.readings[0];
+    goal = { id: p.goalId, name: 'KiwiSaver', accountId: p.newGoal.accountId, balance: first.balance, asOf: first.date, kiwisaver: true, ...(p.newGoal.note ? { note: p.newGoal.note } : {}) };
+    b.savings.push(goal);
+  }
+  if (!goal) return;
+  for (const r of p.readings) recordReading(goal, structuredClone(r));
 }
 
 const belongsTo = (x: PaidPayment, plan: { id: string; name: string }) => (x.planId ? x.planId === plan.id : x.name === plan.name);
@@ -117,21 +122,6 @@ const belongsTo = (x: PaidPayment, plan: { id: string; name: string }) => (x.pla
  * Plans with exact instalments (Afterpay) can't be put back, so their payments are kept as they are,
  * as are payments to plans that have since been paid off and removed.
  */
-/** A KiwiSaver statement: its balances go into the goal's history (a new goal if it's the first). Payday never sends KiwiSaver anything. */
-export function applyKiwiSaver(b: Budget, p: Extract<Proposal, { kind: 'kiwisaver' }>): void {
-  b.savings = b.savings ?? [];
-  let goal = b.savings.find((g) => g.id === p.goalId);
-  if (!goal && p.newGoal) {
-    const groupId = b.groups.find((g) => g.id === 'savings')?.id ?? b.groups.find((g) => g.bucket === 'savings')?.id ?? b.groups[0]?.id ?? '';
-    b.accounts.push({ id: p.newGoal.accountId, name: 'KiwiSaver', kind: 'bank', color: nextColor(b.accounts.map((x) => x.color)), groupId });
-    const first = p.readings[0];
-    goal = { id: p.goalId, name: 'KiwiSaver', accountId: p.newGoal.accountId, balance: first.balance, asOf: first.date, kiwisaver: true, ...(p.newGoal.note ? { note: p.newGoal.note } : {}) };
-    b.savings.push(goal);
-  }
-  if (!goal) return;
-  for (const r of p.readings) recordReading(goal, structuredClone(r));
-}
-
 export function windBack(debt: Debt, asOf: ISODate): void {
   const since = (debt.paid ?? []).filter((x) => x.date >= asOf);
   const wound = debt.plans.filter((p) => !p.instalments?.length);
@@ -171,9 +161,7 @@ export function applyStatement(b: Budget, debtId: string, s: Pick<Extract<Propos
   // The balance is the statement's own. Plans it shows finished ($0) go; plans that still add up to
   // more than it hadn't caught up, so the difference comes off them (those it didn't list first).
   fitPlansToBalance(debt, asOf, [...s.plans.map((u) => u.planId), ...s.newPlans.map((np) => np.id)], s.keep);
-  const hist = (debt.history ?? []).filter((h) => h.asOf !== asOf);
-  hist.push({ amount: owed(debt), asOf });
-  debt.history = hist.sort((x, y) => x.asOf.localeCompare(y.asOf)).slice(-500);
+  recordHistory(debt, asOf);
   if (asOf < today) {
     settleDue(debt, b.settings, today, debtPay(b, debt));
     // Payments seen leaving your bank after this statement's date aren't in it: what they paid over the

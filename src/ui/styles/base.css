@@ -17,7 +17,6 @@ h1, h2, h3, p { margin: 0; }
 .muted { color: var(--muted); }
 .strong { font-weight: 600; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.eyebrow { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
 .neg { color: var(--bad); }
 .pos { color: var(--good); }
 .error { color: var(--bad); font-size: var(--fs-sm); }
@@ -39,7 +38,6 @@ h1, h2, h3, p { margin: 0; }
 .min0 { min-width: 0; }
 .gap-2 { gap: 2px; } .gap-4 { gap: var(--s-1); } .gap-6 { gap: 6px; } .gap-8 { gap: var(--s-2); } .gap-12 { gap: var(--s-3); }
 .gap-16 { gap: var(--s-4); } .gap-20 { gap: var(--s-5); } .gap-24 { gap: var(--s-6); }
-.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--s-5); }
 
 /* ---------- App shell ---------- */
 .app { display: flex; min-height: 100vh; }

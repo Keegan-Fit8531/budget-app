@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { columnPath, Crosshair, GridLines, niceMax, TipRow, useWidth } from '../../ui/chart';
 import { Disclosure } from '../../ui/components';
 import { tone } from '../../core/colors';
 import { monthName, todayISO } from '../../core/dates';
@@ -18,30 +19,6 @@ interface Point {
   payment: number;
   isNow: boolean;
 }
-
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(640);
-  useEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
-
-function niceMax(v: number): number {
-  if (v <= 0) return 100000; // $1,000
-  const dollars = v / 100;
-  const pow = 10 ** Math.floor(Math.log10(dollars));
-  const step = [1, 2, 2.5, 5, 10].find((m) => m * pow * 4 >= dollars) ?? 10;
-  return step * pow * 4 * 100;
-}
-const axisMoney = (c: number) => {
-  const d = c / 100;
-  return d >= 10000 ? `$${Math.round(d / 1000)}K` : `$${d.toLocaleString('en-NZ', { maximumFractionDigits: 0 })}`;
-};
 
 const RANGES = [{ n: 6, label: '6 months' }, { n: 12, label: '1 year' }, { n: 24, label: '2 years' }, { n: 36, label: '3 years' }];
 const PAST = 6;
@@ -148,25 +125,12 @@ export function DebtChart({ budget }: { budget: Budget }) {
         </div>
       </div>
 
-
       <div ref={wrapRef} style={{ position: 'relative', width: '100%' }}>
         <svg width={width} height={H} role="img" aria-label={`${summary} Use the left and right arrow keys to read each month.`}
           tabIndex={0} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
           style={{ display: 'block', touchAction: 'pan-y', outline: 'none' }}>
-          {/* Grid + y ticks: balance */}
-          {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-            <g key={`o${t}`}>
-              <line x1={padL} x2={padL + innerW} y1={yO(maxOwed * t)} y2={yO(maxOwed * t)} stroke="var(--line)" strokeWidth="1" />
-              <text x={padL - 8} y={yO(maxOwed * t) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{axisMoney(maxOwed * t)}</text>
-            </g>
-          ))}
-          {/* Grid + y ticks: payments */}
-          {[0, 0.5, 1].map((t) => (
-            <g key={`p${t}`}>
-              <line x1={padL} x2={padL + innerW} y1={yP(maxPay * t)} y2={yP(maxPay * t)} stroke="var(--line)" strokeWidth="1" />
-              <text x={padL - 8} y={yP(maxPay * t) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{axisMoney(maxPay * t)}</text>
-            </g>
-          ))}
+          <GridLines at={[0, 0.25, 0.5, 0.75, 1]} max={maxOwed} y={yO} left={padL} width={innerW} />
+          <GridLines at={[0, 0.5, 1]} max={maxPay} y={yP} left={padL} width={innerW} />
           {/* The two charts kept apart: a rule, then the second one's own heading. */}
           <line x1={0} x2={width} y1={topH + 14} y2={topH + 14} stroke="var(--line)" strokeWidth="1" />
           <text x={0} y={barTop - 14} fontSize="13" fontWeight="700" fill="var(--ink)">Payments each pay</text>
@@ -192,23 +156,16 @@ export function DebtChart({ budget }: { budget: Budget }) {
           )}
 
           {/* Payment columns */}
-          {points.map((p, i) => {
-            if (p.payment <= 0) return null;
-            const top = yP(p.payment), bh = barTop + barH - top, r = Math.min(4, bh);
-            const x0 = x(i) - barW / 2;
-            return (
-              <path key={`b${i}`} opacity={hover === null || hover === i ? 0.7 : 0.35} fill={color}
-                d={`M${x0},${barTop + barH}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + barW - r}Q${x0 + barW},${top} ${x0 + barW},${top + r}V${barTop + barH}Z`} />
-            );
-          })}
+          {points.map((p, i) => p.payment > 0 && (
+            <path key={`b${i}`} opacity={hover === null || hover === i ? 0.7 : 0.35} fill={color} d={columnPath(x(i), barW, yP(p.payment), barTop + barH)} />
+          ))}
 
           {/* X labels */}
           {points.map((p, i) => (i === nowI || (i % labelEvery === 0 && (nowI < 0 || Math.abs(i - nowI) * step >= 40))) ? (
             <text key={`x${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill={i === nowI ? 'var(--ink)' : 'var(--muted)'}>{p.label}</text>
           ) : null)}
 
-          {/* Crosshair */}
-          {hover !== null && <><line x1={x(hover)} x2={x(hover)} y1={6} y2={topH} stroke="var(--ink)" strokeWidth="1" opacity="0.35" /><line x1={x(hover)} x2={x(hover)} y1={barTop} y2={barTop + barH} stroke="var(--ink)" strokeWidth="1" opacity="0.35" /></>}
+          {hover !== null && <Crosshair x={x(hover)} parts={[[6, topH], [barTop, barTop + barH]]} />}
         </svg>
 
         {h && (
@@ -247,16 +204,3 @@ export function DebtChart({ budget }: { budget: Budget }) {
     </section>
   );
 }
-
-function TipRow({ color, value, label, dashed, bar }: { color: string; value: number; label: string; dashed?: boolean; bar?: boolean }) {
-  return (
-    <span className="row gap-8">
-      <svg width="14" height="10" aria-hidden="true">
-        {bar ? <rect y="1" width="10" height="8" rx="2" fill={color} opacity="0.7" />
-          : <line x1="0" y1="5" x2="14" y2="5" stroke={color} strokeWidth="2" strokeDasharray={dashed ? '4 3' : undefined} strokeLinecap="round" />}
-      </svg>
-      <b>{cash(value)}</b><span className="muted">{label}</span>
-    </span>
-  );
-}
-

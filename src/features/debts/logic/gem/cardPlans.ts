@@ -15,7 +15,8 @@ import { fitPlansToBalance } from '../payments';
 // plan transfer, so the bank can't say what it is: those plans are yours to set, and are left alone here.
 // ---------------------------------------------------------------------------------------------
 
-const GEM_PLAN_MONTHS = 6;
+/** How long the plan is that Gem moves a big purchase to by itself. */
+const PLAN_MONTHS = 6;
 const TRANSFER = /plan transfer/i;
 /** Gem puts purchases of this much or more on a plan. */
 export const PLAN_MIN: Cents = 25000;
@@ -191,7 +192,7 @@ export function syncCardPlans(debt: Debt, today: ISODate): { guessed: Set<string
   const moved = cardPlanPurchases(debt);
   for (const f of [...moved, ...awaitingPurchases(debt, today)]) {
     // Gem puts it on the plan for the statement month it was moved in, not the one it was bought in.
-    const ends = gemPlanEnds(f.moved, GEM_PLAN_MONTHS);
+    const ends = gemPlanEnds(f.moved, PLAN_MONTHS);
     if (ends <= today) continue;
     const c = cycles.get(ends) ?? { first: f.date, moved: f.moved, total: 0, sure: false };
     if (f.date < c.first) c.first = f.date;
@@ -214,7 +215,7 @@ export function syncCardPlans(debt: Debt, today: ISODate): { guessed: Set<string
       continue;
     }
     if (!ours && made.has(ends)) continue;
-    const plan: DebtPlan = ours ?? { id: `card-${ends}`, name: '', type: 'interest-free', months: GEM_PLAN_MONTHS, original: 0, remaining: 0, asOf: today, purchaseDate: c.first, ends };
+    const plan: DebtPlan = ours ?? { id: `card-${ends}`, name: '', type: 'interest-free', months: PLAN_MONTHS, original: 0, remaining: 0, asOf: today, purchaseDate: c.first, ends };
     if (!ours) debt.plans.push(plan);
     // Only once Gem has moved a purchase onto it: if the purchase it was made for is moved in another month,
     // a purchase moved in this one must still make its plan.

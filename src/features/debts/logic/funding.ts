@@ -16,14 +16,17 @@ export function isHoldDisplayAccount(b: Budget, accountId: string): boolean {
   return mine.length > 0 && mine.every((d) => !!d.holdAccountId);
 }
 
+/** A payment on a debt's plan: one still to come, or one already counted as paid. */
+interface DebtPayment { debt: Debt; plan: DebtPlan; date: ISODate; amount: Cents }
+
 /**
  * Debt payments that leave `accountId` within a date range: the ones still to come, and the ones
  * already counted as paid, so a pay keeps its payments (and its total) after they've gone out.
  * When a debt stores its payment in another account (`holdAccountId`), payments leave that account,
  * a one-pay amount on the debt's card included (Optimise's extra for one pay); `usual` leaves that out.
  */
-export function debtPaymentsIn(b: Budget, accountId: string, from: ISODate, to: ISODate, opts: { usual?: boolean } = {}): { debt: Debt; plan: DebtPlan; date: ISODate; amount: Cents }[] {
-  const out: { debt: Debt; plan: DebtPlan; date: ISODate; amount: Cents }[] = [];
+export function debtPaymentsIn(b: Budget, accountId: string, from: ISODate, to: ISODate, opts: { usual?: boolean } = {}): DebtPayment[] {
+  const out: DebtPayment[] = [];
   for (const debt of b.debts ?? []) {
     if (fundingAccountId(debt) !== accountId) continue;
     (debt.paid ?? []).forEach((x, i) => {
@@ -77,8 +80,8 @@ export function accountHasPlans(b: Budget, accountId: string): boolean {
 }
 
 /** What payday shows for a debt whose money is held in another account (display amount only). */
-export function heldDebtPaymentsIn(b: Budget, accountId: string, from: ISODate, to: ISODate, opts: { usual?: boolean } = {}): { debt: Debt; plan: DebtPlan; date: ISODate; amount: Cents }[] {
-  const out: { debt: Debt; plan: DebtPlan; date: ISODate; amount: Cents }[] = [];
+export function heldDebtPaymentsIn(b: Budget, accountId: string, from: ISODate, to: ISODate, opts: { usual?: boolean } = {}): DebtPayment[] {
+  const out: DebtPayment[] = [];
   for (const debt of b.debts ?? []) {
     if (debt.accountId !== accountId || !debt.holdAccountId) continue;
     out.push(...debtPaymentsIn(b, debt.holdAccountId, from, to, opts).filter((x) => x.debt.id === debt.id));

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { nextColor } from '../../core/colors';
 import { dateError, todayISO } from '../../core/dates';
 import { centsToInput, parseMoney } from '../../core/money';
+import { addAccountFor } from '../../engine/newAccount';
 import { isKiwiSaver, recordReading } from './logic/kiwisaver';
 import { accountChoices } from '../../shared/accountChoices';
 import { newId, useBudget } from '../../state/store';
@@ -41,8 +41,7 @@ export function GoalModal({ goal, onClose, embedded }: { goal?: SavingsGoal; onC
       let accId = accountId;
       if (accId === 'new') {
         accId = newId();
-        const groupId = b.groups.find((g) => g.id === 'savings')?.id ?? b.groups.find((g) => g.bucket === 'savings')?.id ?? b.groups[0]?.id ?? '';
-        b.accounts.push({ id: accId, name: name.trim(), kind: 'bank', color: nextColor(b.accounts.map((x) => x.color)), groupId });
+        addAccountFor(b, 'savings', accId, name.trim());
         if (!kiwi) b.split.push({ accountId: accId, amount: 0 });
       }
       // KiwiSaver is paid from your salary: payday sends it nothing, so an empty payday line goes.

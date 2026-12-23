@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Debt } from '../../../core/types';
-import { readDebtForm, type DebtForm } from './debtForm';
+import { budget } from '../../../testing/fixtures';
+import { addDebt, readDebtForm, type DebtForm } from './debtForm';
 
 const card: Debt = { id: 'gem', name: 'Card', kind: 'card', rules: 'gem', accountId: 'gem', holdAccountId: 'bills', limit: 800000, rate: 25, statementDay: 21, plans: [] };
 /** The form as it opens on `card`, with changes. */
@@ -28,5 +29,14 @@ describe('the debt form (Add a debt, Details)', () => {
     for (const stmt of ['0', '29', '1.5', 'x']) expect(readDebtForm(form({ stmt })), stmt).toMatch(/^Statement day/);
     for (const rate of ['-1', '101', 'x']) expect(readDebtForm(form({ rate })), rate).toMatch(/^Interest rate/);
     expect(readDebtForm(form({ stmt: '' }))).toMatch(/^Set a statement day/);
+  });
+
+  it('a new debt gets an account of its own, sent what its plans need', () => {
+    const b = budget();
+    delete b.debts;
+    addDebt(b, 'd1', { name: 'Car loan', kind: 'loan', rate: 12 });
+    expect(b.debts).toEqual([{ id: 'd1', name: 'Car loan', kind: 'loan', rate: 12, accountId: 'd1', plans: [] }]);
+    expect(b.accounts[b.accounts.length - 1]).toMatchObject({ id: 'd1', name: 'Car loan', kind: 'external' });
+    expect(b.split[b.split.length - 1]).toEqual({ accountId: 'd1', amount: 0, mode: 'exact' });
   });
 });

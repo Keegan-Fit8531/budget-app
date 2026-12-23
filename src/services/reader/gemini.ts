@@ -1,3 +1,4 @@
+import type { Question } from './ask';
 import { fromStatementRows, joinReads } from '../bank/csv';
 import { todayISO } from '../../core/dates';
 import { GEMINI_BASE, TIMEOUT_MS } from './config';
@@ -42,6 +43,16 @@ export async function call(opts: ProviderOptions, body: unknown, fetchImpl: type
   return (json ?? {}) as GenerateResponse;
 }
 
+/** A request whose answer has to be JSON in the form of `schema`. */
+export const requestFor = ({ instructions: text, parts, schema, maxOutputTokens }: Question) => ({
+  systemInstruction: { parts: [{ text }] },
+  contents: [{ role: 'user', parts }],
+  generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } }, maxOutputTokens },
+});
+
+/** What it answered, without its thinking. */
+export const answerOf = (r: GenerateResponse): string => (r.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
+
 /** The kinds the form can come back as ("account" is a bank account, turned into "transactions"). */
 const KINDS = ['payslip', 'statement', 'account', 'balances', 'afterpay', 'kiwisaver', 'charge', 'unknown'];
 
@@ -79,7 +90,7 @@ function dropNulls(v: unknown): unknown {
 export function parseReply(r: GenerateResponse, today = todayISO()): Extraction {
   const blocked = blockedError(r.promptFeedback?.blockReason) ?? blockedError(r.candidates?.[0]?.finishReason);
   if (blocked) throw blocked;
-  const text = (r.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
+  const text = answerOf(r).trim();
   if (!text) throw new ReaderError('unusable', { detail: r.candidates?.[0]?.finishReason });
   let out: unknown;
   try { out = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { throw new ReaderError('unusable', { detail: 'Not JSON' }); }
@@ -175,20 +186,13 @@ export function mergeReads(list: Extraction[]): Extraction {
   return withNotes(same[0]);
 }
 
-function request(ctx: ReadContext, document: unknown[]) {
-  return {
-    systemInstruction: { parts: [{ text: instructions(ctx.today) }] },
-    contents: [{
-      role: 'user',
-      parts: [...document, { text: `Read this document. Today is ${ctx.today}. The debts and plans to choose from:\n${JSON.stringify(ctx.debts)}` }],
-    }],
-    generationConfig: {
-      responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: RESPONSE_SCHEMA } },
-      // A bank statement page lists up to about 40 transactions.
-      maxOutputTokens: 16384,
-    },
-  };
-}
+const request = (ctx: ReadContext, document: unknown[]) => requestFor({
+  instructions: instructions(ctx.today),
+  parts: [...document, { text: `Read this document. Today is ${ctx.today}. The debts and plans to choose from:\n${JSON.stringify(ctx.debts)}` }],
+  schema: RESPONSE_SCHEMA,
+  // A bank statement page lists up to about 40 transactions.
+  maxOutputTokens: 16384,
+});
 
 export function geminiProvider(fetchImpl: typeof fetch = (...a) => fetch(...a)): Provider {
   return {

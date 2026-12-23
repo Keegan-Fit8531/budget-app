@@ -2,7 +2,7 @@ import { fmtShort, type ISODate } from '../../../core/dates';
 import { cash } from '../../../core/money';
 import type { BalanceEntry, Budget, Cents, Debt, Txn } from '../../../core/types';
 import { toCents, ordersOnly } from './figures';
-import type { Draft, Issue, Review } from './draft';
+import { issueList, type Draft, type Review } from './draft';
 import { EXPORT_CODE } from '../../../features/insights/logic/spending';
 
 // ---------- Bank and card exports ----------
@@ -123,10 +123,8 @@ export function csvBalance(d: Draft, b: Budget): { amount: Cents; asOf: ISODate;
 }
 
 export function reviewTransactions(d: Draft, b: Budget, today: ISODate): Review {
-  const issues: Issue[] = [];
+  const { issues, block, note, blocked } = issueList();
   const ignored: string[] = [];
-  const block = (text: string) => issues.push({ level: 'block', text });
-  const note = (text: string) => issues.push({ level: 'note', text });
   const t = d.transactions;
   const rows = t.read.rows.map(({ date, description, amount }) => ({ date, description, amount }));
   if (!rows.length) return { proposal: null, ignored, issues: [{ level: 'block', text: 'No transactions were found in the file.' }] };
@@ -174,7 +172,7 @@ export function reviewTransactions(d: Draft, b: Budget, today: ISODate): Review 
     }
   }
 
-  if (issues.some((i) => i.level === 'block')) return { proposal: null, issues, ignored };
+  if (blocked()) return { proposal: null, issues, ignored };
   return {
     proposal: { kind: 'transactions', target: { type: type as 'debt' | 'account', id }, ...(t.read.ending ? { ending: t.read.ending } : {}), add, ...(balance ? { balance } : {}), history, eventId: t.eventId },
     issues, ignored,

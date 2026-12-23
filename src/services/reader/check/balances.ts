@@ -2,7 +2,7 @@ import { addDays, fmtShort, type ISODate } from '../../../core/dates';
 import type { Budget, Cents } from '../../../core/types';
 import { numberKey } from '../../../engine/transfers';
 import type { RawBalances } from '../types';
-import { NOT_MINE, type Draft, type DraftBalances, type DraftBalanceRow, type Issue, type Review } from './draft';
+import { issueList, NOT_MINE, type Draft, type DraftBalances, type DraftBalanceRow, type Review } from './draft';
 import { toCents, validDate } from './figures';
 
 // ---------- A list of bank accounts and their balances ----------
@@ -47,9 +47,7 @@ export function balancesDraft(raw: RawBalances | undefined, b: Budget, makeId: (
 }
 
 export function reviewBalances(d: Draft, b: Budget, today: ISODate): Review {
-  const issues: Issue[] = [];
-  const block = (text: string) => issues.push({ level: 'block', text });
-  const note = (text: string) => issues.push({ level: 'note', text });
+  const { issues, block, note, blocked } = issueList();
   const t = d.balances;
   const ignored: string[] = [];
   if (!t.rows.length) return { proposal: null, ignored, issues: [{ level: 'block', text: 'No accounts were found on it.' }] };
@@ -77,8 +75,8 @@ export function reviewBalances(d: Draft, b: Budget, today: ISODate): Review {
   const banks = new Set(t.rows.map((r) => numberKey(r.number)?.split('-')[0]).filter(Boolean));
   const missing = accounts.filter((a) => !used.has(a.id) && a.number && banks.has(numberKey(a.number)?.split('-')[0]));
   if (missing.length) note(`Not on it, so not changed: ${missing.map((a) => a.name).join(', ')}.`);
-  if (issues.some((i) => i.level === 'block') || !date || !set.length) {
-    if (!set.length && !issues.some((i) => i.level === 'block')) block('Every account is left out, so there’s nothing to change.');
+  if (blocked() || !date || !set.length) {
+    if (!set.length && !blocked()) block('Every account is left out, so there’s nothing to change.');
     return { proposal: null, issues, ignored };
   }
   return { proposal: { kind: 'balances', asOf: date <= today ? date : today, set, eventId: t.eventId }, issues, ignored };

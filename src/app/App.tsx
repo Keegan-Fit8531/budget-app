@@ -69,6 +69,18 @@ const SETUP = [
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
+/** The links to some of the pages: `side` for the sidebar, else for the phone's bars. */
+function NavLinks({ to, page, side }: { to: typeof MAIN; page: string; side?: boolean }) {
+  return to.map((n) => {
+    const here = page === n.id;
+    return (
+      <a key={n.id} href={`#/${n.id}`} className={`${side ? 'nav-link ' : ''}${here ? 'active' : ''}`} aria-current={here ? 'page' : undefined}>
+        <Icon name={n.icon} size={side ? 18 : 22} />{n.label}
+      </a>
+    );
+  });
+}
+
 export default function App() {
   const [rawPage = 'planner', ...rest] = useHash();
   // Deposits is a pop-up on Accounts now: #/accounts/deposits/<account>, and older #/deposits links too.
@@ -91,17 +103,9 @@ export default function App() {
       <ShopSortAutoRun />
       <nav className="sidebar" aria-label="Main">
         <div className="logo"><LogoMark size={36} />Paydays</div>
-        {MAIN.map((n) => (
-          <a key={n.id} href={`#/${n.id}`} className={`nav-link ${page === n.id ? 'active' : ''}`} aria-current={page === n.id ? 'page' : undefined}>
-            <Icon name={n.icon} />{n.label}
-          </a>
-        ))}
+        <NavLinks to={MAIN} page={page} side />
         <div className="nav-sep" />
-        {SETUP.map((n) => (
-          <a key={n.id} href={`#/${n.id}`} className={`nav-link ${page === n.id ? 'active' : ''}`} aria-current={page === n.id ? 'page' : undefined}>
-            <Icon name={n.icon} />{n.label}
-          </a>
-        ))}
+        <NavLinks to={SETUP} page={page} side />
         <AddMenu render={(open) => <button className="btn side-add" onClick={open}><Icon name="plus" /> Add</button>} />
       </nav>
 
@@ -110,11 +114,7 @@ export default function App() {
         <div className="mobile-top">
           <LogoMark size={28} />
           <span style={{ flex: 1, fontWeight: 700 }}>Paydays</span>
-          {SETUP.map((n) => (
-            <a key={n.id} href={`#/${n.id}`} className={page === n.id ? 'active' : ''} aria-current={page === n.id ? 'page' : undefined}>
-              <Icon name={n.icon} size={22} />{n.label}
-            </a>
-          ))}
+          <NavLinks to={SETUP} page={page} />
         </div>
         <Notices />
         {/* Keyed by page: going to another page clears a page that couldn't be shown. */}
@@ -123,17 +123,9 @@ export default function App() {
       </PeriodProvider>
 
       <nav className="bottom-nav" aria-label="Main">
-        {MAIN.slice(0, 2).map((n) => (
-          <a key={n.id} href={`#/${n.id}`} className={page === n.id ? 'active' : ''} aria-current={page === n.id ? 'page' : undefined}>
-            <Icon name={n.icon} size={22} />{n.label}
-          </a>
-        ))}
+        <NavLinks to={MAIN.slice(0, 2)} page={page} />
         <AddMenu render={(open) => <button className="fab" aria-label="Add" onClick={open}><Icon name="plus" size={26} stroke={2.4} /></button>} />
-        {MAIN.slice(2).map((n) => (
-          <a key={n.id} href={`#/${n.id}`} className={page === n.id ? 'active' : ''} aria-current={page === n.id ? 'page' : undefined}>
-            <Icon name={n.icon} size={22} />{n.label}
-          </a>
-        ))}
+        <NavLinks to={MAIN.slice(2)} page={page} />
       </nav>
       <ConfirmHost />
     </div>

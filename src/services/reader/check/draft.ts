@@ -158,4 +158,16 @@ export type Proposal =
   };
 
 export interface Issue { level: 'block' | 'note'; text: string }
+
+/** The problems found in a draft: `block` stops it being saved until it's put right, `note` is only said. */
+export function issueList(): { issues: Issue[]; block: (text: string) => void; note: (text: string) => void; blocked: () => boolean } {
+  const issues: Issue[] = [];
+  return {
+    issues,
+    block: (text) => { issues.push({ level: 'block', text }); },
+    note: (text) => { issues.push({ level: 'note', text }); },
+    blocked: () => issues.some((i) => i.level === 'block'),
+  };
+}
+
 export interface Review { proposal: Proposal | null; issues: Issue[]; ignored: string[] }

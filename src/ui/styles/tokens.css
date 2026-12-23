@@ -30,7 +30,6 @@
   --on-brand-fill: rgba(255, 255, 255, 0.14);
   --on-brand-line: rgba(255, 255, 255, 0.28);
   --accent: #E0A02E;    /* ochre: payday */
-  --on-accent: #18262B;
   /* Status */
   --good: #1D7449;     /* 4.5:1 on --soft (stat tiles) too */
   --good-bg: #DDF1E4;
@@ -104,7 +103,7 @@
     --bg: #0E1618; --card: #172225; --soft: #1F2E32; --line: #2B3C41;
     --ink: #ECF1F0; --muted: #9FADAF;
     --brand: #1F7385; --brand-2: #7CC6D4; --on-brand: #FFFFFF; --band: #155A68;
-    --accent: #E8B24A; --on-accent: #18262B;
+    --accent: #E8B24A;
     --good: #5ED19A; --good-bg: #12372A; --bad: #FF9482; --bad-bg: #46211B;
     --side-bg: #101C1F; --side-ink: #B8C7CA; --side-strong: #FFFFFF;
     --scrim: rgba(0, 0, 0, 0.6);
@@ -125,7 +124,7 @@
   --bg: #0E1618; --card: #172225; --soft: #1F2E32; --line: #2B3C41;
   --ink: #ECF1F0; --muted: #9FADAF;
   --brand: #1F7385; --brand-2: #7CC6D4; --on-brand: #FFFFFF; --band: #155A68;
-  --accent: #E8B24A; --on-accent: #18262B;
+  --accent: #E8B24A;
   --good: #5ED19A; --good-bg: #12372A; --bad: #FF9482; --bad-bg: #46211B;
   --side-bg: #101C1F; --side-ink: #B8C7CA; --side-strong: #FFFFFF;
   --scrim: rgba(0, 0, 0, 0.6);
