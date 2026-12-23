@@ -1,9 +1,11 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // ---------------------------------------------------------------------------------------------
 // The notes (AGENTS.md and the READMEs) are how an AI, or a person, finds its way around without reading
 // the whole app, so they have to stay true and short:
 // - every folder in src has a README.md, naming every file and folder in it;
+// - every file, function and component a note names is there (rename one, and this says which notes to change);
 // - AGENTS.md and each README stay under a size limit. When one fails, cut: shorten the longest lines,
 //   drop lists of every export, move a feature's detail to its own folder's README. Don't raise the limit.
 // See AGENTS.md → "Keeping the notes short".
@@ -15,6 +17,11 @@ const files = Object.keys(import.meta.glob(['/src/**/*', '!/src/personal/**']));
 const readmes = import.meta.glob<string>(['/src/**/README.md', '!/src/personal/**'], { query: '?raw', import: 'default', eager: true });
 const otherNotes = import.meta.glob<string>('/scripts/README.md', { query: '?raw', import: 'default', eager: true });
 const agents = Object.values(import.meta.glob<string>('/AGENTS.md', { query: '?raw', import: 'default', eager: true }))[0] ?? '';
+const design = import.meta.glob<string>(['/src/ui/DESIGN.md', '/scripts/real-budget.md'], { query: '?raw', import: 'default', eager: true });
+const code = import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/personal/**', '/scripts/*', '/public/*.js', '/*.{ts,js,html,json}', '!/package-lock.json'], { query: '?raw', import: 'default', eager: true });
+
+/** Files a note may name that aren't in the repo: the owner's own, one you write to try something, and examples. */
+const NOT_HERE = ['budget-data/budget.json', 'src/personal/migrate.ts', 'scripts/_try.ts', 'name.test.ts', 'index-….js'];
 
 /** Every agent reads all of AGENTS.md, so it's the tightest. */
 const AGENTS_MAX_CHARS = 14_000;
@@ -28,9 +35,10 @@ const README_PER_ENTRY = 400;
 const README_MAX_LINE = 600;
 
 /** What to do when a note is over its limit: the order matters, so reasons aren't squeezed out of notes. */
-const WHEN_OVER = 'Over the limit. In this order: delete whole notes that are wrong, out of date, said twice, or enforced by a test; '
-  + 'move a note most tasks don\'t need down a level (AGENTS.md → a folder README → a comment by the code); split a full folder by '
-  + 'purpose, each part with its own README; only then tighten wording. Never shorten a note by dropping its reason or example.';
+const WHEN_OVER = 'Over the limit. In this order: delete whole notes that are wrong, out of date, said twice, or enforced by a test '
+  + '(its failure message explains them); move a note most tasks don\'t need down a level (AGENTS.md → a folder README → a comment '
+  + 'by the code); split a full folder by purpose, each part with its own README (as features/debts/logic/gem and held); only then '
+  + 'tighten wording. Never shorten a note by dropping its reason or example, and raise a limit only if the owner agrees.';
 
 const NEW_README = `add a README.md to each of these folders, like this:
 # <folder>/
@@ -75,6 +83,30 @@ describe('folder READMEs', () => {
       }
     }
     expect(unlisted.sort(), 'describe these in their folder README').toEqual([]);
+  });
+});
+
+describe('notes stay true', () => {
+  it('every file, function and component a note names is there', () => {
+    // (A glob leaves out this file, and folders starting with a dot.)
+    const hidden = ['.claude', '.github'].flatMap((d) => readdirSync(d, { recursive: true }).map((f) => `/${d}/${f}`));
+    const paths = [...Object.keys(import.meta.glob(['/**/*', '!/node_modules/**', '!/dist/**', '!/src/personal/**'])), ...hidden,
+      '/src/testing/notes.test.ts', ...NOT_HERE.map((f) => `/${f}`)];
+    const words = new Set(Object.values(code).flatMap((text) => text.match(/[\w$]+/g) ?? []));
+    const gone: string[] = [];
+    for (const [path, text] of Object.entries({ '/AGENTS.md': agents, ...readmes, ...otherNotes, ...design })) {
+      text.split('\n').forEach((line, i) => {
+        for (const [, name] of line.matchAll(/`([^`\s]+\.(?:tsx?|mjs|js|css|md|json|yml))`/g)) {
+          const file = name.replace(/^(\.\.?\/)+/, '');
+          if (!/[*{<$]/.test(file) && !paths.some((f) => f.endsWith(`/${file}`))) gone.push(`${path}:${i + 1} names ${name}`);
+        }
+        // Names written like code: thisPay, GoalCard, MOST_KB, with or without ( ).
+        for (const [, name] of line.matchAll(/`([A-Za-z_$][\w$]*)(?:\([^`]*\))?`/g)) {
+          if (/[a-z][A-Z]|^[A-Z]/.test(name) && !words.has(name)) gone.push(`${path}:${i + 1} names ${name}`);
+        }
+      });
+    }
+    expect(gone, 'renamed, moved or deleted: change what these notes say').toEqual([]);
   });
 });
 

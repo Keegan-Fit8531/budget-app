@@ -8,7 +8,8 @@ GitHub repo (`budget-data`). `CLAUDE.md` points here.
 
 1. Read this file. Then find your task in **Where to look** below.
 2. Read the `README.md` of that folder only. Every folder in `src/` has one, listing each file and what it does.
-3. Open only the files the README points you to. Use search (`grep`) for a name before opening big files.
+3. Open only the files the README points you to, and search (`grep`) for a name before opening big ones. Found the place? Stop reading:
+   `npm run uses`, the tests and `npm run compare` say what else it touches.
 4. Before changing what a shared function returns, or the words a page shows for it, run `npm run uses -- <name>`
    (or `-- engine/envelope.ts` for a whole file): every file and line that uses it, so you reach every page.
 5. Don't read `package-lock.json`, `dist/`, `public/ocr/`, or the whole of `core/types.ts` (search it for the type you need).
@@ -40,11 +41,11 @@ Each row names the folder or file to start in; its README has the detail.
 
 | To change… | Start in |
 |---|---|
-| What's saved (a new or renamed field) | `core/types.ts` (debts: `core/debtTypes.ts`), `state/upgrade.ts` → `tidy()`, `core/valid.ts`; `core/README.md` |
+| What's saved (a new or renamed field) | `core/types.ts` (debts: `core/debtTypes.ts`); `core/README.md` → **Watch out for** says what else it needs |
 | Pay periods, paydays, weekend rules, a moved payday | `engine/periods.ts` |
 | When a cost falls (weekly, monthly, skip near payday) | `engine/occurrences.ts` |
 | Money put aside (WOF), envelopes (Gas, Food) and what counts against one | `engine/setAside.ts`, `engine/envelope.ts`, `engine/envelopeMatch.ts` |
-| Which bank transaction paid a bill; the Accounts Bill check pop-up | `engine/billMatch.ts`, `features/accounts/logic/billCheck.ts` |
+| Which bank transaction paid a bill | `engine/billMatch.ts` (what the Bill check pop-up asks: `features/accounts/logic/billCheck.ts`) |
 | What payday sends each account (fixed / exact / Level amount), "allocated this pay", a Level account's Buffer | `engine/balances/` |
 | A pay's plan: totals, leftover, what each account needs | `engine/plan.ts` → `planFor()` |
 | Automatic balancing, "Balance this pay", rounding, an odd one-pay amount | `engine/rebalance.ts` (`budget.autoBalanced[pay]` says what set it and why) |
@@ -88,21 +89,19 @@ Tests use made-up amounts, names and shops (`testing/fixtures.ts`: `foodGasBudge
 - **Every change goes through `useBudget().update(fn)`** (`state/store.tsx`): it clones, runs `fn`, re-balances, keeps the day's copy and syncs. Don't mutate the budget anywhere else.
   The engine caches per budget object: give it the store's own `budget`, never a copy made while drawing, or every tap works it all out again.
 - **Logic is pure and testable.** `engine/`, `core/` and every `logic/` folder take a `Budget` and return values: no React, no storage.
-- **Dependencies point inward**: `core` ← `engine` ← `features`/`services` ← `app`. `ui/` knows nothing about budgets.
-  `engine` and `features/debts|savings/logic` call each other; don't add new cycles. A page may use a service and a service may use a page's `logic/`.
-  `engine/` and `core/` never import a service (`core/types.ts` borrows a type).
+- **Dependencies point inward**: `core` ← `engine` and the pages' `logic/` ← `services` ← pages ← `app`. `ui/` knows nothing about budgets.
+  `testing/imports.test.ts` has who may import whom, and fails on a new import loop.
 - **One reader per bank format**: own-account transfers via `engine/transfers.ts` → `ownTransfer`; shop categories via `features/insights/logic/spending.ts` → `categorizeTxn`. Don't parse descriptions again.
 - **A pay payday has already sent is locked** (`engine/balances/freeze.ts`). Pages say what it sent ("Payday sent $120 on 19 Nov"), never short.
 - **Design**: build from `ui/DESIGN.md` (the pieces in their order) with the tokens in `ui/styles/`, never new colours or sizes. Green/red only mean "fine"/"short".
   An account's colour is only a small mark by its name. A bar of amounts is `ui/PartsBar.tsx`. Cards are read on a phone: figures and one line per item;
   explanations go behind Details, which sits above what it opens (`ui/README.md`).
 - **Privacy**: keys, tokens and the bank passphrase stay in the browser's storage only. `src/personal/` (git-ignored, the owner's data) is never committed.
-- **Keep files small**: under 400 lines; split by section into files named for their job. A file over 400 may not grow (split it first), and over 500 fails.
-  Size counts characters too, so joining lines doesn't make room.
+- **Keep files small**: under 400 lines (characters count too, so joining lines doesn't help); split by section into files named for their job.
 - **Agents copy the code around them.** Leave a file in the shape you'd want copied: if a page does maths inline, move it to `logic/` as you go.
   A rule with two halves in two files (where an amount is stored, where it's read) keeps both comments true: `grep` the other half when you change one.
 
-`src/testing/structure.test.ts` checks these rules (`testing/README.md` says which).
+Tests in `src/testing/` check these rules (its README says which).
 A rule that matters gets a test; a rule only written here drifts. When you find one broken, add a check rather than another sentence.
 
 ## Where new code goes
@@ -111,8 +110,6 @@ A rule that matters gets a test; a rule only written here drifts. When you find 
 - A new screen or pop-up: the page's folder in `features/`. If a second page needs it, move it to `shared/`.
 - A generic visual piece (no budget rules): `ui/`, styled with the tokens in `ui/styles/`.
 - A new outside connection: its own folder in `services/`, with its settings card.
-- A new kind of saved data: `core/types.ts` first (see `core/README.md`).
-- A date, money or colour helper: one is probably in `core/` already.
 - Tests go next to the code (`name.test.ts`), using `src/testing/fixtures.ts`, with a fixed `today` (or `vi.setSystemTime`).
 - Remove code you've replaced instead of leaving it beside the new code.
 
@@ -127,7 +124,7 @@ A rule that matters gets a test; a rule only written here drifts. When you find 
 ## Keeping the notes short (required)
 
 The notes only save time if they're true and quick to read: every agent reads all of this file and its folders' READMEs.
-`src/testing/notes.test.ts` fails when a folder has no README, a README misses a file in it, or a note is over its size limit.
+`src/testing/notes.test.ts` fails when a folder has no README, a README misses a file in it, a note names something that's gone, or one is over its size limit.
 
 - **Put a note where the next agent looks first, once.** This file is a router: only what applies to most tasks. A feature's
   detail goes in its folder's README, a tool's in `scripts/README.md`; link to them here.
@@ -136,12 +133,8 @@ The notes only save time if they're true and quick to read: every agent reads al
 - **Adding means editing.** Before you add a note, find the one it overlaps and rewrite that. A new bullet must earn its place: something
   that cost you time and isn't obvious from the code. Delete what's wrong, out of date, or said elsewhere.
 - **Write the rule as it is now, not its history.** No "since", "used to", "was missing" or dates: git keeps the history.
-- **When a note doesn't fit, in this order:** (1) delete notes that are wrong, out of date, said twice, or enforced by a test
-  (its failure message explains them); (2) move a note most tasks don't need down a level: AGENTS.md → a folder README → a comment
-  by the code; (3) split a folder whose README is full by purpose (`features/debts/logic/gem/`, `held/`), each with its own README;
-  (4) only then tighten wording. A note always keeps its rule, when it applies, and why (the consequence or one example):
-  a rule with no reason gets ignored or misapplied. Raise a limit only if the owner agrees.
-- A new folder needs a README: `notes.test.ts` shows the shape when it's missing.
+- **When a note doesn't fit**, the test says what to cut, and in what order: tightening the wording comes last. A note always keeps its
+  rule, when it applies, and why (the consequence or one example): a rule with no reason gets ignored or misapplied.
 
 ## Commands
 
@@ -160,10 +153,9 @@ To check a new test catches the bug, run it with the fix set aside, before commi
 
 ## Other sessions change `main` too
 
-Several chats merge often. History before the repo's first commit (and PR numbers in old comments) is in the owner's private `budget-app-old`. Before you edit a shared file (`ui/`, `engine/`), and before you push, run
+Several chats merge often. History before the repo's first commit is in the owner's private `budget-app-old`. Before you edit a shared file (`ui/`, `engine/`), and before you push, run
 `git fetch origin main && git log --oneline HEAD..origin/main --stat`; if main moved, `git merge origin/main` and check the files you both touched.
 
 ## Making a change live
 
 Every change ends live without the owner asking: follow the `ship` skill (`.claude/skills/ship/SKILL.md`; other tools: read it) from the start.
-It improves the notes, then pushes, opens a PR into `main`, waits for green Checks, merges and checks the published app.

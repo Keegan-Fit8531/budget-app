@@ -11,9 +11,10 @@ The app shell: which page is showing, the navigation around it, and the Add butt
 
 ## Watch out for
 - A new page: add it to `MAIN` or `SETUP`, `LATER` and the `content` switch in `App.tsx`, and give it a folder in `features/`.
-- Keep the first download small: it's what a phone waits for before it can draw. What the Planner, the bars or a job that runs while open doesn't import stays out of it (`npm run speed` gives its size). The upload flow is loaded only when used (`lazy(() => import(...))`).
+- Keep the first download small: it's what a phone waits for before it can draw. What the Planner, the bars or a job that runs while open doesn't import stays out of it (`testing/speed.test.ts` fails when it grows, and lists what's in it). The upload flow is loaded only when used (`lazy(() => import(...))`).
 - A page not in `LATER` isn't fetched until it's tapped: it opens late, and not at all in a tab left open while a new version goes live. Offline, `public/sw.js` has every file of the last version that arrived whole.
 - A pop-up opened from another (a form from the Add menu) stays in the first download: arriving a moment after the first has closed, it loses the first's place in the history, and Back leaves the page.
+- The Add button is outside `PeriodProvider` (the pay being viewed), so a pop-up that asks for it (`useViewPeriod`: any with a Payday split tab) can't open from there: it fails as soon as it's shown.
 - Going to another page scrolls to the top, but opening Deposits on Accounts doesn't (see `useHash`).
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).

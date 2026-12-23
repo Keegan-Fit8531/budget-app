@@ -13,6 +13,7 @@ import { asideMaxSaved, asideSplit, hasSetAsides } from '../engine/setAside';
 import { categorizeTxn, shopMap } from '../features/insights/logic/spending';
 import { billChecks } from '../features/accounts/logic/billCheck';
 import { keptAhead } from '../features/accounts/logic/sharedBills';
+import { accountStanding } from '../features/accounts/logic/standing';
 import { paySoFar } from '../features/planner/logic/soFar';
 
 // A plain-text look at a budget the way the Accounts page sees it: what's in an account, what's spoken
@@ -21,7 +22,10 @@ import { paySoFar } from '../features/planner/logic/soFar';
 
 const span = (from: ISODate, to: ISODate) => `${fmtShort(from)} – ${fmtShort(to)}`;
 
-/** One line per bank account: payday mode, what this pay allocated it, balance, spare after bills and envelopes. */
+/** What the account's card says it has: its third tile ("Spare $16 toward 19 Jan", "Short $40 after bills"). */
+const tileOf = (b: Budget, accountId: string, today: ISODate) => { const s = accountStanding(b, accountId, today); return `${s.label} ${cash(s.amount)} ${s.tileNote}`; };
+
+/** One line per bank account: payday mode, what this pay allocated it, balance, what's to come, its card's third tile. */
 export function inspectAll(b: Budget, today: ISODate = todayISO()): string[] {
   const p = periodContaining(today, b.settings);
   const out = [`Today ${today} · pay ${span(p.start, p.end)} (next payday ${fmtShort(p.nextPayday)}) · this copy saved ${b.updatedAt ?? 'at an unknown time'}`, ''];
@@ -30,7 +34,7 @@ export function inspectAll(b: Budget, today: ISODate = todayISO()): string[] {
     const held = envelopeHeld(b, a.id, today);
     const { kept } = keptAhead(t.ahead, t.spare - held);
     out.push(`${a.name} (${a.id}) · ${accountMode(b, a.id)} · allocated ${cash(t.deposit)} · ${t.balanceKnown ? `${cash(t.balance)} ${t.balanceSource}` : 'balance unknown'}`
-      + (t.pending ? ` + payday's ${cash(t.pending)} not in yet` : '') + ` · to come ${cash(t.toCome)} · spare ${cash(t.spare - held - kept)}${held ? ` (after ${cash(held)} in envelopes)` : ''}${kept ? ` (after ${cash(kept)} paid back for a later bill)` : ''}`);
+      + (t.pending ? ` + payday's ${cash(t.pending)} not in yet` : '') + ` · to come ${cash(t.toCome)} · ${tileOf(b, a.id, today)}${held ? ` (${cash(held)} in envelopes)` : ''}${kept ? ` (${cash(kept)} paid back for a later bill)` : ''}`);
   }
   // The Planner's top card for the pay you're in (after payday): Accounts' Spare and Short tiles added up, and the moves it suggests.
   const now = paySoFar(b, today);
@@ -57,6 +61,7 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
     `Pay ${span(t.period.start, t.period.end)} · payday sent ${cash(t.deposit)}`,
     `Balance ${t.balanceKnown ? `${cash(t.balance)} (${t.balanceSource})` : 'unknown'}${t.pending ? ` + payday's ${cash(t.pending)} not in yet (counted in spare)` : ''} · bills paid ${cash(t.paid)}, to come ${cash(t.toCome)} · spare after bills ${cash(t.spare - ahead.kept)}`
       + (ahead.kept ? ` (and ${cash(ahead.kept)} paid back for a later bill)` : ''),
+    `On its card: ${tileOf(b, a.id, today)}`,
   ];
   const accName = (id?: string) => b.accounts.find((x) => x.id === id)?.name ?? id ?? '?';
   // Each bill and debt payment this pay, and what the bank showed paid it (the key to most "why is it paid?" questions).

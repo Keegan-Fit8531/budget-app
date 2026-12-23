@@ -19,7 +19,7 @@ The data model and the small helpers everything else uses. Nothing here depends 
 - `core.test.ts`: tests for `dates.ts`, `money.ts`, `looksLikeBudget` and `moveAmong`.
 
 ## Watch out for
-- A new field on the budget: make it optional in `types.ts`, fill it in for older saves in `state/upgrade.ts` → `tidy()`, and check `valid.ts` still accepts old and new saves. A field a page can't do without (a date it parses, a number it adds) also gets a check in `repair.ts`: a hand-edited budget.json can have anything in it.
+- A new field on the budget: make it optional in `types.ts` (older saves haven't got it), and give `testing/fullBudget.ts` one, so `npm run compare` shows it. Words (a note) need no more. If the app needs a value there, fill it in for older saves in `state/upgrade.ts` → `tidy()`. One a page can't do without (a date it parses, a number it adds) also gets a check in `repair.ts`: a hand-edited budget.json can have anything in it.
 - Renaming a field: keep the old one in `types.ts` marked "Older saves … don't use it" (see `Item.monthEnvelope`), and have `tidy()` move its value to the new one and delete it. Saves in the repo and on other devices still have the old name.
 - When `types.ts` nears 400 lines, move a group of types into its own file the same way (re-exported from `types.ts`).
 - `types.ts` takes two types from elsewhere: `Payslip` (`services/reader/payslip.ts`) and `MonthlyReview` (`features/insights/logic/review.ts`).
