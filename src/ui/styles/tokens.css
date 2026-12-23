@@ -44,7 +44,6 @@
   --scrim: rgba(12, 24, 28, 0.5);
   --press: rgba(16, 32, 36, 0.1);  /* laid over a button while it's pressed, whatever its colour */
   --shadow-pop: 0 8px 24px rgba(16, 32, 36, 0.14);
-  --shadow-seg: 0 1px 2px rgba(16, 32, 36, 0.12);
 
   /*
    * Palette for accounts, groups, categories and people. The first eight are in an order checked
@@ -110,7 +109,6 @@
     --scrim: rgba(0, 0, 0, 0.6);
     --press: rgba(255, 255, 255, 0.12);
     --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
-    --shadow-seg: 0 1px 2px rgba(0, 0, 0, 0.4);
     /* The same hues, stepped for a dark surface. */
     --pal-teal: #1AA89B; --pal-indigo: #6977D3; --pal-moss: #779E4B; --pal-plum: #A45B9F;
     --pal-ochre: #B8892D; --pal-rose: #B94769; --pal-sky: #3F9BCB; --pal-clay: #C66846;
@@ -131,7 +129,6 @@
   --scrim: rgba(0, 0, 0, 0.6);
   --press: rgba(255, 255, 255, 0.12);
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-seg: 0 1px 2px rgba(0, 0, 0, 0.4);
   /* The same hues, stepped for a dark surface. */
   --pal-teal: #1AA89B; --pal-indigo: #6977D3; --pal-moss: #779E4B; --pal-plum: #A45B9F;
   --pal-ochre: #B8892D; --pal-rose: #B94769; --pal-sky: #3F9BCB; --pal-clay: #C66846;

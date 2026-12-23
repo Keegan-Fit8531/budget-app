@@ -28,12 +28,14 @@
   .modal { animation-name: sheet-in; animation-duration: .32s; }
   .modal-back.closing .modal { animation-name: sheet-out; animation-duration: .22s; }
 }
-/* A wide pop-up for lists of accounts (Deposits): the rows inside are outlined, as they sit on a card. */
+/* A wide pop-up for the list of accounts (Payday split): a row each on the panel itself, a thin line between them, and what a row opens under it. */
 .modal.wide { max-width: 760px; }
-.modal .acc-section { border: 1px solid var(--line); }
-.acc-section.bare, .modal .acc-section.bare { border: 0; background: none; }
+.modal .acc-section { border-radius: 0; }
+.modal .acc-section + .acc-section { border-top: 1px solid var(--line); }
+.modal .acc-head { min-height: 52px; padding: 0; border-radius: 0; font-size: var(--fs-lg); }
+.modal .acc-body { padding: var(--s-1) 0 var(--s-5); }
 .acc-section.bare > .acc-head { display: none; }
-.acc-section.bare .acc-body, .modal .acc-section.bare .acc-body { padding: 0; }
+.modal .acc-section.bare > .collapse .acc-body { padding: 0; }
 /* A pop-up's form shown inside another pop-up's tab: just the form, no second panel or heading. */
 .modal-back.inline { position: static; inset: auto; background: none; padding: 0; z-index: auto; display: block; animation: none; }
 .modal-back.inline > .modal { box-shadow: none; padding: 0; max-width: none !important; max-height: none; overflow: visible; animation: none; border-radius: 0; background: none; }
@@ -43,8 +45,6 @@
 /* A pop-up with tabs keeps its place: pinned near the top on a wide screen, a steady height as a phone sheet. */
 @media (min-width: 601px) { .modal-back:has(> .modal.pinned) { align-items: flex-start; padding-top: 8vh; } .modal.pinned { max-height: 84vh; } }
 @media (max-width: 600px) { .modal.pinned { min-height: 70vh; } }
-.modal .acc-head { padding: var(--s-3) var(--s-4); }
-.modal .acc-body { padding: 0 var(--s-4) var(--s-4); }
 @media (prefers-reduced-motion: reduce) { .modal-back, .modal, .modal-back.closing, .modal-back.closing .modal { animation: none; } }
 
 /* Small floating labels and chart read-outs */
@@ -82,10 +82,10 @@
 .disc-head { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; background: none; border: 0; cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); text-align: left; }
 .disc-head.wide { display: flex; width: 100%; }
 .disc-head.wide > .chev { margin-left: auto; }   /* title and its count together, the chevron at the far end */
-.disc-head .disc-meta { font-weight: 500; color: var(--muted); }
+.disc-head .disc-meta { font-weight: 400; color: var(--muted); }
 .disc-head > .disc-meta::before { content: '· '; }
 .chev { display: inline-grid; flex: 0 0 auto; transition: transform .25s var(--ease-out); color: var(--muted); }
-[aria-expanded="true"] > .chev, .chev.open { transform: rotate(180deg); }
+[aria-expanded="true"] > .chev, .list-head[aria-expanded="true"] .chev, .chev.open { transform: rotate(180deg); }
 .disc-body { padding-top: var(--s-1); display: flex; flex-direction: column; gap: var(--s-3); }
 /* Opening and closing (Collapse): the height grows from nothing while the content fades in, and back. */
 .collapse { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
@@ -121,18 +121,14 @@
 
 /* A payment plan inside a debt: tap to edit */
 /* A debt's plans read as rows of the list they're in (a line between), not cards inside the card. */
-.plan-row { text-align: left; border: 0; border-bottom: 1px solid var(--line); padding: var(--s-3) 0; background: none; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 6px; width: 100%; }
-.plan-row:last-child { border-bottom: 0; }
-@media (hover: hover) { .plan-row:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); } }
-.plan-row:active { box-shadow: inset 0 0 0 100vmax var(--press); }
 
 
 /* ---------- Touch targets ---------- */
 /* Small controls keep their look, but a finger gets the full --tap (44px) around them. The swatches grow
    instead: in their tight grid, the areas would overlap. */
 @media (pointer: coarse) {
-  .icon-btn.mini, .icon-btn.sm, .btn.small, .btn.link, .disc-head, .chip, button.sync-pill, .rule-key { position: relative; }
-  .icon-btn.mini::before, .icon-btn.sm::before, .btn.small::before, .btn.link::before, .disc-head::before, .chip::before, button.sync-pill::before, .rule-key::before {
+  .icon-btn.mini, .icon-btn.sm, .btn.small, .btn.link, .disc-head, button.sync-pill, .rule-key { position: relative; }
+  .icon-btn.mini::before, .icon-btn.sm::before, .btn.small::before, .btn.link::before, .disc-head::before, button.sync-pill::before, .rule-key::before {
     content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     width: max(100%, var(--tap)); height: max(100%, var(--tap));
   }

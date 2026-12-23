@@ -69,11 +69,11 @@
 @media (prefers-reduced-motion: reduce) { .btn:active, .icon-btn:active, .seg button:active, .fab:active { transform: none; } }
 
 /* ---------- Segmented control (a choice of views) ---------- */
-.seg { display: inline-flex; background: var(--soft); border-radius: var(--r-md); padding: 3px; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg { display: inline-flex; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .seg::-webkit-scrollbar { display: none; }
-.seg button { min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
+.seg button { min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
 @media (hover: hover) { .seg button:hover { color: var(--ink); } }
-.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-seg); }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--soft); color: var(--ink); font-weight: 600; }
 .seg.fill { display: flex; }
 .seg.fill button { flex: 1 1 0; padding: 0 6px; }
 @media (max-width: 899px) {
@@ -88,24 +88,21 @@
 .fig { font-size: var(--fs-2xl); font-weight: 700; line-height: 1.15; }
 .fig-sm { font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; }
 
-/* A labelled figure. Inside a card it's an inset tile; in a .stats strip it's a column. */
-.stat { background: var(--soft); border-radius: var(--r-md); padding: var(--s-3) var(--s-4); min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.stat > b { font-size: var(--fs-xl); line-height: 1.25; }
-.stat.tight { padding: 10px var(--s-3); }
-.stat.tight > b { font-size: var(--fs-lg); }
+/* A labelled figure: a plain column, on the card itself. */
+.stat { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.stat > b { font-size: var(--fs-lg); line-height: 1.25; }
 /* The row of headline figures at the top of a page: one card, divided by hairlines. */
 .stats { display: flex; flex-wrap: wrap; gap: 1px; background: var(--line); border-radius: var(--r-xl); overflow: hidden; }
-.stats > .stat { flex: 1 1 150px; background: var(--card); border-radius: 0; padding: var(--s-4) var(--s-5); }
+.stats > .stat { flex: 1 1 150px; background: var(--card); padding: var(--s-4) var(--s-5); }
 .stats > .stat > b { font-size: var(--fs-2xl); }
 @media (max-width: 899px) {
   .stats > .stat { flex-basis: 40%; padding: var(--s-3) var(--s-4); }
   .stats > .stat > b { font-size: var(--fs-xl); }
 }
-/* Three figures in a row that never wrap their labels (e.g. in the account / still to come / spare) */
-.trio { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s-2); }
-.trio .stat { padding: 10px var(--s-3); }
-.trio .stat > b { font-size: var(--fs-lg); }
-.trio .stat > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Two to four figures side by side (Card.tsx → Tiles): a label is cut off, a note wraps rather than lose its end. */
+.trio { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s-4); }
+.trio .stat > .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trio .stat > .xs { overflow-wrap: anywhere; }
 
 /* ---------- Marks: dots, icon chips, pills ---------- */
 .dot { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; background: var(--muted); }
@@ -134,8 +131,7 @@ button.sync-pill:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .sync-pill.busy .sync-icon { animation: none; } }
 /* Phone: a current bank pill shows only its icon (its time is in the tooltip and label), so names aren't cut off. */
 @media (max-width: 899px) { button.sync-pill.fresh { width: 28px; padding: 0; justify-content: center; } button.sync-pill.fresh .sync-when { display: none; } }
-.conv { display: flex; flex-wrap: wrap; gap: 6px; }
-.conv span { background: var(--soft); border-radius: var(--r-sm); padding: 4px var(--s-2); font-size: var(--fs-xs); color: var(--muted); }
+.conv { display: flex; flex-wrap: wrap; gap: 2px var(--s-4); font-size: var(--fs-sm); color: var(--muted); }
 
 /* ---------- Messages ---------- */
 .alert { background: var(--bad-bg); color: var(--bad); border-radius: var(--r-lg); padding: var(--s-3) var(--s-4); font-size: var(--fs-md); display: flex; gap: 10px; }
@@ -148,36 +144,43 @@ button.sync-pill:disabled { cursor: default; }
 .note { font-size: var(--fs-sm); color: var(--muted); }
 
 /* ---------- Lists and tables ---------- */
-.list-row { display: flex; align-items: center; gap: var(--s-3); padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-md); }
-.list-row:last-child { border-bottom: 0; }
-.list-row.small { font-size: var(--fs-sm); padding: var(--s-2) 0; }
-button.list-row, a.list-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; text-align: left; color: inherit; text-decoration: none; }
-@media (hover: hover) { button.list-row:hover, a.list-row:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); } }
-button.list-row:active, a.list-row:active { box-shadow: inset 0 0 0 100vmax var(--press); }
-.list-row.picked { background: var(--soft); border-radius: var(--r-sm); padding-inline: var(--s-2); border-bottom-color: transparent; }
-/* ui/DetailParts.tsx → DateRow: every list in a card's Details, the same columns and weights. */
-.date-row { align-items: flex-start; }
-.date-row .row-date { flex: 0 0 60px; color: var(--muted); }
-.date-row .row-amt { font-weight: 600; white-space: nowrap; }
-.date-row .row-mark { display: grid; align-self: center; color: var(--muted); }
-.date-row.muted .row-amt { font-weight: 500; }
-.detail-tabs .seg.fill button { padding: 0 4px; }
 /* ui/List.tsx: a list like a bank statement. One size of text, one line a row, and headings that stay put while it scrolls. */
 .list { display: flex; flex-direction: column; font-size: var(--fs-lg); }
 .list > .input { margin-bottom: var(--s-2); }
+.card-head + .list { margin-top: var(--s-2); }
+/* A short list with no headings runs in two columns on a laptop. */
+@media (min-width: 900px) { .list.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-8); } }
 .list-group { scroll-margin-top: var(--stick); }
-.list-head { position: sticky; top: var(--stick); z-index: 2; display: flex; align-items: center; gap: var(--s-4); min-height: var(--tap); background: var(--card); font-size: inherit; font-weight: 600; }
+.list-head { position: sticky; top: var(--stick); z-index: 2; display: flex; align-items: center; gap: var(--s-4); min-height: 40px; background: var(--card); font-size: inherit; font-weight: 600; }
 .list-head .muted { font-weight: 400; }
 .list-group ~ .list-group > .list-head { border-top: 1px solid var(--line); }
-button.list-head, .line { width: 100%; padding: 0; border: 0; text-align: left; cursor: pointer; }
-.line { display: flex; align-items: baseline; gap: var(--s-3); min-height: var(--tap); padding: 10px 0; background: none; }
-button.list-head:active, .line:active { box-shadow: inset 0 0 0 100vmax var(--press); }
+button.list-head, .line { width: 100%; padding: 0; border: 0; text-align: left; }
+button.list-head { min-height: var(--tap); padding: var(--s-2) 0; }
+.line { display: flex; align-items: baseline; gap: var(--s-3); padding: 6px 0; background: none; }
+/* A row a tap opens is tall enough for a thumb, and so are the ones it's among. */
+button.line, a.line, .list-group:has(> button.line) > .line { min-height: var(--tap); padding: 10px 0; }
+a.line { color: inherit; text-decoration: none; }
+button.list-head, button.line { cursor: pointer; }
+button.list-head:active, button.line:active, a.line:active { box-shadow: inset 0 0 0 100vmax var(--press); }
 .line-day { flex: 0 0 20px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.list-head .dot { display: inline-block; margin-right: var(--s-2); }
+.line-name .chev { vertical-align: -3px; }
+.line-name > .small > .chev { margin-left: 6px; }
+.list > .btn { align-self: flex-start; }
+/* The name, then its note: beside the name's last word when there's room, else under it. */
+.line-name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.line-name > :first-child { margin-right: var(--s-2); }
+.line-name > .small { display: inline-block; font-weight: 400; }
+.line-name > .clip { display: block; margin: 0; }
+/* What a tap on a row shows, under it (in line with the names when there are days). */
+.line-more { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding-bottom: var(--s-3); overflow-wrap: anywhere; }
+.line-more.in { padding-left: 32px; }
 .line-amt { font-weight: 600; }
+.line-after { flex: 0 0 64px; text-align: right; }
 .line.muted { color: var(--muted); }
 .line.muted .line-amt { font-weight: 400; }
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.table th { font-weight: 500; color: var(--muted); text-align: right; padding: 6px var(--s-1); }
+.table th { font-weight: 400; color: var(--muted); text-align: right; padding: 6px var(--s-1); }
 .table td { text-align: right; padding: var(--s-2) var(--s-1); border-top: 1px solid var(--line); }
 .table th:first-child, .table td:first-child { text-align: left; }
 .table tr.picked td { background: var(--soft); }
@@ -241,7 +244,7 @@ select {
 select:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 1px; }
 select::-ms-expand { display: none; }
 /* A small dropdown inside a row (a shop's category): a compact chip with a smaller chevron. */
-select.select-sm { min-height: 30px; padding-left: 10px; padding-right: 28px !important; border-radius: var(--r-sm); font-size: var(--fs-xs); font-weight: 500; background-position: right 8px center; background-size: 14px 14px; background-color: var(--card); }
+select.select-sm { min-height: 30px; padding-left: 10px; padding-right: 28px !important; border-radius: var(--r-sm); font-size: var(--fs-xs); background-position: right 8px center; background-size: 14px 14px; background-color: var(--card); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239FADAF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");

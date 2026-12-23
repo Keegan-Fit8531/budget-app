@@ -40,7 +40,7 @@ export function CostModal({ goal, cost, onClose }: { goal: SavingsGoal; cost?: G
     const el = at === 'name' ? nameRef.current : at === 'amount' ? amountRef.current : null;
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.focus();
   };
-  const fieldErr = (at: typeof errAt) => (err && errAt === at ? <span className="error small" role="alert" style={{ fontWeight: 500 }}>{err}</span> : null);
+  const fieldErr = (at: typeof errAt) => (err && errAt === at ? <span className="error small" role="alert">{err}</span> : null);
   const [err, setErr] = useState('');
   const dirty = useChanged({ name, amount, category, newCategory, due, pay, split, paidOn });
 

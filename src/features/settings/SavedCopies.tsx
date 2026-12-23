@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { MonthList, type ShownRow } from '../../shared/MonthList';
 import { Section } from '../../ui/components';
 import { useBudget } from '../../state/store';
 import { COPIES_CHANGED, KEEP_DAYS, listCopies, readCopy, type CopyInfo } from '../../state/versions';
@@ -8,7 +9,6 @@ import { askConfirm } from '../../ui/confirm';
 export function SavedCopies() {
   const { restoreVersion } = useBudget();
   const [copies, setCopies] = useState<CopyInfo[] | null>(null);
-  const [all, setAll] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // Listed again whenever a copy is stored (Start over, a restore, a sync keeping a copy), not only on opening.
   useEffect(() => {
@@ -27,28 +27,17 @@ export function SavedCopies() {
     setTimeout(() => { void listCopies().then(setCopies); }, 300);
   }
   const last = copies?.[0];
-  const older = (copies ?? []).slice(1);
+  const rows = useMemo(() => (copies ?? []).map((c): ShownRow => {
+    const at = new Date(c.at), date = [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    return { id: c.at, date, amount: 0, name: c.summary, show: at.toLocaleString('en-NZ', { hour: 'numeric', minute: '2-digit' }), onClick: () => void restore(c) };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `restore` only uses what never changes
+  }), [copies]);
   return (
     <Section title="Saved copies" summary={last ? `Last saved ${when(last.at)}` : copies ? 'None yet: one is saved each day you make a change' : ''}>
-      <p className="small muted">A copy of everything is saved once a day, just before that day’s first change, and kept for {Math.round(KEEP_DAYS / 30)} months. If an upload or a change goes wrong, put the last saved copy back. What you have now is saved first, so you can switch back.</p>
+      <p className="small muted">A copy of everything is saved once a day, just before that day’s first change, and kept for {Math.round(KEEP_DAYS / 30)} months. If an upload or a change goes wrong, put one back: tap it below. What you have now is saved first, so you can switch back.</p>
       {copies && copies.length === 0 && <p className="small muted">No saved copies yet{typeof indexedDB === 'undefined' ? ': this browser can’t keep them' : ''}.</p>}
-      {last && (
-        <div className="list-row">
-          <span className="grow"><b>{when(last.at)}</b><span className="small muted block">{last.summary}</span></span>
-          <button className="btn primary small" onClick={() => void restore(last)}>Restore last saved</button>
-        </div>
-      )}
-      {older.length > 0 && (
-        <>
-          {(all ? older : older.slice(0, 6)).map((c) => (
-            <div key={c.at} className="list-row">
-              <span className="grow"><b>{when(c.at)}</b><span className="small muted block">{c.summary}</span></span>
-              <button className="btn small" onClick={() => void restore(c)}>Restore</button>
-            </div>
-          ))}
-          {!all && older.length > 6 && <button className="btn small" onClick={() => setAll(true)}>Show all {copies!.length} copies</button>}
-        </>
-      )}
+      {last && <button className="btn primary small" style={{ alignSelf: 'flex-start' }} onClick={() => void restore(last)}>Restore last saved</button>}
+      <MonthList rows={rows} what="copies" />
       {msg && <p className={`small${msg.ok ? '' : ' error'}`} role="status">{msg.text}</p>}
     </Section>
   );

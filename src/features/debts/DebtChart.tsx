@@ -133,7 +133,7 @@ export function DebtChart({ budget }: { budget: Budget }) {
           <GridLines at={[0, 0.5, 1]} max={maxPay} y={yP} left={padL} width={innerW} />
           {/* The two charts kept apart: a rule, then the second one's own heading. */}
           <line x1={0} x2={width} y1={topH + 14} y2={topH + 14} stroke="var(--line)" strokeWidth="1" />
-          <text x={0} y={barTop - 14} fontSize="13" fontWeight="700" fill="var(--ink)">Payments each pay</text>
+          <text x={0} y={barTop - 14} fontSize="13" fontWeight="600" fill="var(--ink)">Payments each pay</text>
 
           {/* Today marker */}
           {nowI >= 0 && (

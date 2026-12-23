@@ -5,13 +5,13 @@ import { dateError, fmtShort, todayISO } from '../../core/dates';
 import { hasSetAsides } from '../../engine/setAside';
 import { periodContaining, shiftPeriod } from '../../engine/periods';
 import { accountHistory, recordCost, removeCost } from './logic/history';
-import { cash, parseMoney } from '../../core/money';
+import { cash, money, parseMoney } from '../../core/money';
 import { asideNames } from '../../engine/rebalance';
 import { newId, useBudget } from '../../state/store';
 import type { Account, AccountEvent } from '../../core/types';
 import { Icon } from '../../ui/Icon';
-import { Disclosure, Modal, ModalFoot } from '../../ui/components';
-import { DateRow } from '../../ui/DetailParts';
+import { MonthList, type ShownRow } from '../../shared/MonthList';
+import { Modal, ModalFoot } from '../../ui/components';
 import { useUnsaved } from '../../ui/unsaved';
 
 /** Record money spent from an account outside its plan (a tyre puncture): it comes off what's in the account. A tab in the account's pop-up. */
@@ -84,15 +84,16 @@ export function OneOffCostForm({ account: a, onDone }: { account: Account; onDon
   );
 }
 
-/** An account's history, latest first: balances entered and one-off costs (which can be removed). */
+/** An account's history by month: its balances, and its one-off costs (a tap removes one). */
 export function AccountHistoryList({ account: a }: { account: Account }) {
   const { budget, update } = useBudget();
-  const list = accountHistory(budget, a.id);
-  const [all, setAll] = useState(false);
   const [removing, setRemoving] = useState<AccountEvent | null>(null);
+  const rows = useMemo(() => accountHistory(budget, a.id).map((e): ShownRow => ({
+    id: e.id, date: e.date, amount: e.amount,
+    ...(e.kind === 'cost' ? { name: e.note || 'One-off cost', note: 'one-off cost', show: `−${money(e.amount)}`, onClick: () => setRemoving(e) } : { name: 'Balance', show: money(e.amount) }),
+  })), [budget, a.id]);
   const entry = budget.balances?.[a.id];
-  if (!list.length) return null;
-  const shown = all ? list : list.slice(0, 5);
+  if (!rows.length) return null;
 
   function remove(putBack: boolean) {
     if (!removing) return;
@@ -102,18 +103,8 @@ export function AccountHistoryList({ account: a }: { account: Account }) {
   }
 
   return (
-    <Disclosure title="History" meta={list.length}>
-      <div>
-      {shown.map((e) => (
-        <DateRow key={e.id} date={fmtShort(e.date)} title={e.kind === 'cost' ? e.note || 'One-off cost' : 'Balance updated'}
-          note={e.kind === 'cost' ? 'One-off cost' : 'From your banking app'} amount={e.kind === 'cost' ? `−${cash(e.amount)}` : cash(e.amount)}
-          mark={e.kind === 'cost'
-            ? <button className="icon-btn mini plain" aria-label={`Remove ${e.note || 'one-off cost'} (${cash(e.amount)})`} onClick={() => setRemoving(e)}><Icon name="x" size={14} /></button>
-            : <span style={{ width: 32 }} />} />
-      ))}
-      </div>
-      {list.length > shown.length && <button className="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setAll(true)}>Show {list.length - shown.length} more</button>}
-
+    <>
+      <MonthList rows={rows} what="entries" />
       {removing && (
         <Modal title={`Remove ${removing.note || 'this cost'} (${cash(removing.amount)})?`} width={460} onClose={() => setRemoving(null)}>
           {(close) => entry ? (
@@ -126,6 +117,6 @@ export function AccountHistoryList({ account: a }: { account: Account }) {
           ) : <button className="btn primary" onClick={() => remove(false)}>Remove it</button>}
         </Modal>
       )}
-    </Disclosure>
+    </>
   );
 }

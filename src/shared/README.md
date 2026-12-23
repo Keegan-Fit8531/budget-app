@@ -14,8 +14,10 @@ logic go in `ui/` instead; a component only one page uses goes in that page's fo
 - `payLine.ts`: the line under the Accounts and Debts titles: "This pay · day 22 of 29", or another pay by its month ("December pay"), then a day you picked. Not "Next pay · 18 Jan": Debts shows a pay on its last day, and that date read as January; a pay's dates don't fit beside the buttons on a phone.
 - `payLine.test.ts`: this pay, another pay, a day picked.
 - `PaySettings.tsx`: `PaySettings`, the pay settings (payday's day, changed only once confirmed; weekend rules; expected pay; the account it lands in; the next paydays). On Settings and in the Planner's Pay pop-up.
-- `Transactions.tsx`: an account's or a card's transactions like a bank statement (`TransactionList`): a search box, what's pending, then a heading for each month that opens and folds. A tap on a row shows its category and the bank's whole text. Used by Accounts and Debts.
-- `txnList.ts`: what that list holds: `txnRows` (latest first), `txnName` (what a row is called), `txnGroups` (pending, then months), `spentIn`, `txnSearch`. `txnList.test.ts`: the same rows and total as the bank sent.
+- `MonthList.tsx`: `MonthList`, a long list by month like a bank statement (`ui/DESIGN.md` → A list): a search box over 50 rows, what's pending, then a heading for each month that opens and folds. Transactions, payments to a debt, an account's history, a goal's bank moves and the saved copies all use it.
+- `monthRows.ts`: what it holds: `monthGroups` (pending, then months), `openMonths` (the ones that start open), `rowSearch`, `monthTitle`. `monthRows.test.ts`.
+- `Transactions.tsx`: `TransactionList`, an account's or a card's transactions as a `MonthList`: a tap on a row shows its category and the bank's whole text. Used by Accounts and Debts.
+- `txnList.ts`: its rows: `txnRows` (latest first), `txnName` (what a row is called), `categoryOf`, `spentIn`. `txnList.test.ts`: the same rows and total as the bank sent.
 - `Questions.tsx`: what Bill check (Accounts) and Plan check (Debts) share: `useOpensForNew` (the pop-up opens by itself when a sync turns up a question not shown on this device yet), `QuestionsButton` (the header button) and `YourAnswers` (each with Undo).
 - `SyncPill.tsx`: the pill that says where a balance came from (bank connection, entered, none) and how current it is; tapping it syncs. An entered balance a sync can still change (`canSync`: a card on Debts while the bank connection is set up) is a sync button too. Used by Accounts, Debts and Savings.
 

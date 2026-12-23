@@ -1,30 +1,25 @@
+import type { ReactNode } from 'react';
 import { Icon } from '../../ui/Icon';
 import { DraftInput } from '../../ui/DraftInput';
-import { AccIcon, Chevron, Collapse, Disclosure } from '../../ui/components';
+import { Chevron, Collapse, Disclosure, Dot } from '../../ui/components';
 import { ColorPicker } from '../../ui/ColorPicker';
-import { fmtShort, ordinal, todayISO } from '../../core/dates';
+import { fmtShort, todayISO } from '../../core/dates';
 import { depositFor } from '../../engine/balances/deposits';
 import { exactNeed, modeOf } from '../../engine/balances/outflows';
 import { levelSteps } from '../../engine/balances/level';
 import { topsUp } from '../../engine/balances/topUps';
-import { debtPerPay } from '../debts/logic/amounts';
 import { averageNeed } from '../../engine/plan';
-import { convert } from '../../engine/frequency';
-import { paidBackTotal, yourShare } from '../../engine/paidBack';
-import { envelopeBudget, envelopeSpan, isEnvelope, isSetAside, setAsidePerPay } from '../../engine/setAside';
-import { itemDates } from '../../engine/occurrences';
+import { isEnvelope, isSetAside, setAsidePerPay } from '../../engine/setAside';
 import { periodContaining, shiftPeriod } from '../../engine/periods';
 import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
 import { RoundSetting } from '../../shared/PaydayControl';
 import { useBudget } from '../../state/store';
 import { asideNames, balancedMode } from '../../engine/rebalance';
 import { PAYDAY_MODE_HINT, PAYDAY_MODE_LABEL } from './logic/paydayModes';
+import { CostList } from './CostList';
 import { ModeTable } from './ModeTable';
 import type { Account, Item, PaydayMode } from '../../core/types';
 import { askConfirm } from '../../ui/confirm';
-
-
-const FREQ_LABEL = { once: 'one-off', weekly: 'weekly', fortnightly: 'fortnightly', monthly: 'monthly', yearly: 'yearly' };
 
 /** Archiving takes an account's costs and payday send out of the plan (they come back with Restore), so it asks when there are any. */
 async function confirmArchive(name: string, costs: number, sends: number): Promise<boolean> {
@@ -35,10 +30,10 @@ async function confirmArchive(name: string, costs: number, sends: number): Promi
 }
 
 /** One account in Payday split: its name, colour, payday amount and costs (open in the list, or on its own as `bare`). */
-export function AccountSection({ account: a, open, bare, onToggle, periodNeed, periodSends, periodDays, onEditItem, onAddItem }: {
+export function AccountSection({ account: a, open, bare, nav, onToggle, periodNeed, periodSends, periodDays, onEditItem, onAddItem }: {
   account: Account; open: boolean; onToggle: () => void; periodNeed: number;
-  /** Just the settings, without its row and heading (when it's already the only thing shown). */
-  bare?: boolean;
+  /** Just what's inside, without its row (when it's the only account shown). `nav` then picks the pay its amount is for. */
+  bare?: boolean; nav?: ReactNode;
   /** What the pay being viewed sends here: the same figure the Planner shows. */
   periodSends: number; periodDays: number;
   onEditItem: (i: Item) => void; onAddItem: () => void;
@@ -53,7 +48,7 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
   // The Level amount's next payday and each pay it changes after (a year ahead).
   const steps = mode === 'smooth' ? levelSteps(budget, a.id) : [];
   const hasBalance = !!budget.balances?.[a.id];
-  const items = budget.items.filter((i) => i.accountId === a.id).sort((x, y) => x.name.localeCompare(y.name));
+  const items = budget.items.filter((i) => i.accountId === a.id);
   const avgNeed = averageNeed(budget, a.id);
   const today = todayISO();
   // Money put aside here (a WOF, tyres) stays in the account; the bills are what really comes out.
@@ -95,46 +90,27 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
   return (
     <section id={bare ? undefined : `dep-${a.id}`} className={`acc-section${bare ? ' bare' : ''}`} style={{ opacity: a.archived ? 0.6 : 1, scrollMarginTop: 8 }}>
       <button className="acc-head" aria-expanded={open} onClick={onToggle}>
-        <AccIcon color={a.color} name={a.kind === 'external' ? 'send' : 'bank'} />
-        <span className="grow">
-          <b className="block">{a.name}</b>
-          <span className="small muted">
-            {isPay ? 'Pay lands here' : a.kind === 'external' ? 'Sent elsewhere' : `${costCount} cost${costCount === 1 ? '' : 's'}`}
-            {a.archived ? ' · archived' : ''}
-          </span>
+        <Dot color={a.color} />
+        <span className="line-name">
+          <span>{a.name}</span>
+          <span className="small muted">{[isPay ? 'pay lands here' : a.kind === 'external' ? 'sent elsewhere' : '', a.archived && 'archived'].filter(Boolean).join(' · ')}</span>
         </span>
-        {!isPay && (
-          <span className="right">
-            <b className="num">{cash(periodSends)}</b>
-            <span className="small muted block">a pay</span>
-          </span>
-        )}
-        <Chevron />
+        {!isPay && <b className="num">{cash(periodSends)}</b>}
+        <Chevron size={16} />
       </button>
 
       <Collapse open={open}>
         <div className="acc-body">
-          <div className="form-grid">
-            <label className="field">Name
-              <DraftInput value={a.name} onCommit={(v) => set('name', v.trim() || a.name)} />
-            </label>
-            <label className="field">Type
-              <select value={a.kind} onChange={(e) => set('kind', e.target.value as Account['kind'])}>
-                <option value="bank">My bank account</option>
-                <option value="external">Sent elsewhere (card, person, fund)</option>
-              </select>
-            </label>
-            <label className="field">Group
-              <select value={a.groupId} onChange={(e) => set('groupId', e.target.value)}>
-                {budget.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            </label>
-            <ColorPicker value={a.color} onChange={(c) => set('color', c)} />
-          </div>
+          {(a.kind === 'bank' || costCount > 0) && (
+            <>
+              <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={onAddItem}><Icon name="plus" size={16} /> Add cost</button>
+              <CostList accountId={a.id} onEdit={onEditItem} />
+            </>
+          )}
 
           {!isPay && (
-            <div className="stack gap-8">
-              <span className="small muted">How payday fills this account</span>
+            <Disclosure title="How payday fills it" meta={PAYDAY_MODE_LABEL[mode]} defaultOpen={!costCount}>
+              {nav}
               {(bills.length > 0 || items.length > 0 || heldDebts.length > 0) && (
                 <div className="seg" role="group" aria-label="How payday fills this account" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
                   {/* Set amount: when balancing is not choosing for you, or you already use it. */}
@@ -229,67 +205,33 @@ export function AccountSection({ account: a, open, bare, onToggle, periodNeed, p
                   )}
                 </Disclosure>
               )}
-            </div>
+            </Disclosure>
           )}
 
-          {(a.kind === 'bank' || items.length > 0 || heldDebts.length > 0) && (
-            <div>
-              <div className="card-head" style={{ marginBottom: 4 }}>
-                <h3 className="h3">{asides.length === 0 && heldDebts.length === 0 ? 'Costs paid from here' : bills.length || heldDebts.length ? 'Costs and money put aside' : 'Money put aside here'}</h3>
-                <button className="btn small" onClick={onAddItem}><Icon name="plus" size={16} /> Add cost</button>
+          <Disclosure title="Name, group and colour" defaultOpen={!costCount}>
+            <div className="form-grid">
+              <label className="field">Name
+                <DraftInput value={a.name} onCommit={(v) => set('name', v.trim() || a.name)} />
+              </label>
+              <label className="field">Type
+                <select value={a.kind} onChange={(e) => set('kind', e.target.value as Account['kind'])}>
+                  <option value="bank">My bank account</option>
+                  <option value="external">Sent elsewhere (card, person, fund)</option>
+                </select>
+              </label>
+              <label className="field">Group
+                <select value={a.groupId} onChange={(e) => set('groupId', e.target.value)}>
+                  {budget.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>
+              </label>
+              <ColorPicker value={a.color} onChange={(c) => set('color', c)} />
+            </div>
+            {!isPay && (
+              <div className="row">
+                <button className="btn small ghost" onClick={async () => { if (a.archived || await confirmArchive(a.name, items.length, periodSends)) set('archived', !a.archived); }}>{a.archived ? 'Restore account' : 'Archive account'}</button>
               </div>
-              {items.length === 0 && heldDebts.length === 0 && <p className="small muted">No costs yet.</p>}
-              {heldDebts.map((d) => {
-                const perPay = debtPerPay(budget, d);
-                const stmt = d.statementDay ? ordinal(d.statementDay) : 'statement day';
-                return (
-                  <a key={d.id} className="list-row" href="#/debts" title={`Open ${d.name} in Debts to change where the payment is stored`}>
-                    <span className="grow">
-                      {d.name}
-                      <span className="small muted block">
-                        Debt payment · stored here until the {stmt} · set on {d.name} in Debts
-                      </span>
-                    </span>
-                    <b>{perPay !== undefined ? cash(perPay) : '—'}</b>
-                    <Icon name="card" size={16} />
-                  </a>
-                );
-              })}
-              {items.map((i) => {
-                const kept = isSetAside(i);
-                const env = isEnvelope(i);
-                const next = kept || env ? undefined : itemDates(i, today, '2100-01-01', budget.settings)[0];
-                return (
-                  <button key={i.id} className="list-row" onClick={() => onEditItem(i)}>
-                    <span className="grow">
-                      {i.name}
-                      <span className="small muted block">
-                        {kept
-                          ? `${FREQ_LABEL[i.frequency]} · put aside, ${cash(setAsidePerPay(i))} a pay${i.maxSaved ? ` · max ${cash(i.maxSaved)}` : ''}${i.end && i.end < today ? ' · stopped' : i.start > today ? ` · from ${fmtShort(i.start)}` : ''}`
-                          : env
-                          ? `${FREQ_LABEL[i.frequency]} · ${envelopeSpan(i)} envelope ${cash(envelopeBudget(i))} · resets each ${envelopeSpan(i)}${i.end && i.end < today ? ' · stopped' : i.start > today ? ` · from ${fmtShort(i.start)}` : ''}`
-                          : <>
-                            {FREQ_LABEL[i.frequency]}{next ? ` · next ${fmtShort(next)}` : ' · finished'}
-                            {i.breaks?.length ? ` · not in ${i.breaks.length} break${i.breaks.length === 1 ? '' : 's'}`
-                              : i.frequency !== 'once' && i.frequency !== 'monthly' ? ` · ${cash(convert(i.amount, i.frequency, 'month'))}/mo avg` : ''}
-                            {paidBackTotal(i) ? ` · your share ${cash(yourShare(i))}` : ''}
-                          </>}
-                        {i.note ? ` · ${i.note}` : ''}
-                      </span>
-                    </span>
-                    <b>{cash(i.amount)}</b>
-                    <Icon name="edit" size={16} />
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {!isPay && (
-            <div className="row">
-              <button className="btn small ghost" onClick={async () => { if (a.archived || await confirmArchive(a.name, items.length, periodSends)) set('archived', !a.archived); }}>{a.archived ? 'Restore account' : 'Archive account'}</button>
-            </div>
-          )}
+            )}
+          </Disclosure>
         </div>
       </Collapse>
     </section>

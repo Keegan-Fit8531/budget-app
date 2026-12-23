@@ -53,7 +53,7 @@ export function DepositsModal({ openId, onClose }: { openId?: string; onClose: (
     <Modal title="Payday split" sub={`${cash(total)} on ${fmtShort(period.start)}`} onClose={onClose} className="wide" history={false}
       actions={<button className="btn small" onClick={addAccount}><Icon name="plus" size={16} /> Account</button>}>
       <PayNav compact />
-      <div className="stack gap-8">
+      <div>
         {shown.map((a) => (
           <AccountSection key={a.id} account={a} open={open === a.id}
             onToggle={() => setOpen(open === a.id ? null : a.id)}
@@ -84,8 +84,7 @@ export function AccountPayday({ account: a }: { account: Account }) {
   const line = plan.accounts.find((p) => p.account.id === a.id);
   return (
     <>
-      <PayNav compact />
-      <AccountSection account={a} open bare onToggle={() => undefined} periodNeed={line?.need ?? 0} periodSends={line?.funded ?? 0} periodDays={period.days}
+      <AccountSection account={a} open bare nav={<PayNav compact />} onToggle={() => undefined} periodNeed={line?.need ?? 0} periodSends={line?.funded ?? 0} periodDays={period.days}
         onEditItem={(item) => setModal({ item })} onAddItem={() => setModal({ accountId: a.id })} />
       {modal && createPortal(<ItemModal item={modal.item} accountId={modal.accountId} onClose={() => setModal(null)} />, document.body)}
     </>

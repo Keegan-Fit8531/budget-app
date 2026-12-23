@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { fmtShort, ordinal, todayISO } from '../../core/dates';
 import { debtAdvice } from '../debts/logic/advice';
 import { accountEnvelopes, transferKey } from '../../engine/envelope';
@@ -10,12 +10,13 @@ import { asideSplit, isHeldInAccount } from '../../engine/setAside';
 import { AsideSpendsDetail, AsideSummary, asideColor } from './AsideCards';
 import { asideSpends } from './logic/asideSpends';
 import { PALETTE, sameColor, tone } from '../../core/colors';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
+import { dayMark } from '../../core/order';
 import type { Account, Budget } from '../../core/types';
-import { Icon } from '../../ui/Icon';
 import { PartsBar, type Part } from '../../ui/PartsBar';
-import { Collapse, Disclosure, FlatDetails, ShortList } from '../../ui/components';
-import { DateRow, DetailTabs } from '../../ui/DetailParts';
+import { Collapse } from '../../ui/components';
+import { DetailTabs } from '../../ui/DetailParts';
+import { ListGroup, ListLine, ListRest } from '../../ui/List';
 import { Tile, Tiles } from '../../ui/Card';
 
 /** Takes `amount` off the last parts (what's not covered when the account is short), so the bar ends at the balance. */
@@ -26,8 +27,6 @@ function trimEnd(parts: Part[], amount: number) {
     amount -= cut;
   }
 }
-
-const when = (days: number) => (days === 0 ? 'today' : days === 1 ? 'tomorrow' : days > 0 ? `in ${days} days` : days === -1 ? 'yesterday' : `${-days} days ago`);
 
 /**
  * An account across the pay you're in. Always shown, kept short: the three figures that matter (paid,
@@ -47,6 +46,9 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
   const leftAmount = st.amount, leftLabel = st.label;
   const toCome = t.rows.filter((r) => r.status !== 'paid');
   const paid = t.rows.filter((r) => r.status === 'paid');
+  // Everything still to come out, in date order; the last ones go on payday morning, before that pay is in.
+  const coming = [...toCome.map((r) => ({ ...r, covered: !t.balanceKnown || !!r.covered, note: r.late ? 'not out yet' : r.days === 0 ? 'today' : r.days === 1 ? 'tomorrow' : '' })),
+    ...earlyRows.map((r) => ({ ...r, covered: morningShort === undefined, note: 'before pay is in' }))];
   const total = t.paid + t.toCome;
   const envelopes = accountEnvelopes(budget, account.id, today);
   const paysBills = budget.items.some((i) => i.accountId === account.id && !isHeldInAccount(i));
@@ -179,7 +181,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
       {t.balanceKnown && leftLabel === 'Short' && <OverNotes t={t} account={account} short />}
 
       {toggle}
-      <Collapse open={open} stacked><FlatDetails.Provider value>
+      <Collapse open={open} stacked>
         <div className="stack gap-12">
           {t.balanceKnown && !(aside && !paysBills) && <>
             {!short && gasHeld > 0 && spareAmt > 0 && !bufferFor && (
@@ -203,49 +205,33 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
 
           {/* The lists, one at a time (ui/DetailParts.tsx): this pay, the next, and the card's `more`. */}
           <DetailTabs name={account.name} tabs={[
-            { id: 'pay', label: 'This pay', content: (toCome.length > 0 || earlyRows.length > 0 || paid.length > 0 || t.moves.length > 0 || (aside && !paysBills)) && <>
-              {(toCome.length > 0 || earlyRows.length > 0) && (
-                <Disclosure title={`To come before ${fmtShort(t.period.nextPayday)}${earlyRows.length ? '’s pay is in' : ''}`} meta={cash(t.toCome + early)}>
-                  <div>
-                    {toCome.map((r, i) => (
-                      <DateRow key={`${r.name}-${r.date}-${i}`} date={fmtShort(r.date)} dateNote={when(r.days)} title={r.name}
-                        note={r.late ? 'not out of any account yet' : undefined} amount={cash(r.amount)}
-                        mark={t.balanceKnown
-                          ? <span className={r.covered ? 'pos' : 'neg'} aria-label={r.covered ? 'covered' : 'not covered'} style={{ display: 'grid' }}><Icon name={r.covered ? 'check' : 'alert'} size={16} /></span>
-                          : <span className="xs muted">check</span>} />
-                    ))}
-                    {earlyRows.map((r, i) => (
-                      <DateRow key={`early-${r.name}-${i}`} date={fmtShort(r.date)} dateNote="before pay is in" title={r.name} amount={cash(r.amount)}
-                        mark={<span className={morningShort === undefined ? 'pos' : 'neg'} aria-label={morningShort === undefined ? 'covered' : 'not covered'} style={{ display: 'grid' }}><Icon name={morningShort === undefined ? 'check' : 'alert'} size={16} /></span>} />
-                    ))}
-                  </div>
-                </Disclosure>
+            { id: 'pay', label: 'This pay', content: (coming.length > 0 || paid.length > 0 || t.moves.length > 0 || (aside && !paysBills)) && <div className="list">
+              {coming.length > 0 && (
+                <ListGroup title={`To come by ${fmtShort(t.period.nextPayday)}`} total={money(t.toCome + early)}>
+                  {coming.map((r, i) => (
+                    <ListLine key={`${r.name}-${r.date}-${i}`} day={dayMark(coming, i)} name={r.name}
+                      note={[r.covered ? '' : <span key="short" className="neg">not covered</span>, r.note].filter(Boolean).map((x, n) => (n ? <Fragment key="and"> · {x}</Fragment> : x))}
+                      amount={<span className={r.covered ? undefined : 'neg'}>{money(r.amount)}</span>} />
+                  ))}
+                </ListGroup>
               )}
-              {paid.length > 0 && (
-                <Disclosure title="Paid this pay" meta={cash(t.paid)}>
-                  <ShortList>
-                    {paid.map((r, i) => (
-                      <DateRow key={`${r.name}-${r.date}-${i}`} muted date={fmtShort(r.date)} title={r.name} note={paidHow(budget, r) || undefined}
-                        amount={cash(r.amount)} mark={<Icon name="check" size={14} />} />
-                    ))}
-                  </ShortList>
-                </Disclosure>
-              )}
+              {/* Money out you said the put-aside money paid for is listed under it, not here. */}
+              <OtherMoves t={{ ...t, moves: t.moves.filter((m) => !budget.asideSpends?.[transferKey(account.id, m.txn)]) }} />
               {aside && (!paysBills || asideSpends(budget, account.id).length > 0) && <AsideSpendsDetail budget={budget} account={account} today={today} />}
-              {/* Money out you said the put-aside money paid for is listed above it, not here. */}
-              <OtherMoves t={{ ...t, moves: t.moves.filter((m) => !budget.asideSpends?.[transferKey(account.id, m.txn)]) }} account={account} />
-            </> },
-            { id: 'next', label: 'Next pay', content: (t.next.rows.length > 0 || more?.next) && <>
+              {paid.length > 0 && (
+                <ListRest title="Paid" total={money(t.paid)}>
+                  {paid.map((r, i) => <ListLine key={`${r.name}-${r.date}-${i}`} day={dayMark(paid, i)} name={r.name} note={paidHow(budget, r)} amount={money(r.amount)} />)}
+                </ListRest>
+              )}
+            </div> },
+            { id: 'next', label: 'Next pay', content: (t.next.rows.length > 0 || more?.next) && <div className="list">
               {t.next.rows.length > 0 && (
-                <Disclosure title={`Next pay, ${fmtShort(t.next.period.start)}`}
-                  meta={`+${cash(t.next.deposit)} in · ${cash(t.next.rows.reduce((s, r) => s + r.amount, 0))} out`}>
-                  <ShortList>
-                    {t.next.rows.map((r, i) => <DateRow key={`${r.name}-${r.date}-${i}`} date={fmtShort(r.date)} title={r.name} amount={cash(r.amount)} />)}
-                  </ShortList>
-                </Disclosure>
+                <ListGroup title={fmtShort(t.next.period.start)} total={`+${cash(t.next.deposit)} in · ${cash(t.next.rows.reduce((s, r) => s + r.amount, 0))} out`}>
+                  {t.next.rows.map((r, i) => <ListLine key={`${r.name}-${r.date}-${i}`} day={dayMark(t.next.rows, i)} name={r.name} amount={money(r.amount)} />)}
+                </ListGroup>
               )}
               {more?.next}
-            </> },
+            </div> },
             { id: 'history', label: 'History', content: more?.history },
             { id: 'bank', label: 'Transactions', content: more?.bank },
           ]} />
@@ -253,7 +239,7 @@ export function MonthTracker({ budget, account, today = todayISO(), open, toggle
             <p className="small muted">Estimated: this pay's {cash(t.deposit)} less what's come out.</p>
           )}
         </div>
-      </FlatDetails.Provider></Collapse>
+      </Collapse>
     </>
   );
 }

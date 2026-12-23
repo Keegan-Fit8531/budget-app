@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import { Dot } from '../../ui/components';
 import { tone } from '../../core/colors';
-import { Icon } from '../../ui/Icon';
-import { cash } from '../../core/money';
+import { cash, money } from '../../core/money';
+import { ListGroup, ListLine } from '../../ui/List';
 import { DEBT_RATIO_GUIDE } from '../../engine/rebalance';
 import type { Budget } from '../../core/types';
 import type { PaySplit } from './logic/split';
@@ -63,17 +63,12 @@ export function RuleCard({ budget, split, unit }: { budget: Budget; split: PaySp
               ))}
             </div>
             {open && (
-              <div className="rule-detail" id={`${detailId}-${b.k}`}>
-                <div className="between nowrap">
-                  <b>{open.group.name}</b>
-                  <span><b>{pctOf(open.amount)}%</b> <span className="muted">of pay · {cash(open.amount, { whole: true })}</span></span>
-                </div>
-                {[...open.members].sort((x, y) => y.amount - x.amount).map((m) => (
-                  <div key={m.account.id} className="between small nowrap">
-                    <span className="row gap-8 min0"><Dot color={m.account.color} />{m.account.name}</span>
-                    <span className="num"><span className="muted">{cash(m.amount, { whole: true })}</span> <b className="right" style={{ display: 'inline-block', width: 40 }}>{pctOf(m.amount)}%</b></span>
-                  </div>
-                ))}
+              <div className="list" id={`${detailId}-${b.k}`}>
+                <ListGroup title={open.group.name} total={`${pctOf(open.amount)}% of pay · ${cash(open.amount, { whole: true })}`}>
+                  {[...open.members].sort((x, y) => y.amount - x.amount).map((m) => (
+                    <ListLine key={m.account.id} mark={<Dot color={m.account.color} />} name={m.account.name} note={`${pctOf(m.amount)}%`} amount={money(m.amount)} />
+                  ))}
+                </ListGroup>
                 {/* Debt has its own rule of thumb, separate from the savings-and-debt target above. */}
                 {open.members.some((m) => debtAccounts.has(m.account.id)) && (() => {
                   const debt = open.members.filter((m) => debtAccounts.has(m.account.id)).reduce((t, m) => t + m.amount, 0);
@@ -85,11 +80,7 @@ export function RuleCard({ budget, split, unit }: { budget: Budget; split: PaySp
           </div>
         );
       })}
-      {tips.length > 0 && (
-        <div>
-          {tips.map((t) => <div className="list-row top" key={t}><span className="muted" style={{ display: 'grid', marginTop: 2 }}><Icon name="bulb" size={16} /></span><span className="small">{t}</span></div>)}
-        </div>
-      )}
+      {tips.map((t) => <p className="small" key={t}>{t}</p>)}
     </section>
   );
 }

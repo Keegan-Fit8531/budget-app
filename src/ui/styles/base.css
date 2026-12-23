@@ -5,13 +5,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
 a { color: var(--brand-2); }
 h1, h2, h3, p { margin: 0; }
+/* Three weights: 400 to read, 600 for what stands out in a line, 700 for titles and the big figures. */
+b, strong { font-weight: 600; }
 :focus-visible { outline: 2px solid var(--brand-2); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
 /* ---------- Text ---------- */
 .h1 { font-size: var(--fs-3xl); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
 .h2 { font-size: var(--fs-xl); font-weight: 700; line-height: 1.25; }
-.h3 { font-size: var(--fs-md); font-weight: 700; line-height: 1.3; }
+.h3 { font-size: var(--fs-md); font-weight: 600; line-height: 1.3; }
 .small { font-size: var(--fs-sm); }
 .xs { font-size: var(--fs-xs); }
 .muted { color: var(--muted); }

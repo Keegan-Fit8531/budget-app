@@ -4,7 +4,7 @@ import { applyBalance } from '../../engine/rebalance';
 import { PartsBar } from '../../ui/PartsBar';
 import { AccountEditModal, type AccountTab } from '../accounts/AccountEdit';
 import { WeeksView } from './WeeksView';
-import { PaydayCard, type PlannerView } from './PaydayCard';
+import { PaydayRow } from './PaydayRow';
 import { PayNotes } from './PayNotes';
 import { DueList } from './DueList';
 import { ShortAlert } from './ShortAlert';
@@ -18,6 +18,7 @@ import { PayBand } from './PayBand';
 import { PayModal } from './PayModal';
 import { SoFarDetail, soFarBand } from './SoFar';
 import { paySoFar } from './logic/soFar';
+import type { PlannerView } from './logic/splitRow';
 import { Disclosure } from '../../ui/components';
 import { fmtShort, todayISO } from '../../core/dates';
 import { cash, moneyParts } from '../../core/money';
@@ -28,8 +29,7 @@ export function PlannerPage() {
   const { budget, update } = useBudget();
   const today = todayISO();
   const { period, mode } = useViewPeriod();
-  const [showAllDues, setShowAllDues] = useState(false);
-  // The account card whose details pop-up is open.
+  // The account in the payday split whose pop-up is open.
   const [openCard, setOpenCard] = useState<string | null>(null);
   // A payslip or other document being read (the same flow as the Add button), and the pay to show once it's saved.
   // Last "Balance this pay": what changed and why, plus what to restore on Undo.
@@ -45,7 +45,7 @@ export function PlannerPage() {
     clearOptimiseUndo(); setOptUndo(null);
   }
   const [balanced, setBalanced] = useState<LastBalance | null>(null);
-  // Account settings opened from a payday-split card (Payday split tab).
+  // Account settings opened from an account's pop-up in the payday split (its Payday split tab).
   const [editAccount, setEditAccount] = useState<{ id: string; tab: AccountTab } | null>(null);
 
   // Everything shown for this pay and view (logic/plannerFigures.ts); the page only draws it.
@@ -58,8 +58,8 @@ export function PlannerPage() {
   const splitParts = moneyParts(totalBudgeted);
   const thisPay = budget.overrides?.[period.start] ?? {};
   const shortAccounts = pending.shortAccounts;
-  // How amounts are shown, for each card in the payday split.
-  const view: PlannerView = { mode, avg, split, longRun: fig.longRun, known, v, leftover, planned: fig.planned, period, today };
+  // How amounts are shown, for each account in the payday split.
+  const view: PlannerView = { avg, split: mode === 'week' || mode === 'fortnight' ? mode : undefined, longRun: fig.longRun, known, v, leftover, planned: fig.planned, period, today };
   const undoHere = optUndo?.periodStart === period.start ? optUndo : null;
   const canReset = adjustments.length > 0 || modesChangedIn(period.start);
   const balanceOffered = !avg && known && !autoHere && needsBalance;
@@ -182,16 +182,16 @@ export function PlannerPage() {
 
       {!avg && !now && <ShortAlert budget={budget} shorts={shorts} period={period} />}
 
-      <section className="stack gap-12">
+      <section className="card">
         <div className="card-head">
-          <h2 className="h2">Payday split</h2>
+          <h2 className="h2">Payday split{split || mode === 'month' ? `, per ${mode}` : mode === 'year' ? ', over a year' : ''}</h2>
           <a href="#/accounts/deposits" className="btn small ghost">Edit</a>
         </div>
 
         {cards.length === 0 && <p className="note">Nothing is sent on from your pay yet. Use Add for a cost, a savings goal or a debt, and it shows here.</p>}
-        <div className="acc-grid">
+        <div className="list cols">
           {cards.map((a) => (
-            <PaydayCard key={a.account.id} budget={budget} a={a} view={view}
+            <PaydayRow key={a.account.id} budget={budget} a={a} view={view}
               why={notes.find((n) => n.a.account.id === a.account.id)?.why ?? []}
               isOpen={openCard === a.account.id} onOpen={() => setOpenCard(a.account.id)} onClose={() => setOpenCard(null)}
               onSetThisPay={(amount) => setThisPay(a.account.id, amount)}
@@ -212,8 +212,7 @@ export function PlannerPage() {
         <div className="planner-lower two">
           <WeeksView budget={budget} period={period} plan={plan} />
 
-          <DueList accounts={budget.accounts} upcoming={upcoming} showAll={showAllDues} onToggle={() => setShowAllDues(!showAllDues)}
-            isCurrent={isCurrent} today={today} />
+          <DueList upcoming={upcoming} isCurrent={isCurrent} today={today} />
         </div>
       )}
       {payOpen && <PayModal period={period} estimateWhy={estimated ? estimateWhy : undefined} onClose={() => setPayOpen(false)}

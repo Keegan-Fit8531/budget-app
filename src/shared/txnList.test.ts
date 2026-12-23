@@ -3,7 +3,8 @@ import type { Txn } from '../core/types';
 import { lastMonthFlow } from '../features/accounts/logic/moneyFlow';
 import { budget } from '../testing/fixtures';
 import { fullBudget } from '../testing/fullBudget';
-import { monthTitle, openMonths, spentIn, txnGroups, txnName, txnRows, txnSearch } from './txnList';
+import { monthGroups } from './monthRows';
+import { categoryOf, spentIn, txnName, txnRows } from './txnList';
 
 const t = (date: string, amount: number, description: string, merchant?: string): Txn => ({ date, amount, description, ...(merchant && { merchant }) }) as Txn;
 const sum = (list: readonly { amount: number }[]) => list.reduce((n, x) => n + x.amount, 0);
@@ -29,7 +30,7 @@ const rows = txnRows(b, items, pending);
 
 describe('what a list of transactions holds', () => {
   it('is every transaction the bank sent, once each, adding up to the same total', () => {
-    const inGroups = txnGroups(rows).flatMap((g) => g.rows);
+    const inGroups = monthGroups(rows).flatMap((g) => g.rows);
     expect(inGroups).toHaveLength(items.length + pending.length);
     expect(new Set(inGroups.map((r) => r.txn))).toEqual(new Set([...items, ...pending]));
     expect(sum(inGroups)).toBe(sum(items) + sum(pending));
@@ -41,14 +42,14 @@ describe('what a list of transactions holds', () => {
       .map(([settled = [], waiting = []]) => [settled, waiting]).filter(([settled, waiting]) => settled.length + waiting.length);
     expect(lists.length).toBeGreaterThan(2);
     for (const [settled, waiting] of lists) {
-      const inGroups = txnGroups(txnRows(full, settled, waiting)).flatMap((g) => g.rows);
+      const inGroups = monthGroups(txnRows(full, settled, waiting)).flatMap((g) => g.rows);
       expect(inGroups.map((r) => r.txn).sort((x, y) => (x.date + x.amount).localeCompare(y.date + y.amount))).toEqual([...settled, ...waiting].sort((x, y) => (x.date + x.amount).localeCompare(y.date + y.amount)));
       expect(sum(inGroups)).toBe(sum(settled) + sum(waiting));
     }
   });
 
   it('puts what’s pending first, then a month each, the latest first all the way down', () => {
-    expect(txnGroups(rows).map((g) => [g.key, names(g.rows)])).toEqual([
+    expect(monthGroups(rows).map((g) => [g.key, names(g.rows)])).toEqual([
       ['pending', ['Harbour Cinema', 'Corner Bakery', 'Mobil Hilltop']],
       ['2026-11', ['Paypal *Books']],
       ['2026-10', ['Acme Widgets Wages', 'Corner Bakery', 'Woolworths']],
@@ -59,15 +60,27 @@ describe('what a list of transactions holds', () => {
 
   it('counts a month’s spending as the card’s Spent tile does: money moved between your accounts isn’t spent', () => {
     const list = [...items, t('2026-10-20', -30000, 'To: 12-3456-0654321-55 Debit Transfer 093012'), t('2026-10-21', 5000, 'From: 12-3456-0654321-55 Credit Transfer 061544')];
-    const october = txnGroups(txnRows(b, list)).find((g) => g.key === '2026-10')!;
+    const october = monthGroups(txnRows(b, list)).find((g) => g.key === '2026-10')!;
     expect(names(october.rows.filter((r) => r.moved))).toEqual(['From Bills', 'To Bills']);
-    expect(october.spent).toBe(4410 + 950);
+    expect(spentIn(october.rows)).toBe(4410 + 950);
     // The tile looks at the 30 days to a day: to 31 October, that's the whole month but the 1st.
-    expect(october.spent).toBe(lastMonthFlow({ ...b, accountTransactions: { spending: list } }, 'spending', '2026-10-31').spent);
+    expect(spentIn(october.rows)).toBe(lastMonthFlow({ ...b, accountTransactions: { spending: list } }, 'spending', '2026-10-31').spent);
   });
 
   it('a card moving a purchase onto a plan, in and out, isn’t spending either', () => {
     expect(spentIn(txnRows(b, [t('2026-10-02', -64900, 'Plan Transfer In'), t('2026-10-02', 64900, 'Plan Transfer Out'), t('2026-10-02', -1500, 'Harbour Cinema')]))).toBe(1500);
+  });
+});
+
+describe('what a purchase was for', () => {
+  const on = (description: string, mine = {}) => categoryOf(txnRows(b, [t('2026-10-02', -1500, description)])[0], mine);
+  it('is the category of its shop, or the one you gave it', () => {
+    expect(on('Harbour Cinema')).not.toBe('Groceries');
+    expect(on('Harbour Cinema', { 'harbour cinema': 'groceries' })).toBe('Groceries');
+  });
+  it('isn’t said of money moved between your accounts, or coming in', () => {
+    expect(on('To: 12-3456-0654321-55 Debit Transfer 093012')).toBe('');
+    expect(categoryOf(txnRows(b, [t('2026-10-02', 1500, 'Woolworths')])[0], {})).toBe('');
   });
 });
 
@@ -87,43 +100,5 @@ describe('what a row is called', () => {
     ['Card number: 4111 **** **** 1234', undefined, 'Card number: 4111 **** **** 1234'],
   ])('%s', (description, merchant, name) => {
     expect(txnName({ description, merchant })).toBe(name);
-  });
-});
-
-describe('searching', () => {
-  const search = txnSearch(rows);
-  it.each([
-    ['', rows.length],
-    ['   ', rows.length],
-    ['bakery', 3],
-    ['pak n save', 1],
-    ['paknsave', 1],
-    ['bakery oct', 1],
-    ['october', 3],
-    ['bakery 2025', 1],
-    ['groceries', 2],
-    ['73', 1],
-    ['$73.25', 1],
-    ['2,500', 1],
-    ['14 oct', 2],
-    ['nothing like it', 0],
-  ])('“%s” finds %i', (typed, found) => {
-    expect(search(typed)).toHaveLength(found);
-  });
-
-  it('finds a shop by the category you gave it', () => {
-    expect(names(txnSearch(rows, { 'harbour cinema': 'groceries' })('groceries'))).toContain('Harbour Cinema');
-  });
-});
-
-describe('the months', () => {
-  it('open until there are 20 rows to look at, and the rest start folded', () => {
-    const month = (key: string, n: number) => ({ key, spent: 0, rows: Array.from({ length: n }, () => rows[0]) });
-    expect([...openMonths([month('pending', 30), month('2026-11', 9), month('2026-10', 11), month('2026-09', 40)])]).toEqual(['2026-11', '2026-10']);
-    expect([...openMonths([month('2026-11', 160), month('2026-10', 160)])]).toEqual(['2026-11']);
-  });
-
-  it('say which year, once it isn’t this one', () => {
-    expect([monthTitle('2026-10', '2026-11-04'), monthTitle('2025-11', '2026-11-04')]).toEqual(['October', 'November 2025']);
   });
 });
