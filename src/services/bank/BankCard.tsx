@@ -55,7 +55,7 @@ export function BankCard() {
       <p className="small muted">Your bank’s transactions and balances, read through Akahu (read-only: it can’t move money). Your Akahu tokens are kept in your own Supabase function, not here; this browser only keeps the passphrase. It updates by itself every hour while the app is open, and asks your bank for the latest each time.</p>
       {!conf ? (
         <div className="row wrap gap-8">
-          <input type="password" className="grow" value={key} placeholder="Your PAYDAYS_KEY passphrase" aria-label="Passphrase" autoComplete="off" onChange={(e) => setKey(e.target.value)} />
+          <input type="password" className="grow" value={key} placeholder="PAYDAYS_KEY passphrase" aria-label="Passphrase" autoComplete="off" onChange={(e) => setKey(e.target.value)} />
           <button className="btn primary" disabled={key.trim().length < 12 || busy} onClick={() => { const c = { url: BANK_URL, key: key.trim() }; writeBankConfig(c); setConf(c); setKey(''); void load(c); }}>Connect</button>
         </div>
       ) : (

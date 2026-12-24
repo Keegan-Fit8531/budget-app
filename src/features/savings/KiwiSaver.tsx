@@ -4,7 +4,6 @@ import { AccIcon, Modal, ModalFoot } from '../../ui/components';
 import { useKept } from '../../ui/kept';
 import { useChanged } from '../../ui/unsaved';
 import { Donut } from '../../ui/Donut';
-import { Icon } from '../../ui/Icon';
 import { tone } from '../../core/colors';
 import { dateError, diffDays, fmtShort, todayISO, addMonths, type ISODate } from '../../core/dates';
 import { kiwiHistory, kiwiMonths, kiwiPerPay, recordReading, type KiwiMonth } from './logic/kiwisaver';
@@ -12,6 +11,7 @@ import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
 import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
+import { FundRows, type FundDraft } from '../../ui/FundRows';
 import { NumberInput } from '../../ui/NumberInput';
 
 // ---------------------------------------------------------------------------------------------
@@ -83,7 +83,7 @@ export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoa
   const { update } = useBudget();
   const latest = [...(goal.readings ?? [])].reverse().find((r) => r.funds);
   const [date, setDate] = useState(todayISO());
-  const [funds, setFunds] = useState<{ name: string; value: string }[]>(
+  const [funds, setFunds] = useState<FundDraft[]>(
     (goal.funds ?? []).map((f) => ({ name: f.name, value: '' })).filter((f) => !latest || latest.funds![f.name] !== undefined),
   );
   const [total, setTotal] = useState('');
@@ -121,14 +121,7 @@ export function KiwiBalanceModal({ goal, onClose, embedded }: { goal: SavingsGoa
       </label>
       <div className="stack gap-8">
         <b className="small">Each fund’s value</b>
-        {funds.map((f, i) => (
-          <div key={i} className="row nowrap gap-8">
-            <input aria-label="Fund" value={f.name} placeholder="High Growth" onChange={(e) => setFunds(funds.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-            <NumberInput className="amt" aria-label={`${f.name || 'Fund'} value`} value={f.value} placeholder="0.00" onChange={(e) => { setFunds(funds.map((x, j) => (j === i ? { ...x, value: e.target.value } : x))); setErr(''); }} />
-            <button className="icon-btn plain" aria-label={`Remove ${f.name || 'fund'}`} onClick={() => setFunds(funds.filter((_, j) => j !== i))}><Icon name="x" size={16} /></button>
-          </div>
-        ))}
-        <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setFunds([...funds, { name: '', value: '' }])}><Icon name="plus" size={16} /> Add a fund</button>
+        <FundRows funds={funds} known={(goal.funds ?? []).map((f) => f.name)} onChange={(next) => { setFunds(next); setErr(''); }} />
         {named.length > 0 && <span className="small">Balance: <b>{cash(sum)}</b></span>}
       </div>
       {named.length === 0 && (

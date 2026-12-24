@@ -7,9 +7,9 @@ import { NEW_GOAL, NOT_MINE, type Draft } from '../check/draft';
 import { CATEGORY_LABEL, shopMap, summarize } from '../../../features/insights/logic/spending';
 import { isKiwiSaver } from '../../../features/savings/logic/kiwisaver';
 import { useBudget } from '../../../state/store';
-import { Icon } from '../../../ui/Icon';
 import { Money } from './Rundown';
 import { Disclosure } from '../../../ui/components';
+import { FundRows } from '../../../ui/FundRows';
 import { NumberInput } from '../../../ui/NumberInput';
 
 /** A bank's list of accounts: each line's balance, and which of your accounts it goes to (matched by number or name, to check). */
@@ -85,14 +85,7 @@ export function KiwiSaverCheck({ draft, edit }: { draft: Draft; edit: (fn: (d: D
       </div>
       <div className="stack gap-8">
         <b className="small">Funds</b>
-        {k.funds.map((f, i) => (
-          <div key={i} className="row nowrap gap-8">
-            <input aria-label="Fund" value={f.name} placeholder="High Growth" onChange={(e) => edit((d) => { d.kiwisaver.funds[i].name = e.target.value; })} />
-            <NumberInput className="amt" aria-label={`${f.name || 'Fund'} value`} value={f.value} placeholder="0.00" onChange={(e) => edit((d) => { d.kiwisaver.funds[i].value = e.target.value; })} />
-            <button className="icon-btn plain" aria-label={`Remove ${f.name || 'fund'}`} onClick={() => edit((d) => { d.kiwisaver.funds.splice(i, 1); })}><Icon name="x" size={16} /></button>
-          </div>
-        ))}
-        <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => edit((d) => { d.kiwisaver.funds.push({ name: '', value: '' }); })}><Icon name="plus" size={16} /> Add a fund</button>
+        <FundRows funds={k.funds} known={(budget.savings?.find((g) => g.id === k.goalId)?.funds ?? []).map((f) => f.name)} onChange={(next) => edit((d) => { d.kiwisaver.funds = next; })} />
       </div>
       <Disclosure title="Contributions and returns" defaultOpen={!!(k.since || k.opening.value || k.earnings.value || k.returns.value)}>
         <div className="form-grid" style={{ marginTop: 'var(--s-2)' }}>

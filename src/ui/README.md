@@ -19,6 +19,7 @@ words, colour and size. The pieces below are what it's built from.
 - `useModalFocus.ts`: what `Modal` does with focus, Back, keys and double taps: `useModalFocus` (focus moves in, and goes back on close; a phone's Back closes the top pop-up, through a history entry of its own), `popUpKeys` (Tab stays inside; an Enter that saves and closes doesn't also press the button focus goes back to), `popUpMoved` (the second half of a double tap on Save doesn't press the bottom bar behind it). `useModalFocus.test.ts`.
 - `useAboveKeyboard.ts`: keeps a pop-up, its buttons and the box being typed in above an iPhone's keyboard (for `Modal`).
 - `NumberInput.tsx`: `NumberInput`, the one box for a number (`whole`: a day, not an amount): coming into it picks out what's there, so typing replaces it.
+- `FundRows.tsx`: `FundRows`, a KiwiSaver's funds, each with a box for what it's worth. A fund you have is its name in words, as a phone's box cuts a long one off; only a new one has a box for its name. Typing a balance in (Savings) and checking an upload both use it. `FundRows.test.ts`.
 - `DraftInput.tsx`: `DraftInput`, a text box (`number`: a `NumberInput`) that hands over what's typed once (on leaving it, Enter, or when it goes), for a value that's slow to save; Escape puts back what was there. `check` keeps a mistyped value in the box, marked, with why under it.
 - `Icon.tsx`: `Icon`, the app's line icons by name.
 - `Ring.tsx`: `Ring`, one share of a whole as a ring with a label inside (the Planner's % of pay left); colours passed in as tokens.
