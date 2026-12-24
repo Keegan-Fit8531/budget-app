@@ -1,9 +1,8 @@
 // ---------------------------------------------------------------------------------------------
 // Money in and out of a savings goal, and who it was from: saving an entry (received money moves the
-// saved balance), people's labels and colours, and the slices of the goal's saved pie.
+// saved balance), and what people are called.
 // ---------------------------------------------------------------------------------------------
-import { colorAt } from '../../../core/colors';
-import { addPerson, contributions, ME, peopleOf, UNASSIGNED } from './contributions';
+import { addPerson, contributions, ME, UNASSIGNED } from './contributions';
 import { todayISO, type ISODate } from '../../../core/dates';
 import { changeSaved } from './goalcosts';
 import type { Budget, GoalGift, SavingsGoal } from '../../../core/types';
@@ -30,21 +29,4 @@ export const personLabel = (p: string) => (p === ME ? 'Me' : p);
 export function tracksPeople(budget: Budget, goal: SavingsGoal): boolean {
   // Once a goal has a people list (e.g. the wedding), keep showing it, even if it's down to just you.
   return (goal.people?.length ?? 0) > 0 || contributions(budget, goal).some((p) => p.person !== ME && p.total !== 0);
-}
-
-export const colorFor = (goal: SavingsGoal, p: string) => (p === UNASSIGNED ? 'var(--muted)' : colorAt(Math.max(0, peopleOf(goal).indexOf(p))));
-
-/** Slices for the goal's saved pie: each person's share of what's saved, anything not assigned, then what's still to go. */
-export function savedSlices(budget: Budget, goal: SavingsGoal, target = goal.target) {
-  const people = contributions(budget, goal).filter((p) => p.person !== UNASSIGNED);
-  const named = people.reduce((t, p) => t + Math.max(0, p.total), 0);
-  const unassigned = Math.max(0, goal.balance - named);
-  // Costs people paid themselves count towards the goal too (they're money that didn't have to be saved).
-  const direct = people.reduce((t, p) => t + p.direct, 0);
-  const covered = Math.max(goal.balance, named) + direct;
-  return [
-    ...people.filter((p) => Math.max(0, p.total) + p.direct > 0).map((p) => ({ label: personLabel(p.person), value: Math.max(0, p.total) + p.direct, color: colorFor(goal, p.person) })),
-    ...(unassigned > 0 ? [{ label: 'Not assigned', value: unassigned, color: colorFor(goal, UNASSIGNED) }] : []),
-    ...(target && target > covered ? [{ label: 'To go', value: target - covered, color: 'var(--soft)' }] : []),
-  ];
 }

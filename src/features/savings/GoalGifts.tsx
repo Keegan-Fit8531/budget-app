@@ -1,58 +1,51 @@
 import { Fragment, useState } from 'react';
-import { Disclosure, Dot } from '../../ui/components';
-import { contributions, peopleOf, UNASSIGNED, type Contribution } from './logic/contributions';
-import { fmtShort, todayISO } from '../../core/dates';
+import { peopleOf, whoPaid, type Contribution } from './logic/contributions';
+import { fmtWhen, todayISO } from '../../core/dates';
 import { cash, money } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { GoalGift, SavingsGoal } from '../../core/types';
 import { Icon } from '../../ui/Icon';
-import { ListLine } from '../../ui/List';
+import { ListGroup, ListLine } from '../../ui/List';
 import { GiftModal, PersonModal, SplitModal } from './GiftModals';
-import { NEW_PERSON, saveGift, personLabel, colorFor } from './logic/gifts';
+import { NEW_PERSON, saveGift, personLabel } from './logic/gifts';
 
-/** One-off deposit into a goal (on the card, and again under Money in and out). */
-export function AddMoneyButton({ goal }: { goal: SavingsGoal }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button className="btn small primary" onClick={() => setOpen(true)}><Icon name="plus" size={16} /> Add deposit</button>
-      {open && <GiftModal goal={goal} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-/** Who's put in what (the ring above has their colours): a tap on someone changes their name or total. */
-export function GoalPeople({ goal }: { goal: SavingsGoal }) {
+/** On the card while some of the balance isn't down to anyone: a tap splits it. */
+export function GoalUnassigned({ goal }: { goal: SavingsGoal }) {
   const { budget } = useBudget();
-  const [person, setPerson] = useState<Contribution | 'new' | null>(null);
   const [splitting, setSplitting] = useState(false);
-  const people = contributions(budget, goal).filter((p) => p.person !== UNASSIGNED);
-  const named = people.reduce((t, p) => t + p.total, 0);
-  const unassigned = goal.balance - named;
+  const left = goal.balance - sum(whoPaid(budget, goal).fund, (p) => p.total);
+  if (left <= 0) return null;
   return (
-    <div className="stack gap-6">
-      <Disclosure title="Who put it in" meta={`${people.length} ${people.length === 1 ? 'person' : 'people'}`} storageKey={`paydays.goalpeople.${goal.id}`}>
-        <div className="list">
-          {people.map((p) => (
-            <ListLine key={p.person} mark={<Dot color={colorFor(goal, p.person)} />} name={personLabel(p.person)} onClick={() => setPerson(p)}
-              amount={<span className={p.total < 0 ? 'neg' : undefined}>{money(p.total)}</span>}
-              note={[p.remainder && 'the rest', p.direct > 0 && `paid ${cash(p.direct)} of costs`, p.expected > 0 && `${cash(p.expected)} to come`].filter(Boolean).join(' · ')} />
-          ))}
-          <button className="btn small ghost" onClick={() => setPerson('new')}><Icon name="plus" size={16} /> Person</button>
-        </div>
-      </Disclosure>
-      {unassigned > 0 && (
-        <div className="tip small between">
-          <span className="grow"><b>{cash(unassigned)}</b> of the balance isn't assigned to anyone yet. Split it to show who put in what.</span>
-          <button className="btn small primary" onClick={() => setSplitting(true)}>Split {cash(unassigned, { whole: true })}</button>
-        </div>
-      )}
-      {unassigned < 0 && <span className="small muted">Everyone's totals come to {cash(-unassigned)} more than the balance (costs already spent, or returns down).</span>}
-      {person && <PersonModal goal={goal} person={person === 'new' ? undefined : person} onClose={() => setPerson(null)} />}
+    <div className="tip small between">
+      <span className="grow"><b>{cash(left)}</b> of the balance isn't assigned to anyone yet. Split it to show who put in what.</span>
+      <button className="btn small primary" onClick={() => setSplitting(true)}>Split {cash(left, { whole: true })}</button>
       {splitting && <SplitModal goal={goal} onClose={() => setSplitting(false)} />}
     </div>
   );
 }
+
+/** Who's put in what (a tab of the card's Details): their money in the fund, then the costs they paid themselves. A tap on someone changes their name or total. */
+export function GoalPeople({ goal }: { goal: SavingsGoal }) {
+  const { budget } = useBudget();
+  const [person, setPerson] = useState<Contribution | 'new' | null>(null);
+  const { fund, costs } = whoPaid(budget, goal);
+  const over = sum(fund, (p) => p.total) - goal.balance;
+  const line = (p: Contribution, amount: number, note?: string) => (
+    <ListLine key={p.person} name={personLabel(p.person)} note={note} amount={<span className={amount < 0 ? 'neg' : undefined}>{money(amount)}</span>} onClick={() => setPerson(p)} />
+  );
+  return (
+    <div className="list">
+      <ListGroup title="Put in the fund" total={money(sum(fund, (p) => p.total))}>
+        {fund.map((p) => line(p, p.total, [p.remainder && 'the rest', p.expected > 0 && `${cash(p.expected)} to come`].filter(Boolean).join(' · ')))}
+      </ListGroup>
+      {costs.length > 0 && <ListGroup title="Paid for costs" total={money(sum(costs, (p) => p.direct))}>{costs.map((p) => line(p, p.direct))}</ListGroup>}
+      {over > 0 && <span className="small muted">Everyone's totals come to {cash(over)} more than the balance (costs already spent, or returns down).</span>}
+      <button className="btn small ghost" onClick={() => setPerson('new')}>Add person</button>
+      {person && <PersonModal goal={goal} person={person === 'new' ? undefined : person} onClose={() => setPerson(null)} />}
+    </div>
+  );
+}
+const sum = (people: Contribution[], of: (p: Contribution) => number) => people.reduce((t, p) => t + of(p), 0);
 
 /** Every amount in and out of a goal, with who it was from or for. */
 export function GoalGifts({ goal }: { goal: SavingsGoal }) {
@@ -77,9 +70,9 @@ export function GoalGifts({ goal }: { goal: SavingsGoal }) {
       <div className="list">
         {entries.map((x) => (
           <Fragment key={x.id}>
-            <ListLine mark={<Dot color={colorFor(goal, x.person ?? UNASSIGNED)} />} onClick={() => setEdit(x)}
+            <ListLine onClick={() => setEdit(x)}
               name={x.out ? `For ${x.person ? personLabel(x.person) : '…'}` : x.person ? `From ${personLabel(x.person)}` : 'Money added'}
-              note={[`${fmtShort(x.date)} ${x.date.slice(0, 4)}`, !x.out && !x.received && 'expected', x.note].filter(Boolean).join(' · ')} amount={`${x.out ? '−' : '+'}${money(x.amount)}`} />
+              note={[fmtWhen(x.date, today), !x.out && !x.received && 'expected', x.note].filter(Boolean).join(' · ')} amount={`${x.out ? '−' : '+'}${money(x.amount)}`} />
             {!x.received && !x.out && (
               <button className="btn small" style={{ alignSelf: 'flex-end' }} onClick={() => update((b) => { saveGift(b, goal.id, { ...x, received: true, date: x.date > today ? today : x.date }, x); return b; })}>Received</button>
             )}

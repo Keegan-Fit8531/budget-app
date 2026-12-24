@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dot, Modal, ModalFoot } from '../../ui/components';
+import { Modal, ModalFoot } from '../../ui/components';
 import { askConfirm, askDelete } from '../../ui/confirm';
 import { NumberInput } from '../../ui/NumberInput';
 import { useChanged } from '../../ui/unsaved';
@@ -8,7 +8,7 @@ import { dateError, fmtShort, todayISO } from '../../core/dates';
 import { amountError, cash, centsToInput, parseMoney } from '../../core/money';
 import { newId, useBudget } from '../../state/store';
 import type { GoalGift, SavingsGoal } from '../../core/types';
-import { NEW_PERSON, signed, saveGift, personLabel, tracksPeople, colorFor } from './logic/gifts';
+import { NEW_PERSON, signed, saveGift, personLabel, tracksPeople } from './logic/gifts';
 import { changeSaved } from './logic/goalcosts';
 import { PersonPicker } from './GoalGifts';
 
@@ -200,7 +200,6 @@ export function SplitModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
       <div className="stack gap-8">
         {people.map((p) => (
           <label key={p.person} className="row gap-8">
-            <Dot color={colorFor(goal, p.person)} />
             <span className="grow">{personLabel(p.person)}{p.person === rest && <span className="small muted block">Gets what's left</span>}</span>
             <NumberInput aria-label={`${personLabel(p.person)} put in`} value={p.person === rest ? centsToInput(cents(p.person) ?? 0) : vals[p.person] ?? ''} disabled={p.person === rest} placeholder="0.00"
               onChange={(e) => { setVals((v) => ({ ...v, [p.person]: e.target.value })); setErr(''); }} onKeyDown={(e) => e.key === 'Enter' && save()}
@@ -209,7 +208,7 @@ export function SplitModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =
         ))}
       </div>
       <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={evenly}>Split evenly</button>
-      <p className="small muted">Anything left over stays as "Not assigned" (e.g. fund returns). Someone missing? Add them with <b>+ Person</b> first. Your payday transfers keep adding to your total.</p>
+      <p className="small muted">Anything left over stays as "Not assigned" (e.g. fund returns). Someone missing? Add them first, under Details → People. Your payday transfers keep adding to your total.</p>
       <ModalFoot error={err} total={<b className={left < 0 ? 'neg' : left === 0 ? 'pos' : ''}>{left === 0 ? 'All assigned' : left > 0 ? `${cash(left)} left` : `${cash(-left)} too much`}</b>}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={save}>Save</button>

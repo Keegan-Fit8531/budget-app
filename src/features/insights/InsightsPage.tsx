@@ -1,4 +1,4 @@
-import { BarList } from '../../ui/Donut';
+import { BarList } from '../../ui/BarList';
 import { SpendingCard } from './SpendingCard';
 import { MonthlyInsights } from './MonthlyInsights';
 import { RuleCard } from './RuleCard';

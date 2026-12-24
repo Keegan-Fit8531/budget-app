@@ -107,6 +107,12 @@ export function fmtShort(iso: ISODate): string {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
+/** "19 Nov", or "19 Nov 2025" when that could be another one: a year that's past, or a day a year or more ahead. */
+export function fmtWhen(iso: ISODate, today: ISODate): string {
+  const clear = iso < today ? iso.slice(0, 4) === today.slice(0, 4) : iso < addMonths(today, 12);
+  return `${fmtShort(iso)}${clear ? '' : ` ${iso.slice(0, 4)}`}`;
+}
+
 /** Two dates as a range, with the years when it crosses one: "3 Nov to 15 Nov", "17 Nov 2025 to 15 Nov 2026". */
 export function fmtSpan(a: ISODate, b: ISODate): string {
   return a.slice(0, 4) === b.slice(0, 4) ? `${fmtShort(a)} to ${fmtShort(b)}` : `${fmtShort(a)} ${a.slice(0, 4)} to ${fmtShort(b)} ${b.slice(0, 4)}`;
