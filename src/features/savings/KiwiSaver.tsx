@@ -1,23 +1,23 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { axisMoney, Crosshair, GridLines, niceMax, useWidth } from '../../ui/chart';
-import { AccIcon, Modal, ModalFoot } from '../../ui/components';
+import { AccIcon, Collapse, DetailsToggle, Modal, ModalFoot } from '../../ui/components';
 import { useKept } from '../../ui/kept';
 import { useChanged } from '../../ui/unsaved';
-import { Donut } from '../../ui/Donut';
 import { tone } from '../../core/colors';
-import { dateError, diffDays, fmtShort, todayISO, addMonths, type ISODate } from '../../core/dates';
+import { dateError, diffDays, fmtShort, fmtWhen, todayISO, addMonths, type ISODate } from '../../core/dates';
 import { kiwiHistory, kiwiMonths, kiwiPerPay, recordReading, type KiwiMonth } from './logic/kiwisaver';
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { SavingsGoal } from '../../core/types';
 import { CardHead, EditButton, Tile, Tiles } from '../../ui/Card';
 import { FundRows, type FundDraft } from '../../ui/FundRows';
+import { ListLine } from '../../ui/List';
 import { NumberInput } from '../../ui/NumberInput';
 
 // ---------------------------------------------------------------------------------------------
 // KiwiSaver on the Savings page. It isn't sent anything on payday and you can't add to it or take
-// from it, so the card shows what it's worth, what each fund holds, and (opened) how it has done:
-// each fund's value over time, what's gone in, and the gain or loss between balances.
+// from it, so the card shows what it's worth, how it has done and what each fund holds; its Details
+// have its value over time, what's gone in, and the gain or loss between balances.
 // ---------------------------------------------------------------------------------------------
 
 const day = (d: ISODate) => `${fmtShort(d)} ${d.slice(0, 4)}`;
@@ -25,6 +25,7 @@ const signed = (c: number, o?: { whole?: boolean }) => `${c < 0 ? '−' : '+'}${
 
 export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEdit: () => void; extra?: React.ReactNode }) {
   const { budget } = useBudget();
+  const [open, setOpen] = useKept('open', false);
   const points = useMemo(() => kiwiHistory(budget, goal), [budget, goal]);
   const months = useMemo(() => kiwiMonths(budget, goal), [budget, goal]);
   const last = points[points.length - 1];
@@ -32,18 +33,17 @@ export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEd
   const perPay = kiwiPerPay(budget);
   const acc = budget.accounts.find((a) => a.id === goal.accountId);
   const total = last.funds.reduce((t, f) => t + f.value, 0);
-  const slices = last.funds.length ? last.funds.map((f) => ({ label: f.name, value: f.value, color: tone(f.color) })) : [{ label: 'Balance', value: 1, color: tone(acc?.color) }];
   const wentIn = last.putIn - first.balance;
 
   return (
     <section className="card acct" data-flip={goal.id}>
       <CardHead icon={<AccIcon color={acc?.color} name="piggy" />} title={goal.name}
-        sub={`${goal.note && !/bank connection/i.test(goal.note) ? `${goal.note} · ` : ''}From your pay, locked in until 65`}
+        sub={`${goal.note && !/bank connection/i.test(goal.note) ? `${goal.note} · ` : ''}Locked in until 65`}
         side={<>{extra}<EditButton label={`Edit ${goal.name}: add a balance, details`} onClick={onEdit} /></>} />
 
       <div className="acct-fig">
         <b className="fig">{cash(goal.balance)}</b>
-        <span className="xs muted note-line">As at {day(goal.asOf)}</span>
+        <span className="xs muted note-line">As at {fmtWhen(goal.asOf, todayISO())}</span>
       </div>
 
       <Tiles>
@@ -53,27 +53,20 @@ export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEd
       </Tiles>
 
       {last.funds.length > 0 && (
-        <div className="row wrap gap-16" style={{ alignItems: 'center' }}>
-          <Donut size={96} slices={slices}>
-            <b className="h3">{last.funds.length}</b>
-            <span className="xs muted">fund{last.funds.length === 1 ? '' : 's'}</span>
-          </Donut>
-          <div className="legend">
-            {last.funds.map((f) => (
-              <div key={f.name} className="legend-row">
-                <span className="dot" style={{ background: tone(f.color) }} />
-                <span className="grow min0 clip">{f.name.replace(/^Kernel\s+/, '')}</span>
-                <b className="num">{cash(f.value, { whole: true })}</b>
-                <span className="pct small muted">{total ? `${Math.round((f.value / total) * 100)}%` : ''}</span>
-              </div>
-            ))}
-            {last.fundsEstimated && <span className="xs muted">Shared out from the last balance with each fund’s value.</span>}
-          </div>
+        <div className="list">
+          {last.funds.map((f) => (
+            <ListLine key={f.name} name={f.name.replace(/^Kernel\s+/, '')} note={total ? `${Math.round((f.value / total) * 100)}%` : undefined} amount={cash(f.value, { whole: true })} />
+          ))}
         </div>
       )}
 
-      <KiwiChart goal={goal} months={months} color={tone(acc?.color)} />
-
+      <DetailsToggle open={open} onChange={setOpen} />
+      <Collapse open={open} stacked>
+        <div className="acct-body sections">
+          {last.fundsEstimated && <p className="small muted">Each fund’s value is shared out from the last balance that listed them.</p>}
+          <KiwiChart goal={goal} months={months} color={tone(acc?.color)} />
+        </div>
+      </Collapse>
     </section>
   );
 }

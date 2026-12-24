@@ -83,6 +83,12 @@ export function contributions(b: Budget, goal: SavingsGoal, today: ISODate = tod
   return list;
 }
 
+/** Who's put in what, as the page lists it: everyone's money in the fund, then who paid for costs themselves. Everyone is in one or both. */
+export function whoPaid(b: Budget, goal: SavingsGoal, today: ISODate = todayISO()): { fund: Contribution[]; costs: Contribution[] } {
+  const people = contributions(b, goal, today).filter((p) => p.person !== UNASSIGNED);
+  return { fund: people.filter((p) => p.total || p.expected || p.remainder || !p.direct), costs: people.filter((p) => p.direct) };
+}
+
 /** Set a person's total: the difference goes into their earlier amount, so their entries and pay still count. */
 export function setPersonTotal(b: Budget, goal: SavingsGoal, person: string, total: Cents, today: ISODate = todayISO()): void {
   if (goal.remainderPerson === person) return; // worked out automatically

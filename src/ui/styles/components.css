@@ -85,7 +85,6 @@
 .big small { font-size: 0.48em; font-weight: 600; letter-spacing: 0; }
 @media (max-width: 899px) { .big { font-size: var(--fs-hero-sm); } }
 .fig { font-size: var(--fs-2xl); font-weight: 700; line-height: 1.15; }
-.fig-sm { font-size: var(--fs-xl); font-weight: 700; line-height: 1.2; }
 
 /* A labelled figure: a plain column, on the card itself. */
 .stat { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -167,7 +166,9 @@ button.list-head:active, button.line:active, a.line:active { box-shadow: inset 0
 .list-head .dot { display: inline-block; margin-right: var(--s-2); }
 .line-name .chev { vertical-align: -3px; }
 .line-name > .small > .chev { margin-left: 6px; }
+/* A button at a list's end: its words line up with the names, and a thumb gets all of it. */
 .list > .btn { align-self: flex-start; }
+.list > .btn.ghost { margin: var(--s-1) 0 0 -11px; }
 /* The name, then its note: beside the name's last word when there's room, else under it. */
 .line-name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .line-name > :first-child { margin-right: var(--s-2); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dateError, diffDays, isDay, toDate, toISO } from './dates';
+import { addDays, dateError, diffDays, fmtWhen, isDay, toDate, toISO } from './dates';
 import { amountError, dollars, money, parseMoney } from './money';
 import type { Budget } from './types';
 import { looksLikeBudget } from './valid';
@@ -31,6 +31,12 @@ describe('checking what comes in', () => {
       expect(dateError(bad), bad).toMatch(/^Check the year/);
       expect(dateError(bad, true), bad).toMatch(/^Check the year/);
     }
+  });
+
+  it('a day gets its year only when it could be another one', () => {
+    const on = (d: string) => fmtWhen(d, '2026-12-24');
+    expect(['2026-02-24', '2026-12-24', '2027-02-20', '2027-12-23'].map(on)).toEqual(['24 Feb', '24 Dec', '20 Feb', '23 Dec']);
+    expect(['2025-08-11', '2025-12-30', '2027-12-24', '2028-02-20'].map(on)).toEqual(['11 Aug 2025', '30 Dec 2025', '24 Dec 2027', '20 Feb 2028']);
   });
 
   it('isDay is a real day only', () => {

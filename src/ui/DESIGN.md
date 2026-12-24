@@ -29,7 +29,7 @@ Every list is laid out like a bank statement, for what you open it to find:
 - What's coming is soonest first, what's happened is latest first, what's finished is folded at the end (`ListRest`).
 - `ListGroup` headings (a month, a day, a category) stay put while the rows scroll and say what they come to.
 - Over 50 rows it's a `MonthList`: a search box, and months that fold. Never "Show 10 more": it takes 30 taps to go back two months.
-- Changing how one is laid out keeps every row and the total: test that where it's sorted (`logic/costList.test.ts`, `logic/planList.test.ts`).
+- Changing how one is laid out keeps every row and the total: test that where it's sorted (`logic/costList.test.ts`, `logic/planList.test.ts`, `logic/costDates.test.ts`).
 
 ## A pop-up — `components.tsx`, `confirm.tsx` ✓
 `Modal` always. Buttons in `ModalFoot`: Delete or Remove on the left, then Cancel, then the main button. They stay on screen

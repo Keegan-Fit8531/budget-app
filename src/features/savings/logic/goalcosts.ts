@@ -66,6 +66,8 @@ export interface GoalCostSummary {
   toPay: Cents;
   /** Projected saved by the target date (before paying the remaining costs). */
   byTarget?: Cents;
+  /** The pays counted in it: how many, what they send (others' share too), and the day of the last. */
+  pays?: { count: number; amount: Cents; last?: ISODate };
   /** byTarget − toPay. */
   leftAtTarget?: Cents;
   checks: CostCheck[];
@@ -168,10 +170,14 @@ export function summariseCosts(b: Budget, goal: SavingsGoal, today: ISODate): Go
     neededPerPay = Math.max(neededPerPay ?? 0, per, 0);
   }
 
-  const byTarget = goal.targetDate ? fund(goal.targetDate).amount : undefined;
+  if (!goal.targetDate) return { total, paid, toPay, checks, neededPerPay };
+  const { amount: byTarget, pays: count } = fund(goal.targetDate);
   return {
-    total, paid, toPay, checks, neededPerPay,
-    byTarget, leftAtTarget: byTarget !== undefined ? byTarget - toPay : undefined,
+    total, paid, toPay, checks, neededPerPay, byTarget, leftAtTarget: byTarget - toPay,
+    pays: {
+      count, amount: byTarget - goal.balance - expectedGifts(goal, goal.targetDate),
+      last: count ? shiftPeriod(firstPayToCome(b, goal, today), count - 1, b.settings).start : undefined,
+    },
   };
 }
 

@@ -13,7 +13,7 @@
 .acct-side .icon-btn.mini { width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--muted); }
 @media (hover: hover) { .acct-side .icon-btn.mini:hover { color: var(--ink); } }
 .acct-fig { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; min-height: 36px; }
-.acct-fig .fig, .fig.lg { font-size: var(--fs-card); letter-spacing: -0.01em; }
+.acct-fig .fig { font-size: var(--fs-card); letter-spacing: -0.01em; }
 .acct-fig .fig { margin-right: var(--s-1); }
 .acct-fig .icon-btn.mini { color: var(--muted); }
 @media (hover: hover) { .acct-fig .icon-btn.mini:hover { color: var(--ink); } }
@@ -31,11 +31,11 @@
 .acct .collapse-pad > .stack { gap: 0; }
 .acct .collapse-pad > .stack > p { margin: var(--s-1) 0 var(--s-3); }
 .detail-tabs .seg.fill button { padding: 0 4px; }
-/* A debt's details: its sections one under another, each ruled off. */
+/* A card's details as sections (a debt's, a goal's): one under another, each ruled off. */
 .acct-body.sections { gap: var(--s-3); }
 .acct-body.sections > * + * { border-top: 1px solid var(--line); padding-top: var(--s-3); }
 .acct-body.sections > .disc + .disc { padding-top: 0; }
-@media (max-width: 899px) { .acct-fig .fig, .fig.lg { font-size: var(--fs-card-sm); } .acct { gap: var(--s-3); } }
+@media (max-width: 899px) { .acct-fig .fig { font-size: var(--fs-card-sm); } .acct { gap: var(--s-3); } }
 /* Reordering: each card gets up and down buttons, in place of what's beside its name. */
 .reordering .acct-side > :not(.move-btns) { display: none; }
 .move-btns { display: inline-flex; gap: 2px; flex: 0 0 auto; }
