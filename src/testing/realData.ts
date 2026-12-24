@@ -1,14 +1,15 @@
 // ---------------------------------------------------------------------------------------------
 // What in the owner's real budget must never be in this repo (it's public): its numbers and references, the
-// people in it, the card holder's and the employer's names, shops with their suburb, and the plan's figures.
+// people in it, the card holder's and the employer's names, shops with their suburb, its payments (a day, an
+// amount and who it went to, on one line), and the plan's figures.
 // `privacy.test.ts` checks every file against these where the budget is on the machine (../budget-data).
 // Read only by tests: nothing here ships in the app.
 // ---------------------------------------------------------------------------------------------
 
 import { categorize, RULES } from '../features/insights/logic/spending';
 
-/** `joined`: matched against the text with the separators inside numbers taken out. */
-export interface PrivateTerm { kind: string; re: RegExp; joined?: boolean }
+/** `joined`: matched against the text with the separators inside numbers taken out. `is`: whether what `re` found counts. */
+export interface PrivateTerm { kind: string; re: RegExp; joined?: boolean; is?: (found: string) => boolean }
 
 /** Names that are also everyday words: a person called Will mustn't fail every "will" (or Math.max). */
 const COMMON_WORDS = new Set(['will', 'max', 'mark', 'bill', 'may', 'june', 'april', 'august', 'grace', 'rose', 'page', 'jack', 'frank', 'art', 'ray', 'hope', 'joy', 'sky', 'dawn', 'summer', 'river', 'pay', 'card', 'rent']);
@@ -36,10 +37,31 @@ function walk(v: unknown, path: string, onText: (s: string) => void, onNumber: (
   }
 }
 
-/** Every bank line's description in the budget. */
-function descriptions(b: Obj): string[] {
-  const rows = [...Object.values(obj(b.accountTransactions)).flatMap(list), ...list(b.debts).flatMap((d) => list(obj(d).transactions))];
-  return rows.map((r) => text(obj(r).description));
+/** Every bank line in the budget. */
+const bankLines = (b: Obj): Obj[] => [...Object.values(obj(b.accountTransactions)).flatMap(list), ...list(b.debts).flatMap((d) => list(obj(d).transactions))].map(obj);
+
+/** A day as a test or an export writes it: 2026-11-19 or 19/11/26. */
+const DAY = /\b(20\d\d)-(\d\d)-(\d\d)\b|\b(\d{1,2})\/(\d{1,2})\/(?:20)?(\d\d)\b/g;
+/** Words in many descriptions, so not a payee. */
+const ANY_PAYEE = new Set([...PAY_WORDS, 'debit', 'card', 'number', 'bill', 'shop', 'store', 'visa', 'mastercard']);
+
+/**
+ * Whether a line of text has one of the real payments in it: its day, its amount (in cents or dollars) and a word of who
+ * it went to. Not a multiple of $5: a made-up $20 to a card on some day is often a real one too.
+ */
+function realPayment(rows: Obj[]): (line: string) => boolean {
+  const on = new Map<string, { amount: RegExp; payee: string[] }[]>();
+  for (const r of rows) {
+    const a = Math.abs(Number(r.amount)), payee = [...new Set(text(r.description).toLowerCase().match(/[a-z]{4,}/g))].filter((w) => !ANY_PAYEE.has(w));
+    if (!a || a % 500 === 0 || !payee.length) continue;
+    const dollars = `${Math.floor(a / 100)}${a % 100 ? `\\.${String(a % 100).padStart(2, '0')}` : '(?:\\.00)?'}`;
+    on.set(text(r.date), [...(on.get(text(r.date)) ?? []), { amount: new RegExp(`(?<![\\d.])(?:${a}|${dollars})(?!\\d|\\.\\d)`), payee }]);
+  }
+  return (line) => {
+    const days = [...line.matchAll(DAY)].map((m) => (m[1] ? m[0] : `20${m[6]}-${m[5].padStart(2, '0')}-${m[4].padStart(2, '0')}`));
+    const rest = line.replace(DAY, ' ').replace(/(\d),(?=\d{3}\b)/g, '$1').toLowerCase();
+    return days.some((d) => on.get(d)?.some((p) => p.payee.some((w) => rest.includes(w)) && p.amount.test(rest)));
+  };
 }
 
 /** A single word as a name is written (Ana, ANA), so code (`ana`) and everyday words don't count. */
@@ -95,7 +117,7 @@ export function privateTerms(b: unknown, extraWords: string[] = []): PrivateTerm
   }
 
   // The card holder: the word after a card's name in its payments ("Gem Visa Smith J"), seen 3 times or more.
-  const lines = descriptions(root);
+  const rows = bankLines(root), lines = rows.map((r) => text(r.description));
   const after = new Map<string, number>();
   for (const d of debts.filter((x) => x.kind === 'card')) {
     const re = new RegExp(`${escape(text(d.name)).replace(/\s+/g, '\\s+')}\\s+([A-Za-z]{3,})`, 'i');
@@ -131,8 +153,10 @@ export function privateTerms(b: unknown, extraWords: string[] = []): PrivateTerm
     ['an amount', whole.length ? `\\$(?:${whole.join('|')})(?![\\d,]|\\.\\d)` : '', 'g'],
     ['a private word', extra.length ? `\\b(?:${extra.map((w) => escape(w).replace(/\s+/g, '\\s+')).join('|')})\\b` : '', 'gi'],
   ];
-  return terms.filter(([, source]) => source)
-    .map(([kind, source, flags]) => ({ kind, re: new RegExp(source, flags.replace('j', '')), ...(flags.includes('j') ? { joined: true } : {}) }));
+  return [
+    ...terms.filter(([, source]) => source).map(([kind, source, flags]) => ({ kind, re: new RegExp(source, flags.replace('j', '')), ...(flags.includes('j') ? { joined: true } : {}) })),
+    { kind: 'a real payment', re: new RegExp(`^.*(?:${DAY.source}).*$`, 'gm'), is: realPayment(rows) },
+  ];
 }
 
 /** The text with the separators inside numbers taken out ("12-3456 0654321" → "1234560654321"): same lines. */
@@ -147,9 +171,10 @@ export function findPrivate(files: Record<string, string>, terms: PrivateTerm[])
     const j = terms.some((x) => x.joined) ? joinDigits(t) : t;
     const lines = new Set<number>();
     // Plain matches first; a number found only once its separators are gone counts where nothing else did.
-    for (const { kind, re, joined } of [...terms.filter((x) => !x.joined), ...terms.filter((x) => x.joined)]) {
+    for (const { kind, re, joined, is } of [...terms.filter((x) => !x.joined), ...terms.filter((x) => x.joined)]) {
       const s = joined ? j : t;
       for (const m of s.matchAll(re)) {
+        if (is && !is(m[0])) continue;
         const line = s.slice(0, m.index).split('\n').length;
         if (joined && lines.has(line)) continue;
         lines.add(line);

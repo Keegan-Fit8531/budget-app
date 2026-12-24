@@ -57,17 +57,17 @@ describe('bank connection: balances and categories', () => {
   });
   it('a bank account shows what can be spent now (pending card purchases off), and when the bank sent it', () => {
     const b = debtBudget();
-    applyBank(b, { accounts: [acc({ balance: 49.37, available: 21.05, updated: '2026-11-17T00:30:00.000Z' })], transactions: [] }, { a1: 'account:everyday' }, '2026-11-17', '2026-11-17T00:31:00.000Z');
-    expect(b.balances?.everyday).toEqual({ amount: 2105, asOf: '2026-11-17' });
+    applyBank(b, { accounts: [acc({ balance: 52.60, available: 24.15, updated: '2026-11-17T00:30:00.000Z' })], transactions: [] }, { a1: 'account:everyday' }, '2026-11-17', '2026-11-17T00:31:00.000Z');
+    expect(b.balances?.everyday).toEqual({ amount: 2415, asOf: '2026-11-17' });
     expect(b.bankSeen?.['account:everyday']).toBe('2026-11-17T00:30:00.000Z');
     // Pending card purchases are kept apart, and replaced on the next sync.
-    applyBank(b, { accounts: [acc({ balance: 49.37, available: 21.05 })], transactions: [], pending: [{ account: 'a1', date: '2026-11-17', description: 'Kiri Talk', amount: -12.81, merchant: null }] }, { a1: 'account:everyday' }, '2026-11-17');
-    expect(b.pendingTransactions?.everyday).toEqual([{ date: '2026-11-17', description: 'Kiri Talk', amount: -1281 }]);
-    applyBank(b, { accounts: [acc({ balance: 49.37, available: 21.05 })], transactions: [], pending: [] }, { a1: 'account:everyday' }, '2026-11-17');
+    applyBank(b, { accounts: [acc({ balance: 52.60, available: 24.15 })], transactions: [], pending: [{ account: 'a1', date: '2026-11-17', description: 'Kiri Talk', amount: -13.40, merchant: null }] }, { a1: 'account:everyday' }, '2026-11-17');
+    expect(b.pendingTransactions?.everyday).toEqual([{ date: '2026-11-17', description: 'Kiri Talk', amount: -1340 }]);
+    applyBank(b, { accounts: [acc({ balance: 52.60, available: 24.15 })], transactions: [], pending: [] }, { a1: 'account:everyday' }, '2026-11-17');
     expect(b.pendingTransactions?.everyday).toBeUndefined();
     // The same balance a day later is still today's balance.
-    applyBank(b, { accounts: [acc({ balance: 49.37, available: 21.05 })], transactions: [] }, { a1: 'account:everyday' }, '2026-11-18');
-    expect(b.balances?.everyday).toEqual({ amount: 2105, asOf: '2026-11-18' });
+    applyBank(b, { accounts: [acc({ balance: 52.60, available: 24.15 })], transactions: [] }, { a1: 'account:everyday' }, '2026-11-18');
+    expect(b.balances?.everyday).toEqual({ amount: 2415, asOf: '2026-11-18' });
   });
   it('a linked card’s owed follows the bank (shown negative there)', () => {
     const b = debtBudget();

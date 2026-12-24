@@ -65,7 +65,7 @@ interface RawAccount {
   rows?: (string | RawRow)[];
 }
 
-/** "2026-06-10|Pizza Hut Ho|-8.49|342.51" → its parts (a "|" in the description is kept). */
+/** "2026-06-12|Corner Cafe|-7.35|251.80" → its parts (a "|" in the description is kept). */
 export function splitRow(row: string | RawRow): RawRow {
   if (typeof row !== 'string') return row;
   const parts = row.split('|').map((x) => x.trim());

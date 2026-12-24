@@ -20,12 +20,12 @@ function gemHeld(txns: Parameters<typeof bills>[1] = { weekly: [out('2026-11-20'
 }
 
 describe('bill check', () => {
-  const skinny = (d: string) => out(d, 8300, 'Skinny Fixed Card number: 4111');
+  const skinny = (d: string) => out(d, 7900, 'Skinny Fixed Card number: 4111');
 
   it('a bill that keeps coming out two days later: suggest its real day', () => {
     // Set for the 17th; the bank shows the 19th (21 Sep: the 19th was a Saturday).
-    const b = bills([{ name: 'Internet (Skinny)', amount: 8300, start: '2026-01-17' }],
-      { weekly: [skinny('2026-09-21'), skinny('2026-10-19'), skinny('2026-11-19')], bills: [toWeekly('2026-09-20', 8300), toWeekly('2026-10-18', 8300), toWeekly('2026-11-18', 8300)] });
+    const b = bills([{ name: 'Internet (Skinny)', amount: 7900, start: '2026-01-17' }],
+      { weekly: [skinny('2026-09-21'), skinny('2026-10-19'), skinny('2026-11-19')], bills: [toWeekly('2026-09-20', 7900), toWeekly('2026-10-18', 7900), toWeekly('2026-11-18', 7900)] });
     const day = billChecks(b, '2026-11-22').find((c) => c.kind === 'day')!;
     expect(day.title).toBe('Internet (Skinny) comes out on the 19th');
     expect(day.detail).toContain('after payday on 18 Dec');
@@ -66,14 +66,14 @@ describe('bill check', () => {
 
   it('Undo on a change you said yes to puts the cost back, unless you’ve changed it since', () => {
     const paid = (d: string, cents: number) => out(d, cents, 'Fibre Co');
-    const b = bills([{ name: 'Fibre Co', amount: 8000, start: '2026-01-17' }],
-      { bills: [paid('2026-09-21', 8300), paid('2026-10-19', 8300), paid('2026-11-19', 8300)] });
+    const b = bills([{ name: 'Fibre Co', amount: 7600, start: '2026-01-17' }],
+      { bills: [paid('2026-09-21', 7900), paid('2026-10-19', 7900), paid('2026-11-19', 7900)] });
     const asked = billChecks(b, '2026-11-22');
     expect(asked.map((c) => c.kind)).toEqual(['day', 'amount']);
     // As the pop-up answers: the change, then the answer kept.
     const yes = structuredClone(b);
     for (const c of asked) { c.apply!.run(yes); yes.billChecks = { ...yes.billChecks, [c.key]: '2026-11-22' }; }
-    expect(yes.items[0]).toMatchObject({ start: '2026-01-19', amount: 8300 });
+    expect(yes.items[0]).toMatchObject({ start: '2026-01-19', amount: 7900 });
     const undoAll = (from: Budget) => { const d = structuredClone(from); for (const a of answeredChecks(d, '2026-11-22')) a.undo(d); return structuredClone(d); };
     expect(answeredChecks(yes, '2026-11-22').map((a) => a.title)).toEqual(['Fibre Co: which day it comes out', 'Fibre Co: its amount']);
     expect(undoAll(yes)).toEqual({ ...b, billChecks: {} });
