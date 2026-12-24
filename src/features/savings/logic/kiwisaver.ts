@@ -1,5 +1,5 @@
 import { nextColor } from '../../../core/colors';
-import { addDays, diffDays, type ISODate } from '../../../core/dates';
+import { addDays, diffDays, weekday, type ISODate } from '../../../core/dates';
 import { periodContaining, shiftPeriod } from '../../../engine/periods';
 import type { Payslip } from '../../../services/reader/payslip';
 import type { Budget, Cents, KiwiReading, KiwiStatement, SavingsGoal } from '../../../core/types';
@@ -16,21 +16,48 @@ import type { Budget, Cents, KiwiReading, KiwiStatement, SavingsGoal } from '../
 export const isKiwiSaver = (g: Pick<SavingsGoal, 'name' | 'kiwisaver'>): boolean => g.kiwisaver ?? /kiwi\s?saver/i.test(g.name);
 
 /**
- * Employer superannuation contribution tax: taken from your employer's contribution before it reaches
- * the fund, at a rate set by your salary plus that contribution over a year (rates from 1 April 2025).
+ * Employer superannuation contribution tax: taken from your employer's contribution before it reaches the fund. Each
+ * rate is for up to so many dollars a year, your salary plus that contribution before the tax (from 1 April 2025).
  */
-export function esctRate(yearly: Cents): number {
-  const d = yearly / 100;
-  return d <= 18_720 ? 0.105 : d <= 64_200 ? 0.175 : d <= 93_720 ? 0.3 : d <= 216_000 ? 0.33 : 0.39;
+const ESCT: [upTo: number, rate: number][] = [[18_720, 0.105], [64_200, 0.175], [93_720, 0.3], [216_000, 0.33], [Infinity, 0.39]];
+export const esctRate = (yearly: Cents): number => (ESCT.find(([upTo]) => yearly / 100 <= upTo) ?? ESCT[4])[1];
+/** The tax on one contribution: on its whole dollars, cut to the cent (Inland Revenue's payroll rules). */
+const esct = (before: Cents, rate: number): Cents => Math.floor(Math.floor(before / 100) * rate * 100 + 1e-6);
+
+/** The least an employer puts in, as a share of pay before the tax: 3% (to March 2026, or if you chose 3%), 3.5%, and 4% from April 2028. */
+const LEAST = [0.03, 0.035, 0.04];
+
+/**
+ * What your employer put in after its tax, which is what reaches the fund. A payslip can print that, the contribution
+ * before tax, and the tax itself, and any of the three may be what was read. The cents tell which: all three are worked
+ * out for an employer who matches yours, and for one who pays the least, at the rate for your pay and then the others
+ * (it goes by last year's pay). Pay is monthly.
+ */
+export function employerIn(slip: Pick<Payslip, 'kiwisaver' | 'employerKiwisaver' | 'taxableGross' | 'net'>): Cents {
+  const read = slip.employerKiwisaver ?? 0, pay = slip.taxableGross ?? slip.net;
+  const rate = esctRate((pay + read) * 12);
+  const could = [slip.kiwisaver ?? 0, ...LEAST.map((share) => Math.round(pay * share))];
+  const is = (c: Cents) => Math.abs(read - c) <= 1;
+  if (!could.some(is)) {
+    for (const r of [rate, ...ESCT.map((x) => x[1])]) for (const before of could) {
+      const tax = esct(before, r);
+      if (is(before - tax)) return read;
+      if (is(tax)) return before - read;
+    }
+    // Too little to be before tax.
+    if (read < pay * LEAST[0]) return read;
+  }
+  return read - esct(read, rate);
 }
 
-/** What a payslip puts into KiwiSaver: yours, plus your employer's after its tax. Pay is monthly. */
-export function slipContribution(slip: Pick<Payslip, 'kiwisaver' | 'employerKiwisaver' | 'taxableGross' | 'net'>): { you: Cents; employer: Cents; total: Cents } {
-  const you = slip.kiwisaver ?? 0;
-  const gross = slip.employerKiwisaver ?? 0;
-  const employer = Math.round(gross * (1 - esctRate(((slip.taxableGross ?? slip.net) + gross) * 12)));
+/** What a payslip puts into KiwiSaver: yours, plus your employer's (saved after its tax, see `employerIn`). */
+export function slipContribution(slip: Pick<Payslip, 'kiwisaver' | 'employerKiwisaver'>): { you: Cents; employer: Cents; total: Cents } {
+  const you = slip.kiwisaver ?? 0, employer = slip.employerKiwisaver ?? 0;
   return { you, employer, total: you + employer };
 }
+
+/** The soonest a payday's contributions can be in the fund: the next working day. A balance on payday doesn't have them yet. */
+const inFund = (payday: ISODate): ISODate => addDays(payday, [1, 1, 1, 1, 1, 3, 2][weekday(payday)]);
 
 /** The payslip for a pay (by its start), or the nearest one there is. */
 function slipNear(b: Pick<Budget, 'payslips'>, start: ISODate): Payslip | undefined {
@@ -55,7 +82,7 @@ export function statementEarned(s: KiwiStatement): Cents | undefined {
 /**
  * What went in between two days (after `from`, up to and including `to`). A statement covering the
  * whole stretch gives its average per day; otherwise each payday counts what its payslip (or the
- * nearest payslip) put in. `known` is false when neither says.
+ * nearest payslip) put in, on the day it can be in the fund. `known` is false when neither says.
  */
 export function contributedBetween(b: Pick<Budget, 'settings' | 'payslips'>, goal: SavingsGoal, from: ISODate, to: ISODate): { amount: Cents; known: boolean } {
   for (const r of goal.readings ?? []) {
@@ -67,9 +94,9 @@ export function contributedBetween(b: Pick<Budget, 'settings' | 'payslips'>, goa
   }
   if (!Object.values(b.payslips ?? {}).some((s) => s.kiwisaver || s.employerKiwisaver)) return { amount: 0, known: false };
   let total = 0;
-  let p = shiftPeriod(periodContaining(from, b.settings), 1, b.settings);
-  for (let n = 0; p.start <= to && n < 1200; n++, p = shiftPeriod(p, 1, b.settings)) {
-    const slip = slipNear(b, p.start);
+  let p = periodContaining(from, b.settings);
+  for (let n = 0; inFund(p.start) <= to && n < 1200; n++, p = shiftPeriod(p, 1, b.settings)) {
+    const slip = inFund(p.start) > from ? slipNear(b, p.start) : undefined;
     if (slip) total += slipContribution(slip).total;
   }
   return { amount: total, known: true };

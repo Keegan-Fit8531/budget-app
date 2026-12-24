@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { esctRate, isKiwiSaver, kiwiHistory, kiwiPerPay, recordReading, slipContribution } from './kiwisaver';
+import { contributedBetween, employerIn, esctRate, isKiwiSaver, kiwiHistory, kiwiPerPay, recordReading, slipContribution } from './kiwisaver';
+import { addDays } from '../../../core/dates';
 import { applyProposal, preview } from '../../../services/reader/apply';
 import { NEW_GOAL } from '../../../services/reader/check/draft';
 import { review } from '../../../services/reader/check/review';
@@ -36,11 +37,65 @@ describe('KiwiSaver', () => {
     expect(isKiwiSaver({ name: 'Wedding' })).toBe(false);
   });
 
-  it('what a payslip puts in: yours, plus your employer’s after ESCT', () => {
-    expect(esctRate(5_000_000)).toBe(0.175);
-    expect(esctRate(13_867_000)).toBe(0.33);
-    // $11,000 taxable a month (about $136K a year with the employer's share): 33% ESCT.
-    expect(slipContribution({ net: 650000, taxableGross: 1100000, kiwisaver: 33000, employerKiwisaver: 33000 })).toEqual({ you: 33000, employer: 22110, total: 55110 });
+  // $10,480 taxable a month and 3.5% each, made up: your employer's $366.80, less 33% of its whole dollars ($120.78), is $246.02.
+  const slip = (employerKiwisaver?: number, kiwisaver = 36680) => ({ payDay: '2026-11-19', net: 640000, taxableGross: 1048000, kiwisaver, employerKiwisaver });
+
+  it('your employer’s part is what’s left after its tax, whichever figure was read from the payslip', () => {
+    // The most a year at each rate, and a cent over.
+    expect([18_720, 64_200, 93_720, 216_000].map((d) => [esctRate(d * 100), esctRate(d * 100 + 1)])).toEqual([[0.105, 0.175], [0.175, 0.3], [0.3, 0.33], [0.33, 0.39]]);
+    // Before tax, after it, and the tax itself.
+    for (const read of [36680, 24602, 12078]) {
+      expect(employerIn(slip(read))).toBe(24602);
+      // You put in more than they do (6%): theirs is told from the least an employer can pay.
+      expect(employerIn(slip(read, 62880))).toBe(24602);
+    }
+    // They match your 6%: what's left after tax is more than the least before it.
+    for (const read of [62880, 42156, 20724]) expect(employerIn(slip(read, 62880))).toBe(42156);
+    // The rate goes by last year's pay, so it can be a step behind: 30% is $109.80.
+    for (const read of [25700, 10980]) expect(employerIn(slip(read))).toBe(25700);
+    // An employer who pays 5%, before tax; a figure that fits nothing and is too small to be before tax; none.
+    expect(employerIn(slip(52400))).toBe(52400 - 17292);
+    expect(employerIn(slip(27248))).toBe(27248);
+    expect(employerIn(slip())).toBe(0);
+    // 3% of pay is also 30% of the 10% you put in: it's what they pay, not the tax on more.
+    expect(employerIn({ net: 460000, taxableGross: 650000, kiwisaver: 65000, employerKiwisaver: 19500 })).toBe(19500 - 5850);
+    // The tax is cut to the cent, not rounded: 17.5% of $143 is $25.025. A contribution can be too: 3% of this pay is $314.457.
+    expect(employerIn({ net: 330000, taxableGross: 410000, kiwisaver: 14350, employerKiwisaver: 14350 })).toBe(14350 - 2502);
+    expect(employerIn({ net: 640000, taxableGross: 1048190, kiwisaver: 104819, employerKiwisaver: 31445 })).toBe(31445 - 10362);
+  });
+
+  it('a payslip’s tax read as the employer’s part: what’s saved, and shown first, is what reaches the fund', () => {
+    const b = budget();
+    const read: Extraction = { kind: 'payslip', payslip: { payDay: '2026-11-19', net: fig('6400.00'), taxableGross: fig('10480.00'), kiwisaver: fig('366.80'), employerKiwisaver: fig('120.78', 'ESCT') } };
+    const { proposal } = review(toDraft(read, b, 'gemini', ids, '2026-11-16'), b, '2026-11-16');
+    expect(preview(b, proposal!, '2026-11-16').lines).toContain('Payslip details saved: KiwiSaver $366.80 · employer KiwiSaver after tax $246.02.');
+    upload(b, read);
+    expect(slipContribution(b.payslips!['2026-11-19'])).toEqual({ you: 36680, employer: 24602, total: 61282 });
+    expect(kiwiPerPay(b)?.total).toBe(61282);
+  });
+
+  it('a payday’s contributions count from the next working day: a balance on payday doesn’t have them yet', () => {
+    const b = budget();
+    b.settings = { ...b.settings, paydayDay: 19, saturday: 'friday', sunday: 'monday' };
+    b.payslips = { '2026-11-19': slip(24602) };
+    const goal: SavingsGoal = { id: 'k', name: 'KiwiSaver', accountId: 'k', balance: 1000000, asOf: '2026-11-01' };
+    const went = (from: string, to: string) => contributedBetween(b, goal, from, to).amount;
+    // Paid Thu 19 Nov: Friday. Paid Fri 18 Dec (the 19th is a Saturday): Monday.
+    expect(['2026-11-18', '2026-11-19', '2026-11-20'].map((d) => went('2026-11-01', d))).toEqual([0, 0, 61282]);
+    expect(['2026-12-18', '2026-12-20', '2026-12-21'].map((d) => went('2026-12-01', d))).toEqual([0, 0, 61282]);
+    // So returns don't drop by them on payday.
+    recordReading(goal, { date: '2026-11-19', balance: 1000500 });
+    recordReading(goal, { date: '2026-11-20', balance: 1000500 + 61282 });
+    expect(kiwiHistory(b, goal).map((p) => p.returns)).toEqual([0, 500, 500]);
+    // Cut at any day, the two parts come to the whole: none is missed, or counted twice.
+    const [a, z] = ['2026-11-01', '2027-02-28'], whole = went(a, z);
+    expect(whole).toBe(4 * 61282);
+    for (let d = a; d <= z; d = addDays(d, 1)) expect(went(a, d) + went(d, z)).toBe(whole);
+    // Paid on a Saturday or a Sunday: Monday too.
+    for (const day of ['2026-12-19', '2026-12-20']) {
+      b.settings.paydayMoves = { '2026-12': day };
+      expect(['2026-12-20', '2026-12-21'].map((d) => went('2026-12-01', d))).toEqual([0, 61282]);
+    }
   });
 
   it('a Kernel breakdown read by Gemini: a new KiwiSaver goal with its opening and closing values, funds and returns', () => {
@@ -79,9 +134,8 @@ describe('KiwiSaver', () => {
     expect(h[2].fundsEstimated).toBe(true);
     expect(h[2].funds.reduce((t, f) => t + f.value, 0)).toBeCloseTo(2988626, -1);
     // With a payslip, a payday's contributions come off.
-    b.payslips = { '2026-11-19': { payDay: '2026-11-19', net: 650000, taxableGross: 1100000, kiwisaver: 33000, employerKiwisaver: 33000 } };
-    expect(kiwiHistory(b, g())[2]).toMatchObject({ gain: 88581 - 55110, inKnown: true });
-    expect(kiwiPerPay(b)?.total).toBe(55110);
+    b.payslips = { '2026-11-19': slip(24602) };
+    expect(kiwiHistory(b, g())[2]).toMatchObject({ gain: 88581 - 61282, inKnown: true });
     // An older balance (a statement from last year) slots in, the goal's balance stays.
     recordReading(g(), { date: '2025-11-13', balance: 2000000 });
     expect(g().balance).toBe(2988626);

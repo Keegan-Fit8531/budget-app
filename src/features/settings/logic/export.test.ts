@@ -50,6 +50,13 @@ describe('month export', () => {
     expect(pay[pay.length - 1][4]).toBe(1000);
   });
 
+  it('lists the payslip, saying your employer’s KiwiSaver is after its tax', () => {
+    const b = budget(), p = periodContaining('2026-11-19', b.settings);
+    b.payslips = { [p.start]: { payDay: p.start, net: 733000, kiwisaver: 36680, employerKiwisaver: 24602 } };
+    const summary = values(monthSheets(b, p, today)[0].data);
+    expect(summary.slice(summary.findIndex((r) => r[0] === 'Payslip') + 2).slice(0, 3)).toEqual([['KiwiSaver', 366.8], ['Employer KiwiSaver after tax', 246.02], ['Net pay', 7330]]);
+  });
+
   it('a debt held in another account (Gem in Misc bills) is counted once: the groups add up to the pay, and the accounts to their total', () => {
     const b = heldGemBudget();
     b.split.find((l) => l.accountId === 'bills')!.mode = 'fixed';

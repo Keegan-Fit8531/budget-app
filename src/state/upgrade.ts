@@ -4,6 +4,7 @@ import { debtPay, orderCost } from '../features/debts/logic/amounts';
 import { fitPlansToBalance, redateEarlyPaid, settleDue } from '../features/debts/logic/payments';
 import { syncGemToRecommended } from '../features/debts/logic/funding';
 import { repairGemPlans } from '../features/debts/logic/gem/repair';
+import { employerIn } from '../features/savings/logic/kiwisaver';
 import { todayISO } from '../core/dates';
 import { withoutCopies } from '../services/reader/check/duplicates';
 import { joinTwiceNoted } from '../services/bank/cardPayments';
@@ -101,6 +102,11 @@ export function tidy(b: Budget, notes?: string[]): Budget {
   if (!b.flags.includes('gem-plans-repaired')) {
     for (const d of b.debts ?? []) repairGemPlans(d, todayISO());
     b.flags.push('gem-plans-repaired');
+  }
+  // A payslip's employer KiwiSaver was saved as printed: before its tax, after it, or the tax itself. After it, once.
+  if (!b.flags.includes('employer-kiwisaver-after-tax')) {
+    for (const s of Object.values(b.payslips ?? {})) if (s?.employerKiwisaver) s.employerKiwisaver = employerIn(s);
+    b.flags.push('employer-kiwisaver-after-tax');
   }
   return b;
 }
