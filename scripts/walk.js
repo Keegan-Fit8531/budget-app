@@ -80,14 +80,14 @@
   /** Where each thing in `root` sits, its size, colours and type, and a drawing's lines: a change of layout shows here. */
   function look(root) {
     const at = root.getBoundingClientRect();
-    // (A hair more, so a size halfway between two steps, like an icon's 8.75, always rounds the same way.)
-    const n = (x) => Math.round(x * 2 + 0.01) / 2;
+    // (A hair more, so a size halfway between two steps, like an icon's 8.75, always rounds the same way, even 30,000px down a list.)
+    const n = (x) => Math.round(x * 2 + 0.03) / 2;
     return [...root.querySelectorAll('*')].filter(shown).map((el) => {
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
       const drawn = el.namespaceURI?.endsWith('svg') ? DRAWN.flatMap((a) => (el.getAttribute(a) ? [`${a}=${el.getAttribute(a)}`] : [])) : [];
       const name = String(el.className?.baseVal ?? el.className).trim().replace(/\s+/g, '.');
       // (Something pinned to the screen sits wherever the page was scrolled to.)
-      return [`${el.tagName.toLowerCase()}.${name}`, el.closest('.mobile-top, .modal-tabs') ? '' : `${n(r.x - at.x)},${n(r.y - at.y)}`, `${n(r.width)}x${n(r.height)}`,
+      return [`${el.tagName.toLowerCase()}.${name}`, el.closest('.mobile-top, .modal-tabs, .list-head') ? '' : `${n(r.x - at.x)},${n(r.y - at.y)}`, `${n(r.width)}x${n(r.height)}`,
         s.color, s.backgroundColor, s.borderTopWidth !== '0px' ? s.borderTopColor : '', s.fontSize, s.fontWeight, s.opacity, s.fill !== 'rgb(0, 0, 0)' ? s.fill : '', s.stroke !== 'none' ? s.stroke : '', ...drawn].filter(Boolean).join(' ');
     });
   }
