@@ -67,6 +67,24 @@ export function recordGoalMoves(b: Budget, accountId: string, txns: Txn[]): Seen
 }
 
 /**
+ * Drop the moves noted from an export's copy of the bank's row, now the account has lost it (`state/upgrade.ts`, once):
+ * `copies` just now, or one dropped before (its day still has the bank's own). Never one that was added to the goal's
+ * balance, or one the account has no row for at all (its history was trimmed, or the goal's account renamed).
+ */
+export function dropCopiedMoves(b: Budget, accountId: string, copies: Txn[]): void {
+  for (const g of b.savings ?? []) {
+    const moved = (list: Txn[]) => list.filter((t) => goalMoved(b, t) === g).map((t) => `${t.date}|${-t.amount}`);
+    const rows = moved(b.accountTransactions?.[accountId] ?? []), known = new Set([...rows, ...moved(copies)]);
+    g.bankMoves = g.bankMoves?.filter((m) => {
+      const k = `${m.date}|${m.amount}`, i = rows.indexOf(k);
+      if (m.from !== accountId || !known.has(k)) return true;
+      if (i >= 0) rows.splice(i, 1);
+      return i >= 0 || m.counted !== 0;
+    });
+  }
+}
+
+/**
  * Bring a goal's balance up to date with the moves seen. With a balance from the bank connection, it's
  * that balance plus every move after the day the bank had it as at. Otherwise (typed in, or from an
  * upload), each newly seen move after the balance's date is added once and the balance moves on to

@@ -5,7 +5,7 @@ import { recordGoalMoves, setGoalBankBalance, settleGoalMoves, type SeenMove } f
 import { setBalance } from '../../features/accounts/logic/history';
 import { isKiwiSaver, recordReading } from '../../features/savings/logic/kiwisaver';
 import { applyProposal, applyStatement } from '../reader/apply';
-import { newTransactions } from '../reader/check/transactions';
+import { newTransactions } from '../reader/check/duplicates';
 import type { BankConfig } from './bankConfig';
 import { addAccountFor } from '../../engine/newAccount';
 import { debtLinked, debtNamed, recordCardPayments, type SeenPayment } from './cardPayments';
@@ -165,7 +165,7 @@ export function applyBank(b: Budget, data: BankData, links: Record<string, strin
       .map((t) => ({ date: t.date, description: (t.description ?? '').replace(/\s{2,}/g, ' ').trim() || 'Transaction', amount: Math.round(t.amount * 100), ...(t.merchant ? { merchant: t.merchant } : {}), ...(t.category ? { category: t.category } : {}) }))
       .sort((x, y) => x.date.localeCompare(y.date));
     const existing = type === 'debt' ? (target as NonNullable<Budget['debts']>[number]).transactions ?? [] : b.accountTransactions?.[id] ?? [];
-    const add = newTransactions(existing, rows);
+    const add = newTransactions(existing, rows, type);
     const ending = acc.number ? endingOf(acc.number) : undefined;
     if (type === 'account' && acc.number && (target as Budget['accounts'][number]).number !== acc.number) (target as Budget['accounts'][number]).number = acc.number;
     // Its balance follows the bank's too (what's owed, for a card), unless you've turned updates off.

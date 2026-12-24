@@ -5,8 +5,10 @@ import { fitPlansToBalance, redateEarlyPaid, settleDue } from '../features/debts
 import { syncGemToRecommended } from '../features/debts/logic/funding';
 import { repairGemPlans } from '../features/debts/logic/gem/repair';
 import { todayISO } from '../core/dates';
-import { dropExportTwins } from '../services/reader/check/transactions';
+import { withoutCopies } from '../services/reader/check/duplicates';
+import { joinTwiceNoted } from '../services/bank/cardPayments';
 import { endingOf } from '../services/bank/csv';
+import { dropCopiedMoves } from '../services/bank/goalMoves';
 import { repairBudget } from '../core/repair';
 import type { Budget } from '../core/types';
 
@@ -75,11 +77,11 @@ export function tidy(b: Budget, notes?: string[]): Budget {
     for (const d of b.debts) redateEarlyPaid(d, b.settings, todayISO());
     b.flags.push('early-paid-redated');
   }
-  // Exports and statements read before the duplicate check knew their wording ("VT SPARK PAY MO") kept the
-  // bank connection's rows twice (Insights counted them twice): drop the export's copy, once.
-  if (!b.flags.includes('export-twins')) {
-    dropExportCopies(b);
-    b.flags.push('export-twins');
+  // Exports and statements read before `newTransactions` knew their wording and dates kept the bank's rows twice, and
+  // so the card payments and savings moves noted from them (a card payment also when it settled): one of each, once.
+  if (!b.flags.includes('copies-dropped')) {
+    dropCopies(b);
+    b.flags.push('copies-dropped');
   }
   // An account's number ending was the account part only, the same for every account at one bank ("4321"),
   // so an export never matched one: take it from the full number with its suffix ("4321-53"), once.
@@ -103,26 +105,15 @@ export function tidy(b: Budget, notes?: string[]): Budget {
   return b;
 }
 
-/** Each export row the bank connection also has, and the card payment noted a second time for it (it counted nothing). */
-function dropExportCopies(b: Budget): void {
-  const dropped = new Map<string, number>();
+/** Insights and each account's months counted these twice. No balance changes. */
+function dropCopies(b: Budget): void {
   for (const [id, list] of Object.entries(b.accountTransactions ?? {})) {
-    const { kept, removed } = dropExportTwins(list);
-    if (!removed.length) continue;
+    const kept = withoutCopies(list, 'account'), copies = list.filter((t) => !kept.includes(t));
     b.accountTransactions![id] = kept;
-    for (const t of removed) { const k = `${id}|${t.date}|${-t.amount}`; dropped.set(k, (dropped.get(k) ?? 0) + 1); }
+    joinTwiceNoted(b, id, copies);
+    dropCopiedMoves(b, id, copies);
   }
-  for (const d of b.debts ?? []) {
-    if (d.transactions?.length) d.transactions = dropExportTwins(d.transactions).kept;
-    if (!d.bankPayments?.length || !dropped.size) continue;
-    const left = new Map(dropped);
-    d.bankPayments = d.bankPayments.filter((p) => {
-      const k = `${p.from}|${p.date}|${p.amount}`;
-      const n = left.get(k) ?? 0;
-      if (n > 0 && p.counted === 0 && !p.planned?.length) { left.set(k, n - 1); return false; }
-      return true;
-    });
-  }
+  for (const d of b.debts ?? []) if (d.transactions) d.transactions = withoutCopies(d.transactions, 'debt');
 }
 
 /**
