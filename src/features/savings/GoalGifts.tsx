@@ -4,10 +4,11 @@ import { fmtWhen, todayISO } from '../../core/dates';
 import { cash, money } from '../../core/money';
 import { useBudget } from '../../state/store';
 import type { GoalGift, SavingsGoal } from '../../core/types';
+import { Dot } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
 import { ListGroup, ListLine } from '../../ui/List';
 import { GiftModal, PersonModal, SplitModal } from './GiftModals';
-import { NEW_PERSON, saveGift, personLabel } from './logic/gifts';
+import { NEW_PERSON, saveGift, personColor, personLabel } from './logic/gifts';
 
 /** On the card while some of the balance isn't down to anyone: a tap splits it. */
 export function GoalUnassigned({ goal }: { goal: SavingsGoal }) {
@@ -24,14 +25,14 @@ export function GoalUnassigned({ goal }: { goal: SavingsGoal }) {
   );
 }
 
-/** Who's put in what (a tab of the card's Details): their money in the fund, then the costs they paid themselves. A tap on someone changes their name or total. */
+/** Who's put in what (a tab of the card's Details): their money in the fund, then the costs they paid themselves, each with their colour in the card's ring. A tap on someone changes their name or total. */
 export function GoalPeople({ goal }: { goal: SavingsGoal }) {
   const { budget } = useBudget();
   const [person, setPerson] = useState<Contribution | 'new' | null>(null);
   const { fund, costs } = whoPaid(budget, goal);
   const over = sum(fund, (p) => p.total) - goal.balance;
   const line = (p: Contribution, amount: number, note?: string) => (
-    <ListLine key={p.person} name={personLabel(p.person)} note={note} amount={<span className={amount < 0 ? 'neg' : undefined}>{money(amount)}</span>} onClick={() => setPerson(p)} />
+    <ListLine key={p.person} mark={<Dot color={personColor(goal, p.person)} />} name={personLabel(p.person)} note={note} amount={<span className={amount < 0 ? 'neg' : undefined}>{money(amount)}</span>} onClick={() => setPerson(p)} />
   );
   return (
     <div className="list">

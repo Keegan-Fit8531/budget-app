@@ -22,9 +22,10 @@ words, colour and size. The pieces below are what it's built from.
 - `FundRows.tsx`: `FundRows`, a KiwiSaver's funds, each with a box for what it's worth. A fund you have is its name in words, as a phone's box cuts a long one off; only a new one has a box for its name. Typing a balance in (Savings) and checking an upload both use it. `FundRows.test.ts`.
 - `DraftInput.tsx`: `DraftInput`, a text box (`number`: a `NumberInput`) that hands over what's typed once (on leaving it, Enter, or when it goes), for a value that's slow to save; Escape puts back what was there. `check` keeps a mistyped value in the box, marked, with why under it.
 - `Icon.tsx`: `Icon`, the app's line icons by name.
-- `Ring.tsx`: `Ring`, one share of a whole as a ring with a label inside (the Planner's % of pay left); colours passed in as tokens.
+- `Ring.tsx`: `Ring`, one share of a whole as a ring with a label inside (the Planner's % of pay left); colours passed in as tokens. `Donut.tsx`: `Donut`, a ring of several shares (who paid for a goal, a KiwiSaver's funds): a tap on one says what it is.
 - `BarList.tsx`: a ranked list of shares, each with its own thin bar.
-- `chart.tsx`: what the charts over time share (Debts, Savings, KiwiSaver): `useWidth`, `niceMax` (the top of an axis), `axisMoney`, `GridLines`, `columnPath`, `Crosshair`, `TipRow`. `chart.test.ts`.
+- `chart.tsx`: what the charts over time share (Debts, Savings, KiwiSaver): `useWidth`, `useReading` (the point a tap, the mouse or the arrow keys are on) and `ChartTip` (what it says), `axisSteps` and `axisY` (the amounts up an axis, under $0 too), `labelled` (the dates that fit), `stretches` (a line cut where it crosses $0), `GridLines`, `columnPath`, `Crosshair`, `TipRow`. `chart.test.ts`.
+- `tapAway.ts`: `useTapAway`, which closes a tip on a tap anywhere else (a phone has no pointer to move away).
 - `TabsModal.tsx`: a pop-up with a tab for each thing to change (an account, a debt, a goal).
 - `PartsBar.tsx`: `PartsBar`, one bar split into parts (`thin` for envelopes); point, tap or slide along it for a floating tip with the part's name and amount (picked by how far along, 12px above and below count too, so thin parts are easy to hit). The tip is one line: a long label and note run off a phone's card (a payer named as the bank shows them). Use it for any bar of amounts. `keyed` adds a one-line key underneath, adding up parts that share a `key` and leaving out `noKey` ones; it shows only with two or more entries.
 - `LogoMark.tsx`: the Paydays logo.

@@ -10,10 +10,10 @@ import { useKept } from './kept';
 /**
  * Rows under one heading (a month, a day, what's pending), with what they come to on the right. The heading stays at
  * the top of the screen while they scroll by. With `onToggle` a tap on it folds them away; `days` puts its chevron in
- * the day margin, so the heading lines up with the names.
+ * the day margin, so the heading lines up with the names. `mark`: a ring of its parts, before the title.
  */
-export function ListGroup({ title, note, total, open = true, onToggle, days, children }: {
-  title: ReactNode; note?: ReactNode; total?: ReactNode; open?: boolean; onToggle?: () => void; days?: boolean; children?: ReactNode;
+export function ListGroup({ mark, title, note, total, open = true, onToggle, days, children }: {
+  mark?: ReactNode; title: ReactNode; note?: ReactNode; total?: ReactNode; open?: boolean; onToggle?: () => void; days?: boolean; children?: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   const was = useRef(open);
@@ -27,7 +27,7 @@ export function ListGroup({ title, note, total, open = true, onToggle, days, chi
     <section ref={ref} className="list-group">
       {onToggle
         ? <button type="button" className="list-head" aria-expanded={open} onClick={onToggle}>{days && chevron}<Words name={title} note={note} end={!days && chevron} />{sum}</button>
-        : <h3 className="list-head"><Words name={title} note={note} />{sum}</h3>}
+        : <h3 className="list-head">{mark}<Words name={title} note={note} />{sum}</h3>}
       {open && children}
     </section>
   );

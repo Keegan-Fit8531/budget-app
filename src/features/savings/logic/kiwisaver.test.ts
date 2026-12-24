@@ -167,5 +167,12 @@ describe('KiwiSaver month by month', () => {
     expect(m[2].actual).toBe(false);
     expect(m[2].balance).toBeGreaterThan(100000);
     expect(m[2].balance).toBeLessThan(160000);
+
+    // The bank gives a balance a day: still one a month, the last in it, with all that went in since the one before.
+    const daily = { ...goal, asOf: '2026-05-20', balance: 170000, readings: [...goal.readings, ...['01', '02', '19', '20'].map((d, i) => ({ date: `2026-05-${d}`, balance: 161000 + i * 3000 }))] };
+    const more = kiwiMonths({ ...b as object, accountTransactions: { ks: [{ date: '2026-05-10', description: 'IRDRemittedContribution', amount: 9000 }] } } as never, daily as never);
+    expect(more.map((x) => x.date)).toEqual([...m.map((x) => x.date), '2026-05-20']);
+    expect(more[5]).toMatchObject({ balance: 170000, actual: true });
+    expect(more.reduce((t, x) => t + x.added, 0)).toBe(more[5].putIn - more[0].putIn);
   });
 });

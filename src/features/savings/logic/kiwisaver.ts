@@ -173,20 +173,19 @@ const monthEnd = (d: ISODate): ISODate => {
 };
 
 /**
- * The goal month by month, from its first balance to its latest. Balances you have are used as they
- * are. Between two of them, what went in comes from the account's own transactions (the bank
- * connection's contributions) where there are any, the rest spread evenly; and the returns grow
- * evenly from one balance's to the next. So the chart has a shape between statements, and lands
- * exactly on every real balance.
+ * The goal month by month: its first balance, then the last day of each month up to its latest one.
+ * A balance you have for that day is used as it is. Between two of them, what went in comes from the
+ * account's own transactions (the bank connection's contributions) where there are any, the rest
+ * spread evenly; and the returns grow evenly from one balance's to the next. So the chart has a shape
+ * between statements. (The bank gives a balance a day: only each month's last is shown.)
  */
 export function kiwiMonths(b: Pick<Budget, 'settings' | 'payslips' | 'accountTransactions'>, goal: SavingsGoal): KiwiMonth[] {
   const pts = kiwiHistory(b, goal);
   if (pts.length < 2) return pts.map((p) => ({ date: p.date, balance: p.balance, putIn: p.putIn, added: 0, actual: true }));
   const txns = (b.accountTransactions?.[goal.accountId] ?? []).filter((t) => t.amount > 0);
-  // Days to show: each month's end between the first and last balance, and every real balance.
-  const days = new Set<ISODate>(pts.map((p) => p.date));
-  for (let d = monthEnd(pts[0].date); d < pts[pts.length - 1].date; d = monthEnd(addDays(d, 1))) days.add(d);
-  const sorted = [...days].sort();
+  const days = [pts[0].date], latest = pts[pts.length - 1].date;
+  for (let d = monthEnd(days[0]); d < latest; d = monthEnd(addDays(d, 1))) if (d > days[0]) days.push(d);
+  days.push(latest);
   // What went in by each day, for one stretch between two balances.
   const putInAt = (i: number, d: ISODate): Cents => {
     const a = pts[i], z = pts[i + 1];
@@ -202,7 +201,7 @@ export function kiwiMonths(b: Pick<Budget, 'settings' | 'payslips' | 'accountTra
     return a.putIn + Math.round((need - known) * before) + upTo;
   };
   const out: KiwiMonth[] = [];
-  for (const d of sorted) {
+  for (const d of days) {
     const real = pts.find((p) => p.date === d);
     let i = pts.findIndex((p, k) => k < pts.length - 1 && p.date <= d && pts[k + 1].date >= d);
     if (i < 0) i = pts.length - 2;

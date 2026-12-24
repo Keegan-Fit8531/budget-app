@@ -144,7 +144,7 @@ describe('folder rules (AGENTS.md)', () => {
         .filter(([f, text]) => !f.endsWith('.test.ts') && !f.startsWith('/src/testing/') && !RAW_OK.includes(f) && /['"`]#[0-9a-fA-F]{3,8}\b/.test(text))
         .map(([f]) => `${f} has a raw colour: use a token (var(--…)) or core/colors`),
       ...Object.entries(code)
-        .filter(([f, text]) => f.endsWith('.tsx') && /fontSize: *\d/.test(text))
+        .filter(([f, text]) => f.endsWith('.tsx') && /fontSize(: *|=")\d/.test(text))
         .map(([f]) => `${f} sets a font size in px: use a class (.small, .fig …) or a --fs-* token`),
       ...Object.entries(styles)
         .filter(([f, text]) => !f.endsWith('/tokens.css') && /font-size: *\d+(\.\d+)?px/.test(text))
