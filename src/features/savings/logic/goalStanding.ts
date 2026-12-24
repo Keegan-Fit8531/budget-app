@@ -1,13 +1,14 @@
 import { fmtShort, fmtWhen, monthName, type ISODate } from '../../../core/dates';
 import { cash } from '../../../core/money';
-import type { Cents, SavingsGoal } from '../../../core/types';
-import { paidDirect } from './contributions';
+import type { Budget, Cents, SavingsGoal } from '../../../core/types';
+import { contributions, paidDirect, UNASSIGNED } from './contributions';
+import { personColor, personLabel, tracksPeople } from './gifts';
 import { expectedGifts, type GoalCostSummary } from './goalcosts';
 import type { GoalForecast } from './savings';
 
 // ---------------------------------------------------------------------------------------------
-// What a goal's card says (GoalCard.tsx): one thing beside the balance, how far along it is, then two or three figures.
-// Each is said once.
+// What a goal's card says (GoalCard.tsx): how far along it is as a ring, one thing beside the balance, then two or three
+// figures. Each is said once.
 // ---------------------------------------------------------------------------------------------
 
 /** `tone` is its value's beside the balance, and its note's on a tile. */
@@ -15,12 +16,14 @@ export interface GoalFigure { label: string; value: string; note?: string; tone?
 export interface GoalStanding {
   /** Beside the balance: what to know about this goal now. */
   main: GoalFigure;
-  /** Under it: how far along it is. */
+  /** Under it: its target. (What costs come to is in their list.) */
   under?: string;
   tiles: GoalFigure[];
 }
 
 const whole = { whole: true };
+/** What it's for: its target, or (with costs, like the wedding) what they come to. */
+const aimOf = (g: SavingsGoal, c: GoalCostSummary | undefined) => g.target ?? c?.total;
 
 /**
  * `c`: the goal's costs, when it has some (`summariseCosts`). `pay`: what the pay being viewed sends it, what it usually gets,
@@ -28,9 +31,7 @@ const whole = { whole: true };
  */
 export function goalStanding(f: GoalForecast, c: GoalCostSummary | undefined, pay: { sends: Cents; usual: Cents; counts: boolean }, today: ISODate): GoalStanding {
   const g = f.goal, by = g.targetDate ? fmtWhen(g.targetDate, today) : '';
-  // What it's for: its target, or (with costs, like the wedding) what they come to. A cost someone paid themselves didn't have to be saved.
-  const aim = g.target ?? c?.total;
-  const under = aim ? `${Math.round(Math.min(1, (g.balance + paidDirect(g)) / aim) * 100)}% of ${cash(aim, whole)}${g.target ? '' : ' paid or saved'}` : undefined;
+  const aim = aimOf(g, c);
   const projected: GoalFigure = { label: by ? 'By then' : 'In 12 pays', value: cash(f.projected, whole), note: 'projected' };
   const odd = pay.sends !== pay.usual && `usually ${cash(pay.usual, whole)}`;
 
@@ -50,7 +51,7 @@ export function goalStanding(f: GoalForecast, c: GoalCostSummary | undefined, pa
   return {
     main,
     // (What it usually gets is on the tile, unless that says what it needs.)
-    under: [under, needs > pay.sends && odd && `${odd} a pay`].filter(Boolean).join(' · '),
+    under: [g.target && `of ${cash(g.target, whole)}`, needs > pay.sends && odd && `${odd} a pay`].filter(Boolean).join(' · '),
     tiles: [
       ...(c ? [{ label: 'Still to pay', value: cash(c.toPay, whole), note: c.checks.length ? `${c.checks.length} cost${c.checks.length === 1 ? '' : 's'}` : 'all paid' }] : []),
       { label: 'This pay', value: cash(pay.sends, whole), ...(needs > pay.sends ? { note: `needs ${cash(needs, whole)}`, tone: 'neg' as const } : { note: odd || 'as usual' }) },
@@ -72,4 +73,28 @@ export function costSum(g: SavingsGoal, c: GoalCostSummary, today: ISODate): { l
     { label: 'Still to pay', amount: -c.toPay },
     { label: `${c.leftAtTarget < 0 ? 'Short' : 'Spare'} by ${fmtWhen(g.targetDate, today)}`, amount: c.leftAtTarget },
   ];
+}
+
+/** A ring's shares, and the words in its middle (`ui/Donut.tsx`). */
+export interface GoalRing { slices: { label: string; value: Cents; color: string; person?: boolean }[]; big?: string; small: string }
+
+/**
+ * The ring beside its balance. The whole of it is what the goal is for: each person's share of what's been put in or paid, then
+ * what's to go. A bill paid from the fund still counts, or paying one would look like going backwards.
+ * With nothing to fill, it's all that's saved, so empty while there's none. `color`: its account's.
+ */
+export function goalRing(b: Budget, g: SavingsGoal, c: GoalCostSummary | undefined, color: string, today: ISODate): GoalRing {
+  const aim = aimOf(g, c), paid = c?.paid ?? 0, covered = g.balance + paid;
+  const people = !tracksPeople(b, g) ? [] : contributions(b, g, today).filter((p) => p.person !== UNASSIGNED)
+    .map((p) => ({ label: personLabel(p.person), value: Math.max(0, p.total) + p.direct, color: personColor(g, p.person), person: true }));
+  // What isn't down to anyone: some of the balance, and what bills took from the fund (their totals can have some of that in them).
+  const direct = paidDirect(g), theirs = people.reduce((t, p) => t + p.value, 0) - direct, loose = Math.max(0, g.balance - theirs), spent = covered - direct - theirs - loose;
+  const slices = [
+    ...(people.length ? [...people, { label: 'Not assigned', value: loose, color: 'var(--muted)' }, { label: spent === paid - direct ? 'Paid from the fund' : 'Paid, not assigned', value: spent, color: 'var(--muted)' }]
+      : [{ label: 'Saved', value: g.balance, color }, { label: 'Paid', value: paid, color: 'var(--muted)' }]),
+    { label: 'To go', value: aim ? aim - covered : 0, color: 'var(--soft)' },
+  ].filter((x) => x.value > 0);
+  if (aim) return { slices, big: `${Math.round(Math.min(1, covered / aim) * 100)}%`, small: paid ? 'covered' : 'saved' };
+  const gave = people.filter((p) => p.value > 0).length;
+  return gave > 1 ? { slices, big: String(gave), small: 'people' } : { slices, small: 'no target' };
 }

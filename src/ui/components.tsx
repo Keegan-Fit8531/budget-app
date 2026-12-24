@@ -332,7 +332,7 @@ export function useFlip(order: string) {
 const WIDE = '(min-width: 1180px)';
 function useWide(): boolean {
   return useSyncExternalStore((f) => { const m = window.matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); },
-    () => window.matchMedia(WIDE).matches);
+    () => window.matchMedia(WIDE).matches, () => false);
 }
 
 /**

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import { cash } from '../core/money';
 import { Dot } from './components';
+import { useTapAway } from './tapAway';
 
 /** The key's entries: parts with the same `key` name (each bill to come: "Bills") added up, in order of first use. */
 function keyOf(parts: Part[]) {
@@ -43,13 +44,7 @@ export function PartsBar({ parts, label, thin, keyed }: { parts: Part[]; label: 
     setOn({ i: i < 0 ? shown.length - 1 : i, x, w: r.width });
   };
 
-  // On a phone the tip stays after you lift your finger, until you tap somewhere else.
-  useEffect(() => {
-    if (!on) return;
-    const away = (e: globalThis.PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOn(undefined); };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [on]);
+  useTapAway(ref, !!on, () => setOn(undefined));
 
   const active = on ? shown[on.i] : undefined;
   // Keep the tip on the card: from the left edge, centred, or from the right edge.

@@ -37,7 +37,7 @@ const synced = () => setTimeout(() => window.dispatchEvent(new Event(SYNCED)), 5
 
 /** Whether a bank sync is running now. */
 export function useBankSyncing(): boolean {
-  return useSyncExternalStore((f) => { watchers.add(f); return () => { watchers.delete(f); }; }, () => running);
+  return useSyncExternalStore((f) => { watchers.add(f); return () => { watchers.delete(f); }; }, () => running, () => false);
 }
 
 /** Whether it's an hour since the last bank sync on this device. */

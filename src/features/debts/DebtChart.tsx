@@ -1,5 +1,5 @@
-import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { columnPath, Crosshair, GridLines, niceMax, TipRow, useWidth } from '../../ui/chart';
+import { useMemo } from 'react';
+import { axisSteps, axisY, ChartTip, columnPath, Crosshair, GridLines, TipRow, useReading, useWidth } from '../../ui/chart';
 import { Disclosure } from '../../ui/components';
 import { useKept } from '../../ui/kept';
 import { tone } from '../../core/colors';
@@ -31,7 +31,6 @@ export function DebtChart({ budget }: { budget: Budget }) {
   const [ahead, setAhead] = useKept('ahead', 12);
   const [picked, setSel] = useKept('of', 'all');
   const sel = debts.some((d) => d.id === picked) ? picked : 'all'; // it may have been deleted
-  const [hovered, setHover] = useState<number | null>(null);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
 
   const chosen: Debt[] = sel === 'all' ? debts : debts.filter((d) => d.id === sel);
@@ -66,16 +65,12 @@ export function DebtChart({ budget }: { budget: Budget }) {
   }, [budget, chosen, ahead, s, today]);
 
   // Layout
-  const padL = 52, padR = 12, topH = 190, barH = 80, gap = 72, axisH = 22;
+  const padL = 52, padR = 12, topH = 190, barTop = topH + 56, bottom = barTop + 80, H = bottom + 26;
   const innerW = Math.max(120, width - padL - padR);
   const step = innerW / Math.max(1, points.length - 1);
   const x = (i: number) => padL + (points.length === 1 ? innerW / 2 : i * step);
-  const maxOwed = niceMax(Math.max(0, ...points.map((p) => Math.max(p.actual ?? 0, p.forecast ?? 0))));
-  const yO = (v: number) => 12 + (1 - v / maxOwed) * (topH - 12);
-  const maxPay = niceMax(Math.max(0, ...points.map((p) => p.payment)));
-  const barTop = topH + gap;
-  const yP = (v: number) => barTop + (1 - v / maxPay) * barH;
-  const H = barTop + barH + axisH;
+  const owedSteps = axisSteps(0, Math.max(0, ...points.map((p) => Math.max(p.actual ?? 0, p.forecast ?? 0)))), yO = axisY(owedSteps, 12, topH);
+  const paySteps = axisSteps(0, Math.max(0, ...points.map((p) => p.payment)), 2), yP = axisY(paySteps, barTop, bottom);
   const nowI = points.findIndex((p) => p.isNow);
   const barW = Math.min(24, Math.max(4, step * 0.55));
   const labelEvery = Math.ceil(points.length / Math.max(2, Math.floor(innerW / 46)));
@@ -93,18 +88,7 @@ export function DebtChart({ budget }: { budget: Budget }) {
     return `${pathOf(key)}L${x(idx[idx.length - 1]).toFixed(1)},${yO(0)}L${x(idx[0]).toFixed(1)},${yO(0)}Z`;
   };
 
-  function onMove(e: PointerEvent<SVGSVGElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const i = Math.round((e.clientX - r.left - padL) / step);
-    setHover(Math.max(0, Math.min(points.length - 1, i)));
-  }
-  function onKey(e: KeyboardEvent<SVGSVGElement>) {
-    if (e.key === 'ArrowRight') { setHover((h) => Math.min(points.length - 1, (h ?? nowI) + 1)); e.preventDefault(); }
-    if (e.key === 'ArrowLeft') { setHover((h) => Math.max(0, (h ?? nowI) - 1)); e.preventDefault(); }
-  }
-
-  // The point under the pointer, if it still exists (a shorter range can leave the last one past the end).
-  const hover = hovered !== null && hovered < points.length ? hovered : null;
+  const [hover, reading] = useReading(points.map((_, i) => x(i)), nowI);
   const h = hover !== null ? points[hover] : null;
   const paidOff = points.find((p, i) => i > nowI && p.forecast === 0 && (points[i - 1]?.forecast ?? 1) > 0);
   const summary = `${chosen.length === 1 ? chosen[0].name : 'All debts'}: ${cash(points[nowI]?.forecast ?? 0)} owed now` +
@@ -128,20 +112,16 @@ export function DebtChart({ budget }: { budget: Budget }) {
       </div>
 
       <div ref={wrapRef} style={{ position: 'relative', width: '100%' }}>
-        <svg width={width} height={H} role="img" aria-label={`${summary} Use the left and right arrow keys to read each month.`}
-          tabIndex={0} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
-          style={{ display: 'block', touchAction: 'pan-y', outline: 'none' }}>
-          <GridLines at={[0, 0.25, 0.5, 0.75, 1]} max={maxOwed} y={yO} left={padL} width={innerW} />
-          <GridLines at={[0, 0.5, 1]} max={maxPay} y={yP} left={padL} width={innerW} />
-          {/* The two charts kept apart: a rule, then the second one's own heading. */}
-          <line x1={0} x2={width} y1={topH + 14} y2={topH + 14} stroke="var(--line)" strokeWidth="1" />
-          <text x={0} y={barTop - 14} fontSize="13" fontWeight="600" fill="var(--ink)">Payments each pay</text>
+        <svg {...reading} width={width} height={H} aria-label={`${summary} Use the left and right arrow keys to read each month.`}>
+          <GridLines at={owedSteps} y={yO} left={padL} width={innerW} />
+          <GridLines at={paySteps} y={yP} left={padL} width={innerW} />
+          <text x={0} y={barTop - 14} className="small strong">Payments each pay</text>
 
           {/* Today marker */}
           {nowI >= 0 && (
             <g>
               <line x1={x(nowI)} x2={x(nowI)} y1={6} y2={topH} stroke="var(--muted)" strokeWidth="1" opacity="0.6" />
-              <text x={x(nowI) + 5} y={14} fontSize="11" fill="var(--muted)">Today</text>
+              <text x={x(nowI) + 5} y={9} className="xs muted">Today</text>
             </g>
           )}
 
@@ -159,25 +139,25 @@ export function DebtChart({ budget }: { budget: Budget }) {
 
           {/* Payment columns */}
           {points.map((p, i) => p.payment > 0 && (
-            <path key={`b${i}`} opacity={hover === null || hover === i ? 0.7 : 0.35} fill={color} d={columnPath(x(i), barW, yP(p.payment), barTop + barH)} />
+            <path key={`b${i}`} opacity={hover === null || hover === i ? 0.7 : 0.35} fill={color} d={columnPath(x(i), barW, yP(p.payment), bottom)} />
           ))}
 
           {/* X labels */}
           {points.map((p, i) => (i === nowI || (i % labelEvery === 0 && (nowI < 0 || Math.abs(i - nowI) * step >= 40))) ? (
-            <text key={`x${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill={i === nowI ? 'var(--ink)' : 'var(--muted)'}>{p.label}</text>
+            <text key={`x${i}`} x={x(i)} y={H - 6} textAnchor="middle" className={i === nowI ? 'xs' : 'xs muted'}>{p.label}</text>
           ) : null)}
 
-          {hover !== null && <Crosshair x={x(hover)} parts={[[6, topH], [barTop, barTop + barH]]} />}
+          {hover !== null && <Crosshair x={x(hover)} parts={[[6, topH], [barTop, bottom]]} />}
         </svg>
 
         {h && (
-          <div role="status" className="pop-card" style={{ position: 'absolute', top: 8, left: Math.min(Math.max(0, x(hover!) + 12), width - 190), width: 178 }}>
-            <span className="muted">{monthName(h.period.start)} {h.period.start.slice(0, 4)} pay{h.isNow ? ' · now' : ''}</span>
-            {h.actual !== undefined && <TipRow color={color} dashed={false} value={h.actual} label={h.isNow ? 'owed now' : 'owed (recorded)'} />}
-            {h.forecast !== undefined && !h.isNow && <TipRow color={color} dashed value={h.forecast} label="owed (forecast)" />}
+          <ChartTip x={x(hover!)} width={width}>
+            <span className="muted">{monthName(h.period.start)} {h.period.start.slice(0, 4)} pay{h.isNow ? ' · now' : h.forecast !== undefined ? ' · forecast' : ''}</span>
+            {h.actual !== undefined && <TipRow color={color} value={h.actual} label="owed" />}
+            {h.forecast !== undefined && !h.isNow && <TipRow color={color} dashed value={h.forecast} label="owed" />}
             {h.actual === undefined && h.forecast === undefined && <span className="muted">No balance recorded</span>}
-            {h.period.start >= (points[nowI]?.period.start ?? '') && <TipRow color={color} bar value={h.payment} label="paid this pay" />}
-          </div>
+            {h.period.start >= (points[nowI]?.period.start ?? '') && <TipRow color={color} bar value={h.payment} label="paid" />}
+          </ChartTip>
         )}
       </div>
 

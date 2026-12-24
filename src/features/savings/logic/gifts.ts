@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------------------------
 // Money in and out of a savings goal, and who it was from: saving an entry (received money moves the
-// saved balance), and what people are called.
+// saved balance), and people's names and colours.
 // ---------------------------------------------------------------------------------------------
-import { addPerson, contributions, ME, UNASSIGNED } from './contributions';
+import { colorAt } from '../../../core/colors';
+import { addPerson, contributions, ME, peopleOf, UNASSIGNED } from './contributions';
 import { todayISO, type ISODate } from '../../../core/dates';
 import { changeSaved } from './goalcosts';
 import type { Budget, GoalGift, SavingsGoal } from '../../../core/types';
@@ -24,6 +25,8 @@ export function saveGift(b: Budget, goalId: string, next: GoalGift, previous?: G
 }
 
 export const personLabel = (p: string) => (p === ME ? 'Me' : p);
+/** Their colour in the goal's ring, and by their name. */
+export const personColor = (goal: SavingsGoal, p: string) => colorAt(peopleOf(goal).indexOf(p));
 
 /** True when a goal tracks who puts money in (more than just you). */
 export function tracksPeople(budget: Budget, goal: SavingsGoal): boolean {
