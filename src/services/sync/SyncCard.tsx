@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Section } from '../../ui/components';
 import { useBudget } from '../../state/store';
-import { pairingLink, readSyncConfig, SyncError, type SyncConfig } from './sync';
+import { applyPairingKeys, clearPairingOffer, PAIR_LINK, pairingLink, pairingOffer, readSyncConfig, SyncError, takePairingFromUrl, type PairingOffer, type SyncConfig } from './sync';
 import { readBankConfig } from '../bank/bankConfig';
 import { readReaderConfig } from '../reader/config';
 
@@ -16,30 +16,59 @@ export function SyncCard() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
+  // A connect link opened or pasted, waiting for you to confirm before it connects this browser.
+  const [offer, setOffer] = useState<PairingOffer | null>(() => { const o = pairingOffer(); return o?.ok ? o.offer : null; });
+  useEffect(() => {
+    const show = () => {
+      takePairingFromUrl(); // a link pasted while the app is open
+      const o = pairingOffer();
+      if (o?.ok) { setOffer(o.offer); setErr(''); }
+      else if (o && !o.ok) { setErr(o.reason); clearPairingOffer(); }
+    };
+    window.addEventListener(PAIR_LINK, show);
+    window.addEventListener('hashchange', show);
+    return () => { window.removeEventListener(PAIR_LINK, show); window.removeEventListener('hashchange', show); };
+  }, []);
 
-  async function connect() {
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo.trim())) return setErr('Enter the repo as owner/name, e.g. you/budget-data.');
-    if (!token.trim()) return setErr('Paste the token from GitHub.');
+  /** Connect this browser to `config`, and save any keys a confirmed connect link carried. */
+  async function connect(config: SyncConfig, keys?: PairingOffer) {
     setBusy(true); setErr('');
     try {
-      await connectSync({ repo: repo.trim(), path: 'budget.json', token: token.trim() });
-      setToken('');
+      await connectSync(config);
+      if (keys) applyPairingKeys(keys);
+      setToken(''); setOffer(null); clearPairingOffer();
     } catch (e) {
       setErr(e instanceof SyncError ? e.message : 'Couldn\u2019t connect.');
     } finally { setBusy(false); }
   }
+  function connectTyped() {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo.trim())) return setErr('Enter the repo as owner/name, e.g. you/budget-data.');
+    if (!token.trim()) return setErr('Paste the token from GitHub.');
+    void connect({ repo: repo.trim(), path: 'budget.json', token: token.trim() });
+  }
+  function dismissOffer() { setOffer(null); clearPairingOffer(); setErr(''); }
 
   // A connect link that failed (expired, or not one) leaves sync off with its reason: the form shows it.
-  const linkFailed = !saved && sync.state === 'error' ? sync.message : '';
+  const linkFailed = !saved && !offer && sync.state === 'error' ? sync.message : '';
   return (
-    <Section title="Sync across browsers" forceOpen={sync.state === 'error' || !!err}
+    <Section title="Sync across browsers" forceOpen={sync.state === 'error' || !!err || !!offer}
       summary={!saved ? 'Off: saved in this browser only' : `With ${saved.repo}`}
       action={saved && sync.state !== 'off' ? (
         <span className={`pill ${sync.state === 'error' ? 'bad' : 'good'}`} role="status">
           {sync.state === 'syncing' ? 'Syncing\u2026' : sync.state === 'synced' ? `Synced ${new Date(sync.at).toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit' })}` : 'Not synced'}
         </span>
       ) : undefined}>
-      {!saved ? (
+      {offer ? (
+        <div className="stack gap-12">
+          <p className="small">Connect this browser to <b>{offer.config.repo}</b>? Your budget loads from that repo and saves back to it.{offer.aiKey || offer.bankKey ? <> This device also takes{offer.aiKey ? ' your Google key for reading documents' : ''}{offer.aiKey && offer.bankKey ? ' and' : ''}{offer.bankKey ? ' your bank connection' : ''}.</> : ''}{saved ? <> It replaces the repo you sync with now (<b>{saved.repo}</b>).</> : ''}</p>
+          <p className="small muted">Only connect to a repo you own. A connect link can come from anyone, and connecting sends your budget to its repo.</p>
+          {err && <p className="small error" role="alert">{err}</p>}
+          <div className="row wrap gap-8">
+            <button className="btn" onClick={dismissOffer}>Cancel</button>
+            <button className="btn primary" disabled={busy} onClick={() => void connect(offer.config, offer)}>{busy ? 'Connecting\u2026' : 'Connect'}</button>
+          </div>
+        </div>
+      ) : !saved ? (
         <>
           {linkFailed && <p className="small error" role="alert">{linkFailed}</p>}
           <p className="small muted">
@@ -61,7 +90,7 @@ export function SyncCard() {
           </label>
           {err && <p className="small error" role="alert">{err}</p>}
           <p className="small muted">The token is kept in this browser only, and can only read and write that one repo.</p>
-          <div className="row"><button className="btn primary" onClick={connect} disabled={busy}>{busy ? 'Connecting\u2026' : 'Connect'}</button></div>
+          <div className="row"><button className="btn primary" onClick={connectTyped} disabled={busy}>{busy ? 'Connecting\u2026' : 'Connect'}</button></div>
         </>
       ) : (
         <>
