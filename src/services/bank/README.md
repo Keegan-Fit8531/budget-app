@@ -20,6 +20,7 @@ the device and never sent anywhere.
 - `merchant` and `category` come only from the bank connection, not from CSV exports.
 - Where CSV imports and the bank connection overlap, one payment comes with different text and up to 5 days apart: `services/reader/check/duplicates.ts` keeps one. Matching code still uses each transaction once (`engine/billMatch.ts`).
 - Pending rows (`budget.pendingTransactions`) can post days later under a different date; the synced balance already includes them. What was noted from one (a card payment) is that same payment when it settles: noted by its date alone, it came off what's owed twice.
+- A payment on the day of an Afterpay screenshot is in it only if what's owed had already fallen by it (`cardPayments.ts` → `paidAfterCheck`): always taken to be in, what was paid after that morning's screenshot on payday never came off.
 - An unchanged balance synced on payday is dated the day before (`bank.ts`): dated payday it reads as not having the deposit yet (`depositPending`), and left on an older date, an envelope week that ended since still counted as to be spent, so a Level amount sent it again.
 - The balance can move before the transactions behind it arrive (an account at $0 whose transactions still add up to $200): the bank sends some transfers out a day or two late, in neither list. Don't fix the app for it; test the case on a copy with the missing rows added (`scripts/real-budget.md`).
 

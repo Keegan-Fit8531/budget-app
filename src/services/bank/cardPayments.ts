@@ -1,5 +1,5 @@
 import { addDays, type ISODate } from '../../core/dates';
-import { debtPay } from '../../features/debts/logic/amounts';
+import { debtPay, historyOwed } from '../../features/debts/logic/amounts';
 import { debtSchedules } from '../../features/debts/logic/schedule';
 import { applyPayment } from '../../features/debts/logic/payments';
 import { checkKey } from '../../engine/billMatch';
@@ -68,6 +68,20 @@ export function knownSince(debt: Debt): ISODate | undefined {
   return debt.plans.map((p) => p.purchaseDate).filter((d): d is ISODate => !!d).sort()[0];
 }
 
+/**
+ * Whether a payment made the day a debt's orders were read from a screenshot (Afterpay) came after it, so it still has
+ * to come off. What was owed before, with what's been bought since, less what the screenshot shows, had been paid by
+ * then: a payment that fits in that, less the ones already noted, is in the screenshot. A card's balance can't say
+ * (what was bought isn't known), so there it's taken to be in.
+ */
+function paidAfterCheck(debt: Debt, day: ISODate, amount: Cents): boolean {
+  const before = (debt.history ?? []).filter((h) => h.asOf < day).pop(), then = historyOwed(debt, day);
+  if (!before || then === undefined || !debt.plans.some((p) => p.instalments?.length)) return false;
+  const bought = debt.plans.filter((p) => p.purchaseDate > before.asOf).reduce((t, p) => t + p.original, 0);
+  const noted = (debt.bankPayments ?? []).filter((p) => p.date > before.asOf && p.date <= day).reduce((t, p) => t + p.amount, 0);
+  return before.amount + bought - then - noted < amount / 2;
+}
+
 /** The most payments kept on a card. */
 const KEPT = 500;
 
@@ -114,19 +128,22 @@ export function recordCardPayments(b: Budget, accountId: string, txns: Txn[], to
   const out: SeenPayment[] = [];
   for (const { t, debt } of unseen(b, accountId, [...txns].sort((x, y) => x.date.localeCompare(y.date)))) {
     const amount = -t.amount;
-    // The planned payments it stands for: around its date, and not already taken by an earlier transfer.
+    const since = knownSince(debt), after = since === t.date && paidAfterCheck(debt, t.date, amount);
+    // The planned payments it stands for: around its date (none from before a screenshot it came after, as that has
+    // them paid), and not already taken by an earlier transfer.
     const taken = new Set((debt.bankPayments ?? []).flatMap((p) => p.planned ?? []));
-    const from = addDays(t.date, -BEFORE), to = addDays(t.date, AFTER);
+    const from = after ? t.date : addDays(t.date, -BEFORE), to = addDays(t.date, AFTER);
     const near = [
       // Not ones you said are still to send (an extra payment from another account cleared them early).
-      ...(debt.paid ?? []).filter((x) => x.date >= from && x.date <= to && !b.billChecks?.[checkKey('unpaid', debt.id, x.date)]).map((x) => ({ key: paidKey(x), date: x.date, amount: x.amount })),
+      ...(debt.paid ?? []).filter((x) => x.date >= from && x.date <= to && !b.billChecks?.[checkKey('unpaid', debt.id, x.date)]).map((x) => ({ key: paidKey(x), date: x.date, amount: x.amount, due: false })),
+      // `due`: still to come off, and a bigger payment takes it off now (it pays what's due first).
       ...debtSchedules(debt, b.settings, debtPay(b, debt)).flatMap((sch) => sch.payments
         .filter((p) => p.date >= today && p.date >= from && p.date <= to)
-        .map((p) => ({ key: `${p.date}|${p.amount}|${sch.synthetic ? sch.plan.name : sch.plan.id}`, date: p.date, amount: p.amount }))),
+        .map((p) => ({ key: `${p.date}|${p.amount}|${sch.synthetic ? sch.plan.name : sch.plan.id}`, date: p.date, amount: p.amount, due: p.date === t.date || !!sch.plan.instalments?.length }))),
     ].filter((x) => x.amount > 0 && !taken.has(x.key))
       .sort((x, y) => Math.abs(Date.parse(x.date) - Date.parse(t.date)) - Math.abs(Date.parse(y.date) - Date.parse(t.date)));
     const planned: string[] = [];
-    let covered = 0;
+    let covered = 0, due = 0;
     for (const x of near) {
       if (covered >= amount) break;
       // A $50 transfer must not be swallowed by a nearby $200 planned payday amount — only match
@@ -134,16 +151,17 @@ export function recordCardPayments(b: Budget, accountId: string, txns: Txn[], to
       if (x.amount > amount - covered) continue;
       planned.push(x.key);
       covered += x.amount;
+      if (x.due) due += x.amount;
     }
     let counted = Math.max(0, amount - covered);
     // What's owed, checked on or after the day it was paid, already has it taken off (an old payment
     // from a bank account's history paid for things long gone, never today's orders).
-    const since = knownSince(debt);
-    if ((since && since >= t.date) || debtLinked(b, debt.id)) counted = 0;
+    if ((since && since >= t.date && !after) || debtLinked(b, debt.id)) counted = 0;
     const before = new Set(debt.paid);
-    if (counted > 0) applyPayment(debt, counted, b.settings, t.date <= today ? t.date : today);
+    // With the planned part it pays now: left out, that part never came off (its day had nothing left to take).
+    if (counted > 0) applyPayment(debt, counted + due, b.settings, t.date <= today ? t.date : today);
     // What it took off is its own, not a planned payment for the next transfer to stand for (which then took that much less off).
-    for (const x of debt.paid ?? []) if (!before.has(x)) planned.push(paidKey(x));
+    for (const x of debt.paid ?? []) if (!before.has(x) && !planned.includes(paidKey(x))) planned.push(paidKey(x));
     debt.bankPayments = [...(debt.bankPayments ?? []), { date: t.date, amount, from: accountId, counted, ...(planned.length ? { planned } : {}) }]
       .sort((x, y) => x.date.localeCompare(y.date)).slice(-KEPT);
     out.push({ debt: debt.name, amount, date: t.date, from: accountId, counted });
