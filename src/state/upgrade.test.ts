@@ -57,6 +57,21 @@ describe('tidy (loading an older save)', () => {
     }
   });
 
+  it('makes a payslip’s employer KiwiSaver what’s left after its tax once, whichever figure was saved', () => {
+    const b = budget();
+    // Made up: $366.80 before tax, $246.02 after it, $120.78 the tax itself. And a payslip without one.
+    const slip = (payDay: string, employerKiwisaver?: number) => ({ payDay, net: 640000, taxableGross: 1048000, kiwisaver: 36680, ...(employerKiwisaver ? { employerKiwisaver } : {}) });
+    b.payslips = Object.fromEntries([slip('2026-08-19', 36680), slip('2026-09-18', 24602), slip('2026-10-19', 12078), slip('2026-11-19')].map((s) => [s.payDay, s]));
+    const saved = () => Object.values(b.payslips!).map((s) => s.employerKiwisaver);
+    tidy(b);
+    expect(saved()).toEqual([24602, 24602, 24602, undefined]);
+    expect('employerKiwisaver' in b.payslips['2026-11-19']).toBe(false);
+    // Only once: a payslip saved after this is after tax already, whatever its cents look like.
+    b.payslips['2026-10-19'].employerKiwisaver = 52400;
+    tidy(b);
+    expect(saved()).toEqual([24602, 24602, 52400, undefined]);
+  });
+
   it('once, brings plans down to a newer balance that’s lower than they add up to', () => {
     const b = debtBudget();
     debt(b, 'gem').balance = { amount: 150000, asOf: '2026-11-16' };

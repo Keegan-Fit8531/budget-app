@@ -212,7 +212,7 @@ export function preview(before: Budget, p: Proposal, today: ISODate): Preview {
       const from = movesBefore[moved] ?? paydayFor(y, m - 1, { ...before.settings, paydayMoves: rest });
       lines.push(`That payday moves from ${fmtShort(from)} to ${fmtShort(p.slip.payDay)}.`);
     }
-    const parts = [p.slip.paye !== undefined && `PAYE ${cash(p.slip.paye)}`, p.slip.kiwisaver !== undefined && `KiwiSaver ${cash(p.slip.kiwisaver)}`, p.slip.employerKiwisaver !== undefined && `employer KiwiSaver ${cash(p.slip.employerKiwisaver)}`].filter(Boolean);
+    const parts = [p.slip.paye !== undefined && `PAYE ${cash(p.slip.paye)}`, p.slip.kiwisaver !== undefined && `KiwiSaver ${cash(p.slip.kiwisaver)}`, p.slip.employerKiwisaver !== undefined && `employer KiwiSaver after tax ${cash(p.slip.employerKiwisaver)}`].filter(Boolean);
     if (parts.length) lines.push(`Payslip details saved: ${parts.join(' · ')}.`);
     const loanBefore = (before.debts ?? []).find((d) => d.payroll && d.kind === 'loan');
     const loanAfter = loanBefore && debtOf(after, loanBefore.id);

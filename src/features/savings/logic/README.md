@@ -10,12 +10,14 @@ Plain functions for savings goals (no React). The engine uses `savings.ts`: goal
 - `goalStanding.ts`: what a goal's card says: `goalStanding` (the one thing beside its balance, its tiles), `goalRing` (its ring's shares and the words in the middle) and `costSum` (the sum behind what it's short or has spare).
 - `projection.ts`: `projection`: what some goals hold now, then at the end of each pay to come, until nothing more goes in or out.
 - `costDates.ts`: a goal's costs by when they're paid: by month, no date, then done. Each is there once.
-- `kiwisaver.ts`: KiwiSaver: `isKiwiSaver`, `recordReading` (a balance on a day, one per day), `kiwiHistory` (balances with each fund's value and returns), `kiwiMonths` (the chart: a point a month), `kiwiPerPay` and `slipContribution` (from payslips, with employer tax `esctRate`), `contributedBetween`, `statementIn`, `statementEarned`.
-- `savings.test.ts`: forecasts, costs by category, removing a person, undoing a spend from a goal, and costs the projection takes off (`fundCostsDue`). `kiwisaver.test.ts`: KiwiSaver readings, statements and the chart. `costDates.test.ts` and `goalStanding.test.ts`: every cost and person is listed once, and the totals (and the ring) add up. `projection.test.ts`.
+- `kiwisaver.ts`: KiwiSaver: `isKiwiSaver`, `recordReading` (a balance on a day, one per day), `kiwiHistory` (balances with each fund's value and returns), `kiwiMonths` (the chart: a point a month), `contributedBetween` (what went in, from a statement or payslips), `slipContribution` and `kiwiPerPay` (what a payslip puts in), `employerIn` (your employer's part after its tax, `esctRate`), `statementIn`, `statementEarned`.
+- `savings.test.ts`: forecasts, costs by category, removing a person, undoing a spend from a goal, and costs the projection takes off (`fundCostsDue`). `kiwisaver.test.ts`: KiwiSaver readings, statements, what a payslip puts in and when, and the chart. `costDates.test.ts` and `goalStanding.test.ts`: every cost and person is listed once, and the totals (and the ring) add up. `projection.test.ts`.
 
 ## Watch out for
 - `savings.ts` and `engine/` call each other (a goal's per-pay amount depends on what payday sends its account).
 - Money in or out of a goal (a spend, a gift, a cost paid from the fund, and undoing them) goes through `changeSaved`: it brings the balance up to today first, or the paydays since it was last updated would drop out of the fund.
 - KiwiSaver readings come from the bank connection, statements read by the reader, or typing in. All of them go through `recordReading`.
+- A payslip can print your employer's KiwiSaver before its tax, after it, and the tax itself, and the reader may pick any of them. `employerIn` tells which by the cents, and it's saved after tax, so never take tax off it again: a payslip read as $246 after tax counted $165.
+- KiwiSaver reaches the fund the working day after payday at the soonest, so a balance on payday doesn't have it yet (`contributedBetween`). Counted that day, returns read a whole pay's contributions too low every payday.
 
 Keep this README current: update it in the same change when you add, remove, rename or repurpose a file here (see AGENTS.md).

@@ -107,7 +107,7 @@ export function SettingsPage() {
             return (
               <ListLine key={start} id={start} name={`${monthName(start)} ${start.slice(0, 4)}`} note={slip ? undefined : 'typed in'} amount={money(net)} more={() => (
                 <>
-                  {slip && <span>{[`Paid ${fmtDay(slip.payDay)}`, took('PAYE', slip.paye), took('student loan', slip.studentLoan), took('KiwiSaver', slip.kiwisaver), took('employer KiwiSaver', slip.employerKiwisaver)].filter(Boolean).join(' · ')}</span>}
+                  {slip && <span>{[`Paid ${fmtDay(slip.payDay)}`, took('PAYE', slip.paye), took('student loan', slip.studentLoan), took('KiwiSaver', slip.kiwisaver), took('employer KiwiSaver after tax', slip.employerKiwisaver)].filter(Boolean).join(' · ')}</span>}
                   <button className="btn small" onClick={() => void forget(start)}>Remove</button>
                 </>
               )} />

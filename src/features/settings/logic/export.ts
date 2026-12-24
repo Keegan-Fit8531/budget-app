@@ -78,7 +78,7 @@ export function monthSheets(b: Budget, period: Period, today: ISODate = todayISO
   if (slip) {
     const lines: [string, Cents | undefined][] = [
       ['Taxable gross', slip.taxableGross], ['PAYE', slip.paye], ['Student loan', slip.studentLoan],
-      ['KiwiSaver', slip.kiwisaver], ['Employer KiwiSaver', slip.employerKiwisaver], ['Net pay', slip.net],
+      ['KiwiSaver', slip.kiwisaver], ['Employer KiwiSaver after tax', slip.employerKiwisaver], ['Net pay', slip.net],
     ];
     summary.push([], head(['Payslip', 'Amount'], 1), [text('Paid on'), day(slip.payDay)]);
     for (const [label, c] of lines) if (c !== undefined) summary.push([text(label), cash(c)]);
