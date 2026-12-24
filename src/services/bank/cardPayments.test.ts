@@ -108,4 +108,56 @@ describe('card payments seen in a bank account', () => {
     expect(debt(b, 'qcard').bankPayments?.[0]).toMatchObject({ amount: 5000, counted: 5000, date: '2026-11-16' });
     expect(owed(debt(b, 'qcard'))).toBe(45000);
   });
+
+  describe('noted while pending, then settled days later under that day’s date', () => {
+    const waiting = (date: string, amount: number) => ({ account: 'a1', date, description: 'Afterpay', amount, merchant: null });
+    /** One sync of `everyday`: what has settled, and what's still pending. What Afterpay owes after it. */
+    const sync = (b: ReturnType<typeof debtBudget>, today: string, settled: [string, number][], pending: [string, number][] = []) => {
+      applyBank(b, { accounts: [go], transactions: settled.map(([d, a], i) => tx(`t${i}`, d, 'Afterpay', a)), pending: pending.map(([d, a]) => waiting(d, a)) }, links, today);
+      return owed(debt(b, 'afterpay'));
+    };
+    const notes = (b: ReturnType<typeof debtBudget>) => debt(b, 'afterpay').bankPayments!.map((p) => [p.date, p.amount, p.counted]);
+
+    it('comes off what’s owed once', () => {
+      const b = debtBudget();
+      expect(sync(b, '2026-11-13', [], [['2026-11-13', -5]])).toBe(2333 - 500);
+      expect(sync(b, '2026-11-17', [['2026-11-16', -5]])).toBe(2333 - 500);
+      expect(sync(b, '2026-11-18', [['2026-11-16', -5]])).toBe(2333 - 500);
+      expect(notes(b)).toEqual([['2026-11-13', 500, 500]]);
+    });
+
+    it('made the day what’s owed was checked, it’s in that figure, and still is once settled', () => {
+      const b = debtBudget(); // checked 11 Nov
+      expect(sync(b, '2026-11-11', [], [['2026-11-11', -5]])).toBe(2333);
+      expect(sync(b, '2026-11-14', [['2026-11-13', -5]])).toBe(2333);
+      expect(notes(b)).toEqual([['2026-11-11', 500, 0]]);
+    });
+
+    it('another of the same amount is a second payment, on the day the first settles or the day after it was made', () => {
+      for (const day of ['2026-11-16', '2026-11-14']) {
+        const b = debtBudget();
+        sync(b, '2026-11-13', [], [['2026-11-13', -5]]);
+        expect(sync(b, '2026-11-16', [['2026-11-16', -5]], [[day, -5]])).toBe(2333 - 1000);
+        expect(sync(b, '2026-11-17', [['2026-11-16', -5], ['2026-11-17', -5]])).toBe(2333 - 1000);
+        expect(notes(b)).toHaveLength(2);
+      }
+    });
+
+    it('6 days later it’s another payment', () => {
+      const b = debtBudget();
+      sync(b, '2026-11-12', [], [['2026-11-12', -5]]);
+      expect(sync(b, '2026-11-18', [['2026-11-18', -5]])).toBeLessThan(2333 - 500);
+      expect(notes(b)).toHaveLength(2);
+    });
+  });
+
+  it('an extra payment the day after another takes all of itself off, not less what the first paid', () => {
+    const b = debtBudget();
+    const ap = debt(b, 'afterpay');
+    applyBank(b, { accounts: [go], transactions: [tx('t1', '2026-11-13', 'Afterpay', -11)] }, links, '2026-11-13');
+    expect(owed(ap)).toBe(1233);
+    applyBank(b, { accounts: [go], transactions: [tx('t1', '2026-11-13', 'Afterpay', -11), tx('t2', '2026-11-14', 'Afterpay', -12)] }, links, '2026-11-14');
+    expect(owed(ap)).toBe(33);
+    expect(ap.bankPayments!.map((p) => p.counted)).toEqual([1100, 1200]);
+  });
 });
