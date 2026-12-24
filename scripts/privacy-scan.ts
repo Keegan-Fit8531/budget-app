@@ -59,7 +59,7 @@ else if (mode === '--why') {
   // "/src/x.ts:53" as the checks print it (from the repo's root), or any path.
   const [, file, n] = (process.argv[process.argv.indexOf('--why') + 1] ?? '').match(/^(.*):(\d+)$/) ?? [];
   const line = readFileSync(existsSync(file) ? file : file.replace(/^\//, ''), 'utf8').split('\n')[Number(n) - 1] ?? '';
-  for (const { kind, re } of allTerms()) for (const m of line.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`))) console.log(`${kind}: ${JSON.stringify(m[0])}`);
+  for (const { kind, re, is } of allTerms()) for (const m of line.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`))) if (!is || is(m[0])) console.log(`${kind}: ${JSON.stringify(m[0])}`);
   process.exit(0);
 }
 else if (mode === '--hook') {

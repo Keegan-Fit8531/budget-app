@@ -154,7 +154,7 @@ describe('transfers that paid for an envelope', () => {
     const b = foodGasBudget();
     b.items = b.items.filter((i) => i.id !== 'scoot');
     const move = { date: '2026-11-22', description: 'To: 12-3456-0654321-00 Debit Transfer 104512', amount: -5000 };
-    b.pendingTransactions = { food: [move], day: [{ date: '2026-11-21', description: 'Freshchoice', amount: -5394 }] };
+    b.pendingTransactions = { food: [move], day: [{ date: '2026-11-21', description: 'Freshchoice', amount: -5360 }] };
     return { b, move };
   }
 
@@ -162,7 +162,7 @@ describe('transfers that paid for an envelope', () => {
     const { b, move } = setup();
     const g = guessTransfer(b, 'food', move)!;
     expect(g).toMatchObject({ itemIds: ['shop'], sure: true });
-    expect(g.seen[0].txn.amount).toBe(-5394);
+    expect(g.seen[0].txn.amount).toBe(-5360);
     const st = envelopeStatus(b, b.items.find((i) => i.id === 'shop')!, '2026-11-22');
     expect(st.spent).toBe(5000);
     expect(st.left).toBe(15000);
@@ -197,16 +197,16 @@ describe('transfers that paid for an envelope', () => {
 });
 
 describe('several transfers after several purchases', () => {
-  // $50, $150 and $80 moved to Everyday after a $53.94 shop, a $111.67 shop and an $80.49 fill at U-Go.
+  // $50, $150 and $80 moved to Everyday after a $53.60 shop, a $112.40 shop and an $80.62 fill at U-Go.
   function setup() {
     const b = foodGasBudget();
     const moves = [5000, 15000, 8000].map((n, i) => ({ date: '2026-11-22', description: `To: 12-3456-0654321-00 Debit Transfer ${i}`, amount: -n }));
     b.pendingTransactions = {
       food: moves,
       day: [
-        { date: '2026-11-21', description: 'Freshchoice', amount: -5394 },
-        { date: '2026-11-22', description: 'Pak N Save S', amount: -11167 },
-        { date: '2026-11-22', description: 'U-Go Hillside', amount: -8049 },
+        { date: '2026-11-21', description: 'Freshchoice', amount: -5360 },
+        { date: '2026-11-22', description: 'Pak N Save S', amount: -11240 },
+        { date: '2026-11-22', description: 'U-Go Hillside', amount: -8062 },
       ],
     };
     return { b, moves };
@@ -214,7 +214,7 @@ describe('several transfers after several purchases', () => {
   const status = (b: ReturnType<typeof foodGasBudget>, id: string) => envelopeStatus(b, b.items.find((i) => i.id === id)!, '2026-11-22');
 
   it('knows U-Go is fuel', () => {
-    expect(matchesEnvelope({ name: 'Car gas' }, { description: 'U-Go Hillside', amount: -8049 })).toBe(true);
+    expect(matchesEnvelope({ name: 'Car gas' }, { description: 'U-Go Hillside', amount: -8062 })).toBe(true);
     expect(matchesEnvelope({ name: 'Food shop' }, { description: 'Pak N Save Fuel', amount: -6000 })).toBe(false);
   });
 
@@ -223,7 +223,7 @@ describe('several transfers after several purchases', () => {
     expect(guessTransfer(b, 'food', moves[2])).toMatchObject({ itemIds: ['car'], sure: true });
     expect(guessTransfer(b, 'food', moves[2])!.seen[0].txn.description).toBe('U-Go Hillside');
     expect(guessTransfer(b, 'food', moves[1])).toMatchObject({ itemIds: ['shop'], sure: true });
-    // The whole $150 counts, though the shop was $111.67: the rest left the account too.
+    // The whole $150 counts, though the shop was $112.40: the rest left the account too.
     expect(status(b, 'shop').spent).toBe(20000);
     expect(status(b, 'car').spent).toBe(8000);
     expect(unsortedTransfers(b, 'food', '2026-11-22')).toEqual([]);
@@ -232,14 +232,14 @@ describe('several transfers after several purchases', () => {
   it('asks when the nearest purchase is not close and another envelope also fits', () => {
     const { b, moves } = setup();
     b.pendingTransactions!.food = [moves[2]];
-    b.pendingTransactions!.day[2].amount = -9500; // the fill is $15 off; the $53.94 shop is $26 off
+    b.pendingTransactions!.day[2].amount = -9500; // the fill is $15 off; the $53.60 shop is $26 off
     expect(guessTransfer(b, 'food', moves[2])).toMatchObject({ itemIds: ['car', 'shop'], sure: false });
   });
 
   it('lets your answer for one transfer decide which purchase the others can take', () => {
     const { b, moves } = setup();
     b.envelopeTransfers = { [transferKey('food', moves[2])]: '' }; // the $80 was just moving money
-    // The fill is free for the $50 now, but the $53.94 shop is within $5 of it and the fill isn't.
+    // The fill is free for the $50 now, but the $53.60 shop is within $5 of it and the fill isn't.
     expect(guessTransfer(b, 'food', moves[0])).toMatchObject({ itemIds: ['shop', 'car'], sure: true });
   });
 
@@ -247,8 +247,8 @@ describe('several transfers after several purchases', () => {
     const b = foodGasBudget();
     const move = { date: '2026-11-23', description: 'To: 12-3456-0654321-00 Debit Transfer 9', amount: -2000 };
     b.pendingTransactions = { food: [move], day: [
-      { date: '2026-11-20', description: 'Freshchoice', amount: -2119 },
-      { date: '2026-11-23', description: 'U-Go Hillside', amount: -2035 },
+      { date: '2026-11-20', description: 'Freshchoice', amount: -2146 },
+      { date: '2026-11-23', description: 'U-Go Hillside', amount: -2028 },
     ] };
     expect(guessTransfer(b, 'food', move)).toMatchObject({ itemIds: ['scoot', 'shop'], sure: true });
     expect(envelopeStatus(b, b.items.find((i) => i.id === 'scoot')!, '2026-11-23').spent).toBe(2000);
@@ -299,7 +299,7 @@ describe('the real Food and gas account (fixture)', () => {
     const b = foodGasBudget();
     b.pendingTransactions = {
       food: [{ date: '2026-11-22', description: 'To: 12-3456-0654321-00 Debit Transfer 104512', amount: -5000 }],
-      day: [{ date: '2026-11-21', description: 'Freshchoice', amount: -5394 }],
+      day: [{ date: '2026-11-21', description: 'Freshchoice', amount: -5360 }],
     };
     const today = '2026-11-22';
     const t = billTracker(b, 'food', today);
@@ -318,9 +318,9 @@ describe('the real Food and gas account (fixture)', () => {
         tiny,
       ],
       day: [
-        { date: '2026-11-23', description: 'Z ENERGY', amount: -8049 },
-        { date: '2026-11-30', description: 'PAK N SAVE', amount: -20898 },
-        { date: '2026-11-30', description: 'PAK N SAVE', amount: -1192 },
+        { date: '2026-11-23', description: 'Z ENERGY', amount: -8062 },
+        { date: '2026-11-30', description: 'PAK N SAVE', amount: -20764 },
+        { date: '2026-11-30', description: 'PAK N SAVE', amount: -1236 },
       ],
     };
     const today = '2026-12-01';

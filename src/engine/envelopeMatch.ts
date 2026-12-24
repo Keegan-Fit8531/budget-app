@@ -15,7 +15,7 @@ const isFuel = (s: string) => FUEL_SHOPS.test(cleanDescription(s)) || /petrol|ga
 
 /** How far either side of a transfer to look for the purchase it paid for. */
 const NEAR_DAYS = 3;
-/** A purchase this close to a transfer's amount is the one it paid for ($80 for an $80.49 fill). */
+/** A purchase this close to a transfer's amount is the one it paid for ($80 for an $80.62 fill). */
 const CLOSE = 500;
 
 /** Whether a synced purchase counts against this envelope (Gas → fuel shops, Food → supermarkets, else by name). */
@@ -135,7 +135,7 @@ function purchasesNear(b: Budget, accountId: string, t: Txn, envelopes: Item[], 
 /**
  * The purchases other transfers out of this account (to the same place, within 3 days) paid for, so one
  * shop isn't claimed twice. Each transfer takes the purchase nearest its amount, closest pairs first: $80,
- * $50 and $150 moved over after an $80.49 fill, a $53.94 shop and a $111.67 shop get one each. A transfer
+ * $50 and $150 moved over after an $80.62 fill, a $53.60 shop and a $112.40 shop get one each. A transfer
  * you said was for an envelope only takes that envelope's purchases; one you said was "just moving money", none.
  */
 function claimedByOthers(b: Budget, accountId: string, t: Txn, envelopes: Item[], mine: Shops): Set<string> {
@@ -185,7 +185,7 @@ export function guessTransfer(b: Budget, accountId: string, t: Txn, mine: Shops 
   // Two envelopes each have a purchase nearby (a $30 and an $80 fill) and neither is near the amount, or a
   // fill could be either (two gas envelopes, no limit to tell them apart): that's for you to say.
   const clear = fits[0].seen.every((p) => pickEnvelope(envelopes, p.txn, mine).clear);
-  // Another envelope's purchase within $5 too (a $21.19 shop beside a $20.35 fill) still loses if it's
+  // Another envelope's purchase within $5 too (a $21.46 shop beside a $20.28 fill) still loses if it's
   // further off in both amount and day.
   const best = fits[0].seen[0]?.txn;
   const days = (d: ISODate) => Math.abs(diffDays(t.date, d));
