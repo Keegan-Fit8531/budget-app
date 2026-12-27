@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtShort, todayISO } from '../../core/dates';
 import { cash, parseMoney } from '../../core/money';
+import type { Budget } from '../../core/types';
 import { ItemModal } from '../../shared/ItemModal';
 import { QuestionsButton, useOpensForNew, YourAnswers } from '../../shared/Questions';
 import { useBudget } from '../../state/store';
@@ -64,9 +65,8 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
   // An answer made in the cost's editor ("Change its date", "Yes, it's shared"): the question goes once the cost changes.
   const [editing, setEditing] = useState<BillCheck>();
   const editItem = budget.items.find((i) => i.id === editing?.itemId);
-  const answer = (c: BillCheck, change: boolean, ask?: Ask, amount?: number) => update((b) => {
-    if (change) c.apply?.run(b);
-    if (ask && amount !== undefined) ask.run(b, amount);
+  const answer = (c: BillCheck, change?: (b: Budget) => void) => update((b) => {
+    change?.(b);
     b.billChecks = { ...(b.billChecks ?? {}), [c.key]: today };
     return b;
   });
@@ -93,14 +93,15 @@ export function BillCheckModal({ checks, onClose }: { checks: BillCheck[]; onClo
                     )}
                     {(() => {
                       const open = c.asks?.find((_, i) => asking === `${c.key}#${i}`);
-                      if (open) return <AskAmount key={asking} ask={open} onSave={(amount) => { answer(c, false, open, amount); setAsking(undefined); }} onCancel={() => setAsking(undefined)} />;
+                      if (open) return <AskAmount key={asking} ask={open} onSave={(amount) => { answer(c, (b) => open.run(b, amount)); setAsking(undefined); }} onCancel={() => setAsking(undefined)} />;
                       const main = !!c.edit?.main;
                       const edit = c.edit && <button className={`btn small ${main ? 'primary' : 'ghost'}`} onClick={() => setEditing(c)}>{c.edit.label}</button>;
                       return (
                         <div className="row wrap gap-8">
                           {main && edit}
-                          {c.apply && <button className={`btn small${main ? '' : ' primary'}`} onClick={() => answer(c, true)}>{c.apply.label}</button>}
-                          {c.skip && <button className={`btn small${c.apply || main ? ' ghost' : c.asks ? ' primary' : ''}`} onClick={() => answer(c, false)}>{c.skip}</button>}
+                          {c.apply && <button className={`btn small${main ? '' : ' primary'}`} onClick={() => answer(c, c.apply!.run)}>{c.apply.label}</button>}
+                          {c.skip && <button className={`btn small${c.apply || main ? ' ghost' : c.asks ? ' primary' : ''}`} onClick={() => answer(c)}>{c.skip}</button>}
+                          {c.also && <button className="btn small" onClick={() => answer(c, c.also!.run)}>{c.also.label}</button>}
                           {c.asks?.map((a, i) => <button key={a.label} className="btn small" onClick={() => setAsking(`${c.key}#${i}`)}>{a.label}</button>)}
                           {!main && edit}
                         </div>

@@ -14,7 +14,7 @@ Come here when a held debt's payment, Misc bills' tracker, or the bill check's h
 - `engine/balances/outflows.ts` → the hold top-up: at least Gem's recommended amount, but never more than Gem is projected to still owe (once it's paid off, nothing is held), or `Debt.heldPay` (set for one statement in the bill check) instead. Worked out pay by pay, so a projection over several pays agrees with each pay's own.
 - Balancing (`engine/rebalance.ts`) trims the hold account only by what the debt's own card is sent over its recommended amount, never by the hold account's own bills.
 - A payment seen in the bank: `services/bank/cardPayments.ts` → `gem/gem.ts` → `gemApply`. An early or extra payment that clears this pay's statement payment logs it in `debt.paid`, so the hold account shows it paid.
-- When that payment came from another account, the Accounts bill check asks if it was the one (`features/accounts/logic/billCheck.ts`, kind `held`); answers can be undone there.
+- When that payment came from another account, the Accounts bill check asks if it was the one (`features/accounts/logic/billCheck.ts`, kind `held`): yes, an extra payment on top (what's held stays to come, unless the hold account's own payment is seen), or the hold account paid or will pay it. Answers can be undone there.
 - Paid only in part from the hold account: the tracker counts what was paid and the rest as to come (`billTracker.ts` → `splitPartPaid`). The bill check asks about the rest, and the Debts card has "No more this month"; both save `heldPay` plus a `rest` key.
 
 ## Watch out for
