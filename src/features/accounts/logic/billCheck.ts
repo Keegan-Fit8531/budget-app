@@ -31,6 +31,8 @@ export interface BillCheck {
   apply?: { label: string; run: (b: Budget) => void };
   /** What "no" says (none: there's no plain no, only `apply` or an `asks`). Answering keeps `key` in `budget.billChecks`. */
   skip?: string;
+  /** Another answer that changes something, but isn't the likely one: "No, it was an extra payment". */
+  also?: { label: string; run: (b: Budget) => void };
   /** Answers that need an amount (what was or will be sent), each with its starting figure. */
   asks?: Ask[];
   /**
@@ -225,9 +227,10 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
       const { txn, from } = rows[0].match!;
       const total = rows.reduce((n, r) => n + r.amount, 0);
       const debtId = rows[0].debtId!, date = rows[0].date, debt = rows[0].name, there = name(from);
-      // Not it: the payment from the other account isn't matched to this one again ('unpaid').
-      const notIt = (d: Budget, amount: Cents, paid: boolean) => {
-        d.billChecks = { ...(d.billChecks ?? {}), [checkKey('unpaid', debtId, date)]: today, ...(paid ? { [checkKey('paid', debtId, date)]: today } : {}) };
+      // Not it: the payment from the other account isn't matched to this one again ('unpaid'), so what's held here
+      // stays to come, unless this account's own payment is seen (or you say it's 'paid').
+      const notIt = (d: Budget, amount: Cents, why?: 'paid' | 'extra') => {
+        d.billChecks = { ...(d.billChecks ?? {}), [checkKey('unpaid', debtId, date)]: today, ...(why ? { [checkKey(why, debtId, date)]: today } : {}) };
         if (amount !== total) setHeld(d, debtId, date, amount);
       };
       out.push({
@@ -235,9 +238,10 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
         seen: [{ date: txn!.date, amount: -txn!.amount, where: there }],
         title: `Was ${debt}'s ${cash(total)} paid from ${there}?`,
         detail: `${acc.name} keeps ${cash(total)} for ${debt}'s ${fmtShort(date)} payment. The bank shows ${cash(-txn!.amount)} paid to ${debt} from ${there} on ${fmtShort(txn!.date)}, so for now that's counted as paying it.`,
+        also: { label: 'No, it was an extra payment', run: (d) => notIt(d, total, 'extra') },
         asks: [
-          { label: `No, ${acc.name} paid it`, prompt: `How much did ${acc.name} pay ${debt}?`, initial: total, run: (d, amount) => notIt(d, amount, true) },
-          { label: `No, ${acc.name} will pay it`, prompt: `How much will ${acc.name} pay ${debt}?`, initial: total, run: (d, amount) => notIt(d, amount, false) },
+          { label: `No, ${acc.name} paid it`, prompt: `How much did ${acc.name} pay ${debt}?`, initial: total, run: (d, amount) => notIt(d, amount, 'paid') },
+          { label: `No, ${acc.name} will pay it`, prompt: `How much will ${acc.name} pay ${debt}?`, initial: total, run: (d, amount) => notIt(d, amount) },
         ],
         skip: 'Yes, that paid it',
       });
@@ -308,7 +312,7 @@ export function answeredChecks(b: Budget, today: ISODate = todayISO()): Answered
     const item = b.items.find((i) => i.id === id);
     if (kind === 'held' || kind === 'rest') {
       const debt = b.debts?.find((d) => d.id === id);
-      const unpaid = checkKey('unpaid', id, v), paid = checkKey('paid', id, v);
+      const unpaid = checkKey('unpaid', id, v), paid = checkKey('paid', id, v), extra = checkKey('extra', id, v);
       const set = debt?.heldPay?.[v];
       const hold = acc(debt?.holdAccountId)?.name ?? 'its account';
       const amt = set !== undefined ? ` (${cash(set)})` : '';
@@ -316,9 +320,11 @@ export function answeredChecks(b: Budget, today: ISODate = todayISO()): Answered
         key, on, accountId: debt?.holdAccountId,
         title: kind === 'rest' ? `${named(id)} ${fmtShort(v)}: ${set !== undefined ? `${cash(set)} in all from ${hold}` : 'what was paid'}`
           : b.billChecks?.[paid] ? `${named(id)} ${fmtShort(v)}: paid from ${hold}${amt}`
+          : b.billChecks?.[extra] ? `${named(id)} ${fmtShort(v)}: an extra payment from another account`
           : b.billChecks?.[unpaid] ? `${named(id)} ${fmtShort(v)}: still to send from ${hold}${amt}`
           : `${named(id)} ${fmtShort(v)}: paid from another account`,
-        undo: (d) => { drop(kind === 'rest' ? [key] : [key, unpaid, paid])(d); setHeld(d, id, v); },
+        // 'extra' never set `heldPay`: one there now is another answer's.
+        undo: (d) => { if (kind === 'rest' || !d.billChecks?.[extra]) setHeld(d, id, v); drop(kind === 'rest' ? [key] : [key, unpaid, paid, extra])(d); },
       });
     } else if (kind === 'paid' && b.billChecks?.[checkKey('held', id, v)]) {
       continue; // part of the held answer above ("No, Misc bills paid it"), undone with it

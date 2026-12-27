@@ -86,7 +86,7 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
     out.push(`  paid back ${fmtShort(d.date)}${d.date > t.period.end ? ' (next pay)' : ''} ${d.item.name}: ${d.who} ${cash(d.amount)} · ${d.seen ? `${d.seen.where === 'here' ? 'here' : `in ${accName(d.seen.accountId)}`}: ${d.seen.txn.description} on ${fmtShort(d.seen.txn.date)}` : `not seen${d.usual ? ` · usually in by ${fmtShort(d.usual)}` : ''}${d.sent ? ` · you said sent ${fmtShort(d.sent)}` : ''}`}`);
   }
   const asks = billChecks(b, today).filter((c) => c.accountId === a.id);
-  const answers = (c: (typeof asks)[number]) => [c.edit?.main && c.edit.label, c.apply?.label, c.skip, !c.edit?.main && c.edit?.label].filter(Boolean).join(' / ');
+  const answers = (c: (typeof asks)[number]) => [c.edit?.main && c.edit.label, c.apply?.label, c.skip, c.also?.label, ...(c.asks ?? []).map((x) => x.label), !c.edit?.main && c.edit?.label].filter(Boolean).join(' / ');
   if (asks.length) out.push('', 'Bill check asks:', ...asks.map((c) => `  ${c.title} (${answers(c)}) · key ${c.key}`));
 
   const envelopes = accountEnvelopes(b, a.id, today);

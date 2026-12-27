@@ -160,6 +160,37 @@ describe('bill check', () => {
     expect(billChecks(still, '2026-11-22')).toEqual([]);
   });
 
+  it('an extra payment: the held one is still to come, or paid by Misc bills once the bank shows it', () => {
+    const b = gemHeld();
+    const held = billChecks(b, '2026-11-22').find((c) => c.kind === 'held')!;
+    expect(held.also!.label).toBe('No, it was an extra payment');
+    const extra = (x: Budget) => {
+      const d = structuredClone(x);
+      held.also!.run(d);
+      d.billChecks![held.key] = '2026-11-22';
+      return structuredClone(d);
+    };
+    const gem = (x: Budget) => billTracker(x, 'bills', '2026-11-22').rows.filter((r) => r.debtId === 'gem');
+    const d = extra(b);
+    expect(gem(d).map((r) => [r.amount, r.status])).toEqual(gem(b).map((r) => [r.amount, 'due']));
+    expect(billChecks(d, '2026-11-22')).toEqual([]); // nothing to move back to Weekly allowance either
+
+    // Misc bills paid it as well, with a little more: Weekly allowance's payment fits its amount better, until you say it was extra.
+    const total = gem(b).reduce((t, r) => t + r.amount, 0);
+    const both = gemHeld({ weekly: [out('2026-11-20', total - 500, 'Gem Visa Smith J 000000123456')], bills: [out('2026-11-22', total * 2, 'Gem Visa Smith J 000000123456')] });
+    expect(gem(both).every((r) => r.match?.how === 'card')).toBe(true);
+    expect(gem(extra(both)).every((r) => r.status === 'paid' && r.match?.how === 'direct')).toBe(true);
+    expect(billChecks(extra(both), '2026-11-22')).toEqual([]);
+
+    // Listed under Your answers; Undo asks again.
+    const [answer] = answeredChecks(d, '2026-11-22');
+    expect(answer.title).toBe('Gem Visa 21 Nov: an extra payment from another account');
+    const undone = structuredClone(d);
+    answer.undo(undone);
+    expect(undone.billChecks).toEqual({});
+    expect(billChecks(structuredClone(undone), '2026-11-22').map((c) => c.kind)).toEqual(['held']);
+  });
+
   it('still to send, for a different amount, and undone', () => {
     const b = gemHeld();
     const held = billChecks(b, '2026-11-22').find((c) => c.kind === 'held')!;
