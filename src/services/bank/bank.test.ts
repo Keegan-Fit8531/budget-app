@@ -3,7 +3,7 @@ import { owed } from '../../features/debts/logic/amounts';
 import { applyProposal } from '../reader/apply';
 import { review } from '../reader/check/review';
 import { toDraft } from '../reader/check/toDraft';
-import { addGoalFor, applyBank, fetchBank, newCardLinks, suggestLink } from './bank';
+import { addGoalFor, applyBank, fetchBank, newLinks, suggestLink } from './bank';
 import { categorizeTxn } from '../../features/insights/logic/spending';
 import { debtBudget, seq, debt } from '../../testing/fixtures';
 
@@ -78,9 +78,9 @@ describe('bank connection: balances and categories', () => {
     const b = debtBudget();
     const gem = acc({ id: 'c9', name: 'Gem Visa', institution: 'Latitude Financial', type: 'CREDITCARD', balance: -2900, number: null });
     expect(suggestLink(b, gem)).toBe('debt:gem');
-    expect(newCardLinks(b, [gem, acc({ id: 'a1' })])).toEqual({ c9: 'debt:gem' });
+    expect(newLinks(b, [gem, acc({ id: 'a1' })])).toEqual({ c9: 'debt:gem' });
     b.bankLinks = { c9: 'debt:gem' };
-    expect(newCardLinks(b, [gem])).toEqual({});
+    expect(newLinks(b, [gem])).toEqual({});
     applyBank(b, { accounts: [gem], transactions: [], pending: [{ account: 'c9', date: '2026-11-16', description: 'NOEL LEEMING', amount: -99, merchant: null }] }, b.bankLinks, '2026-11-16');
     // The pending purchase is owed too: the bank's balance leaves it out.
     expect(owed(debt(b, 'gem'))).toBe(299900);
@@ -144,6 +144,32 @@ describe('payments to cards and savings funds, from every stored bank transactio
     applyBank(b, { ...data, accounts: [kernel('2026-11-17T08:00:00+13:00', 9700), go] }, links, '2026-11-17');
     expect(g.balance).toBe(970000);
     expect(g.bankMoves?.every((m) => m.counted === 0)).toBe(true);
+  });
+
+  it('a wallet new at the bank links itself to the goal its provider’s fund fills, and is added to it', () => {
+    const { b, links } = fund(true);
+    b.savings!.push({ id: 'ks', name: 'KiwiSaver', accountId: 'ks', balance: 500000, asOf: '2026-11-10' });
+    const save = kernel('2026-11-14T10:00:00+13:00', 10000);
+    const kiwi = { ...save, id: 'k2', name: 'Kernel KiwiSaver', type: 'KIWISAVER', balance: 5000 };
+    const wallet = { ...save, id: 'k3', name: 'Wallet', type: 'WALLET', balance: 700 };
+    b.bankLinks = { ...links, k2: 'saving:ks' };
+    expect(suggestLink(b, wallet, [wallet, save, kiwi])).toBe('saving:wedding');
+    // Not clear which: a wallet for each currency, one somewhere else, or one you said not to use.
+    expect(newLinks(b, [save, wallet, { ...wallet, id: 'k4' }])).toEqual({});
+    expect(newLinks(b, [save, { ...wallet, institution: 'Other' }])).toEqual({});
+    expect(newLinks({ ...b, bankLinks: { ...b.bankLinks, k3: 'ignore' } }, [save, wallet])).toEqual({});
+    const add = newLinks(b, [wallet, save, kiwi]);
+    expect(add).toEqual({ k3: 'saving:wedding' });
+    const all = { ...b.bankLinks, ...add };
+    // Whichever comes first, one doesn't replace the other.
+    for (const accounts of [[wallet, save, kiwi], [kiwi, save, wallet]]) {
+      applyBank(b, { accounts, transactions: [] }, all, '2026-11-17');
+      expect(b.savings!.map((g) => g.balance)).toEqual([1070000, 500000]);
+    }
+    // Told not to use it after all: just the fund again.
+    applyBank(b, { accounts: [save, wallet], transactions: [] }, { ...all, k3: 'ignore' }, '2026-11-17');
+    expect(b.savings![0]).toMatchObject({ balance: 1000000 });
+    expect(b.savings![0].wallet).toBeUndefined();
   });
 
   it('Kernel typed in or uploaded (not linked): a move after that balance is added once; one before is only noted', () => {

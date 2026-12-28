@@ -19,6 +19,7 @@ import { tracksPeople } from './logic/gifts';
 import { summariseCosts, type GoalCostSummary } from './logic/goalcosts';
 import { costSum, goalRing, goalStanding } from './logic/goalStanding';
 import { firstPayToCome, type forecast } from './logic/savings';
+import { walletLine } from './logic/wallet';
 import { SpendModal } from './SpendModal';
 
 /**
@@ -52,6 +53,7 @@ export function GoalCard({ f, plan, onEdit, extra }: { f: ReturnType<typeof fore
             <span className="xs muted">{says.main.label}</span>
             <b className={says.main.tone ?? 'num'}>{says.main.value}</b>
           </span>
+          {walletLine(g) && <span className="xs muted note-line">{walletLine(g)}</span>}
           {says.under && <span className="xs muted note-line">{says.under}</span>}
           {gave.length > 0 && <span className="key parts-key note-line">{gave.map((x) => <span key={x.label}><Dot color={x.color} small />{x.label}</span>)}</span>}
         </div>

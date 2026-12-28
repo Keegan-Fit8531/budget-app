@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { cash } from '../../core/money';
 import { updateAndGet, useBudget, type Update } from '../../state/store';
 import { showToast } from '../../ui/toast';
-import { applyBank, AUTO_EVERY_MS, bankMessage, fetchBank, newCardLinks, readBankConfig, sinceFor, writeBankConfig, type BankConfig, type BankResult } from './bank';
+import { applyBank, AUTO_EVERY_MS, bankMessage, fetchBank, newLinks, readBankConfig, sinceFor, writeBankConfig, type BankConfig, type BankResult } from './bank';
 
 // ---------------------------------------------------------------------------------------------
 // The bank sync that runs while the app is open, and when a Synced pill is tapped. Apart from its settings card
@@ -56,9 +56,9 @@ export async function syncBank(update: Update, force = false): Promise<void> {
   try {
     const d = await fetchBank(conf, sinceFor(conf), undefined, true);
     const { result, linked, loose } = await updateAndGet(update, (b) => {
-      // A card just added in Akahu that's clearly one of your debts (Gem Visa) is linked by itself.
-      const add = newCardLinks(b, d.accounts);
-      const linked = Object.values(add).map((l) => (b.debts ?? []).find((x) => `debt:${x.id}` === l)?.name ?? l);
+      // A card just added in Akahu that's clearly one of your debts (Gem Visa), or a goal's wallet, is linked by itself.
+      const add = newLinks(b, d.accounts);
+      const linked = Object.values(add).map((l) => (b.debts ?? []).find((x) => `debt:${x.id}` === l)?.name ?? `${(b.savings ?? []).find((x) => `saving:${x.id}` === l)?.name ?? l}’s wallet`);
       if (linked.length) b.bankLinks = { ...(b.bankLinks ?? {}), ...add };
       const result = applyBank(b, d, b.bankLinks ?? {});
       // At the bank but not linked to anything yet, and not clear enough to link by itself.

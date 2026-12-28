@@ -27,7 +27,7 @@ export function BankCard() {
       const d = await fetchBank(c, sinceFor(c), undefined, true);
       writeBankConfig({ ...c, lastRefresh: new Date().toISOString() });
       setData(d);
-      setLinks((cur) => Object.fromEntries(d.accounts.map((a) => [a.id, cur[a.id] ?? budget.bankLinks?.[a.id] ?? (suggestLink(budget, a) || '')])));
+      setLinks((cur) => Object.fromEntries(d.accounts.map((a) => [a.id, cur[a.id] ?? budget.bankLinks?.[a.id] ?? (suggestLink(budget, a, d.accounts) || '')])));
       setMsg({ ok: true, text: `Connected: ${d.accounts.length} account${d.accounts.length === 1 ? '' : 's'}. Check where each one goes, then Save and sync.` });
     } catch (e) { setMsg({ ok: false, text: bankMessage(e) }); } finally { setBusy(false); }
   }
