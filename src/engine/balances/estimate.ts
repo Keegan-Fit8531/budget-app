@@ -4,7 +4,7 @@ import type { Budget, Cents } from '../../core/types';
 import { depositFor, depositPending } from './deposits';
 import { bills, outflows, type Outflow } from './outflows';
 import { txnsIn } from '../envelopeMatch';
-import { ONE_OFF_WAIT, bankFed, checkKey, matchBills, outflowId } from '../billMatch';
+import { ONE_OFF_WAIT, bankFed, checkKey, leftToSend, matchBills, outflowId } from '../billMatch';
 import { leftoverBeforeBudget } from './topUps';
 import { envelopeHeld } from '../envelope';
 import { envelopeOn, isEnvelope } from '../setAside';
@@ -60,8 +60,8 @@ export function unpaidByBalanceDay(b: Budget, accountId: string, asOf: ISODate, 
   const start = periodContaining(asOf, b.settings).start;
   const matches = matchBills(b, accountId, start, asOf, today);
   const out = outByBalance(b, accountId, today);
-  return sum(bills(b, accountId, start, asOf)
-    .filter((o, i) => !matches[i]?.how && !b.billChecks?.[checkKey('paid', outflowId(o), o.date)] && !out.has(billKey(o))))
+  const paid = (o: Outflow) => !!b.billChecks?.[checkKey('paid', outflowId(o), o.date)] || out.has(billKey(o));
+  return bills(b, accountId, start, asOf).reduce((t, o, i) => t + (matches[i]?.how ? leftToSend(b, matches[i]) : paid(o) ? 0 : o.amount), 0)
     + sum(unseenOneOffs(b, accountId, start, today));
 }
 

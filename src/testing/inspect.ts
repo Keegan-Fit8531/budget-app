@@ -69,7 +69,7 @@ export function inspectAccount(b: Budget, which: string, today: ISODate = todayI
     const m = r.match;
     const how = !m?.how ? (r.status === 'paid' ? 'counted as paid, not seen in the bank' : r.late ? 'late: not seen in the bank' : '')
       : `${m.how === 'card' ? `on ${accName(m.from)}` : m.how === 'moved' ? `money moved to ${accName(m.from)}` : 'from here'}: `
-        + `${m.txn!.description} ${cash(m.txn!.amount)} on ${fmtShort(m.txn!.date)}${m.shared ? ' (shared)' : ''}${m.cover ? ` · made up ${fmtShort(m.cover.date)}` : ''}`;
+        + `${m.txn!.description} ${cash(m.txn!.amount)} on ${fmtShort(m.txn!.date)}${m.shared ? ' (shared)' : ''}${(m.also ?? []).map((x) => ` and ${cash(x.amount)} on ${fmtShort(x.date)}`).join('')}${m.cover ? ` · made up ${fmtShort(m.cover.date)}` : ''}`;
     out.push(`  ${r.status === 'paid' ? 'paid   ' : 'to come'} ${fmtShort(r.date)} ${r.name} ${cash(r.amount)}${r.debtId ? ' [debt]' : ''}${how ? ` · ${how}` : ''}`);
   }
   if (hasSetAsides(b, a.id)) {
