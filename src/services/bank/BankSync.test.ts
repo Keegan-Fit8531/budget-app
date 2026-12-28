@@ -37,6 +37,20 @@ describe('syncBank, when React runs the change a moment after it’s asked for',
     expect(said).toEqual(['Gem Visa now syncs from the bank.']);
   });
 
+  it('says which provider has stopped sending, not just “nothing new”', async () => {
+    const fund = { id: 'k1', name: 'Fund', number: null, type: 'INVESTMENT', institution: 'Kernel', balance: 100, transactions: false, updated: '2026-11-05T00:00:00Z' };
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ accounts: [{ ...card, updated: '2026-11-12T00:00:00Z' }, fund], transactions: [], refreshed: true })));
+    b.savings = [{ id: 'trip', name: 'Trip', accountId: 'trip', balance: 10000, asOf: '2026-11-05' }];
+    b.bankLinks = { acc_9: 'debt:gem', k1: 'saving:trip' };
+    // Back after a week: the card has answered and the fund hasn't yet, but it was as new as the card last time.
+    b.bankSeen = { 'debt:gem': '2026-11-05T00:00:10Z', 'saving:trip': '2026-11-04T00:00:00Z' };
+    await syncBank(update, true);
+    expect(said[0]).toMatch(/^Bank sync: /);
+    // Asked again, and it still hasn't.
+    await syncBank(update, true);
+    expect(said[1]).toMatch(/^Kernel hasn’t sent anything since 5 Nov: check its connection at my\.akahu\.nz\. Bank sync: /);
+  });
+
   it('says what it added, not “nothing new”', async () => {
     b.bankLinks = { acc_9: 'debt:gem' };
     await syncBank(update, true);

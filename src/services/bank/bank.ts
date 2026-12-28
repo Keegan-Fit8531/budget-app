@@ -125,6 +125,22 @@ const bankDay = (acc: BankAccount, today: ISODate): ISODate => {
   return d < today ? d : today;
 };
 
+/**
+ * Banks and providers that have stopped sending anything while the others still do: `b` as it was before this sync, as every
+ * sync asks them all. (One that only answers after this reply isn't one: what it sent last time was as new as the rest.)
+ * Akahu has lost its connection to them, which only you can set right there. `since`: when each last sent (ISO time).
+ */
+export function stoppedBanks(b: Budget, accounts: BankAccount[]): { name: string; since: string }[] {
+  const others = Math.max(0, ...Object.values(b.bankSeen ?? {}).map((t) => Date.parse(t) || 0));
+  const last = new Map<string, BankAccount>();
+  for (const a of accounts) {
+    if (!a.institution || !a.updated || !b.bankLinks?.[a.id]?.includes(':')) continue;
+    const had = last.get(a.institution);
+    if (!had || Date.parse(a.updated) > Date.parse(had.updated!)) last.set(a.institution, a);
+  }
+  return [...last].filter(([, a]) => others - Date.parse(a.updated!) > 2 * 86400000).map(([name, a]) => ({ name, since: a.updated! }));
+}
+
 /** A new savings goal (with its own account, sent nothing from pay) for a bank account, e.g. KiwiSaver. Returns its link. */
 export function addGoalFor(b: Budget, acc: BankAccount, id: string, accountId: string, today: ISODate = todayISO()): string {
   const kiwi = /kiwi ?saver/i.test(`${acc.name} ${acc.type}`) || acc.type === 'KIWISAVER';
