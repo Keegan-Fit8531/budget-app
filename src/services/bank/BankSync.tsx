@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { fmtShort } from '../../core/dates';
 import { cash } from '../../core/money';
 import { updateAndGet, useBudget, type Update } from '../../state/store';
 import { showToast } from '../../ui/toast';
-import { applyBank, AUTO_EVERY_MS, bankMessage, fetchBank, newLinks, readBankConfig, sinceFor, writeBankConfig, type BankConfig, type BankResult } from './bank';
+import { applyBank, AUTO_EVERY_MS, bankMessage, fetchBank, newLinks, readBankConfig, sinceFor, stoppedBanks, writeBankConfig, type BankConfig, type BankResult } from './bank';
 
 // ---------------------------------------------------------------------------------------------
 // The bank sync that runs while the app is open, and when a Synced pill is tapped. Apart from its settings card
@@ -26,6 +27,10 @@ export function said(result: BankResult[]): string {
   ].filter(Boolean);
   return parts.length ? `Added ${parts.join('; ')}.` : 'Up to date: nothing new.';
 }
+
+/** Said first when a bank or provider has stopped sending: without it, a sync that can't reach Kernel says “nothing new”. */
+export const saidStopped = (stopped: ReturnType<typeof stoppedBanks>): string =>
+  stopped.map((s) => `${s.name} hasn’t sent anything since ${fmtShort(new Date(s.since).toLocaleDateString('en-CA'))}: check its connection at my.akahu.nz. `).join('');
 
 // One sync at a time, whoever asks (the hourly check, or tapping a Synced pill). Pills spin while it runs.
 let running = false;
@@ -55,14 +60,15 @@ export async function syncBank(update: Update, force = false): Promise<void> {
   setRunning(true);
   try {
     const d = await fetchBank(conf, sinceFor(conf), undefined, true);
-    const { result, linked, loose } = await updateAndGet(update, (b) => {
+    const { result, linked, loose, stopped } = await updateAndGet(update, (b) => {
       // A card just added in Akahu that's clearly one of your debts (Gem Visa), or a goal's wallet, is linked by itself.
       const add = newLinks(b, d.accounts);
       const linked = Object.values(add).map((l) => (b.debts ?? []).find((x) => `debt:${x.id}` === l)?.name ?? `${(b.savings ?? []).find((x) => `saving:${x.id}` === l)?.name ?? l}’s wallet`);
       if (linked.length) b.bankLinks = { ...(b.bankLinks ?? {}), ...add };
+      const stopped = saidStopped(stoppedBanks(b, d.accounts));
       const result = applyBank(b, d, b.bankLinks ?? {});
       // At the bank but not linked to anything yet, and not clear enough to link by itself.
-      return { result, linked, loose: d.accounts.filter((a) => !b.bankLinks?.[a.id]).map((a) => a.name) };
+      return { result, linked, stopped, loose: d.accounts.filter((a) => !b.bankLinks?.[a.id]).map((a) => a.name) };
     }, 'auto');
     const now = new Date().toISOString();
     const looseNote = loose.length ? ` New at the bank: ${loose.join(', ')}. Choose where ${loose.length === 1 ? 'it goes' : 'they go'} in Settings → Bank connection.` : '';
@@ -75,9 +81,9 @@ export async function syncBank(update: Update, force = false): Promise<void> {
     }
     if (force && d.refreshed === false) {
       // Asked the bank, but it hadn't answered by the time we had to reply: look again in a minute.
-      showToast(`Asked ANZ for the latest. It hasn't come through yet, so this checks again in a minute. ${said(result)}`);
+      showToast(`${stopped}Asked your bank for the latest. It hasn't come through yet, so this checks again in a minute. ${said(result)}${looseNote}`);
       setTimeout(() => { void syncAgain(update); }, 60_000);
-    } else if (force || result.some((r) => r.added || r.cardPayments?.length || r.goalMoves?.length)) showToast(`Bank sync: ${said(result)}${force ? looseNote : ''}`);
+    } else if (force || result.some((r) => r.added || r.cardPayments?.length || r.goalMoves?.length)) showToast(`${force ? stopped : ''}Bank sync: ${said(result)}${force ? looseNote : ''}`);
   } catch (e) {
     if (force) showToast(`Bank sync didn’t work: ${bankMessage(e)}`);
   } finally { setRunning(false); }
@@ -99,10 +105,13 @@ async function syncAgain(update: Update): Promise<void> {
   setRunning(true);
   try {
     const d = await fetchBank(conf, sinceFor(conf));
-    const result = await updateAndGet(update, (b) => applyBank(b, d, b.bankLinks ?? {}), 'auto');
+    const { result, stopped } = await updateAndGet(update, (b) => {
+      const stopped = saidStopped(stoppedBanks(b, d.accounts));
+      return { stopped, result: applyBank(b, d, b.bankLinks ?? {}) };
+    }, 'auto');
     writeBankConfig({ ...conf, lastSync: new Date().toISOString() });
     synced();
-    showToast(`Bank sync: ${said(result)}`);
+    showToast(`${stopped}Bank sync: ${said(result)}`);
   } catch { /* the hourly sync tries again */ } finally { setRunning(false); }
 }
 
