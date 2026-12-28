@@ -190,6 +190,15 @@ export interface SavingsGoal {
   bankMoves?: GoalBankMove[];
   /** The balance the bank connection last sent for it, and the day the bank had it as at. */
   bankBalance?: BalanceEntry;
+  /** Cash with the same provider that isn't in the fund yet (Kernel's wallet). Already in `balance`. */
+  wallet?: GoalWallet;
+}
+
+export interface GoalWallet extends BalanceEntry {
+  /** The bank connection's account it comes from (unset: typed in). */
+  from?: string;
+  /** Typed in: what the fund held then, so money moved from one to the other since is counted once. */
+  fund?: Cents;
 }
 
 export interface GoalBankMove {

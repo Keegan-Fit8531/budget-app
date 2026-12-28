@@ -138,7 +138,7 @@ export function fullBudget(): Budget {
         cost('c8', 'Celebrant', 'Other', 50000, { paid: true, paidOutside: true, paidBy: 'Sam', paidOn: '2026-12-10' }),
       ],
     },
-    { id: 'rainy', name: 'Rainy day', accountId: 'rainy', balance: 180000, asOf: SAVED, target: 500000 },
+    { id: 'rainy', name: 'Rainy day', accountId: 'rainy', balance: 180000, asOf: SAVED, target: 500000, bankBalance: { amount: 150000, asOf: SAVED }, wallet: { amount: 30000, asOf: SAVED, from: 'acc_wallet' } },
     { id: 'kiwi', name: 'KiwiSaver', accountId: 'kiwi', kiwisaver: true, balance: 2740000, asOf: SAVED, readings, funds: [{ name: 'Growth', color: '#65A30D' }, { name: 'Balanced', color: '#0EA5E9' }] },
   ];
 

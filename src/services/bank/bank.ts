@@ -70,11 +70,26 @@ export async function fetchBank(conf: BankConfig, since?: ISODate, fetchImpl: ty
 /** A card or loan at the bank (Akahu's types), not an everyday or savings account. */
 const isCard = (acc: BankAccount) => /CREDIT|LOAN/i.test(acc.type);
 
+/** Cash with an investment provider that isn't invested yet (Kernel's wallet), sent as its own account. */
+const isWallet = (acc: BankAccount) => acc.type === 'WALLET' || /\bwallet\b/i.test(acc.name);
+
+/**
+ * The savings goal a wallet belongs with: the one whose fund, at the same provider, is already linked. Never KiwiSaver
+ * (locked in), and none when it isn't clear: two such goals, or a wallet for each currency.
+ */
+function walletLink(b: Budget, acc: BankAccount, accounts: BankAccount[]): string {
+  const there = accounts.filter((a) => a.institution && a.institution === acc.institution);
+  if (!isWallet(acc) || there.filter(isWallet).length !== 1) return '';
+  const goals = (b.savings ?? []).filter((g) => !isKiwiSaver(g) && there.some((a) => b.bankLinks?.[a.id] === `saving:${g.id}`));
+  return goals.length === 1 ? `saving:${goals[0].id}` : '';
+}
+
 /**
  * Where a bank account's transactions go: the account or card with its number's ending saved (from an
- * earlier upload), else for a card the one debt its name or bank names ("Gem Visa" at Latitude).
+ * earlier upload), else for a card the one debt its name or bank names ("Gem Visa" at Latitude), and for a
+ * wallet the goal its provider's fund fills (`accounts`: all the bank sent).
  */
-export function suggestLink(b: Budget, acc: BankAccount): string {
+export function suggestLink(b: Budget, acc: BankAccount, accounts: BankAccount[] = []): string {
   const ending = acc.number ? endingOf(acc.number) : undefined;
   const hits = ending ? [
     ...b.accounts.filter((a) => a.ending === ending && !a.archived).map((a) => `account:${a.id}`),
@@ -82,19 +97,20 @@ export function suggestLink(b: Budget, acc: BankAccount): string {
   ] : [];
   if (hits.length === 1) return hits[0];
   const named = isCard(acc) ? debtNamed(b, `${acc.name} ${acc.institution ?? ''}`) : undefined;
-  return named ? `debt:${named.id}` : '';
+  return named ? `debt:${named.id}` : walletLink(b, acc, accounts);
 }
 
 /**
- * Cards new to the bank connection that clearly belong to one debt not linked yet (Gem Visa added in
- * Akahu): linked by themselves on the next sync, so you don't have to open Settings. Account id → link.
+ * Accounts new to the bank connection that clearly belong somewhere: a card to one debt not linked yet (Gem Visa
+ * added in Akahu), a wallet to its provider's goal. Linked by themselves on the next sync, so you don't have to open Settings. Account id → link.
  */
-export function newCardLinks(b: Budget, accounts: BankAccount[]): Record<string, string> {
+export function newLinks(b: Budget, accounts: BankAccount[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const acc of accounts) {
-    if (b.bankLinks?.[acc.id] || !isCard(acc) || !acc.transactions) continue;
-    const link = suggestLink(b, acc);
-    if (link.startsWith('debt:') && !debtLinked(b, link.slice(5)) && !Object.values(out).includes(link)) out[acc.id] = link;
+    if (b.bankLinks?.[acc.id]) continue;
+    const link = suggestLink(b, acc, accounts);
+    if (isWallet(acc) && link.startsWith('saving:')) out[acc.id] = link;
+    if (isCard(acc) && acc.transactions && link.startsWith('debt:') && !debtLinked(b, link.slice(5)) && !Object.values(out).includes(link)) out[acc.id] = link;
   }
   return out;
 }
@@ -136,6 +152,8 @@ export function applyBank(b: Budget, data: BankData, links: Record<string, strin
   const goalsBefore = new Map((b.savings ?? []).map((g) => [g.id, g.balance]));
   const synced = new Set<string>();
   const seenMoves: SeenMove[] = [];
+  // A wallet linked somewhere else now isn't this goal's any more.
+  for (const g of b.savings ?? []) if (g.wallet?.from && links[g.wallet.from] !== `saving:${g.id}`) delete g.wallet;
   for (const acc of data.accounts) {
     // Noted for each account that came through, so its card shows when it last synced.
     const link = links[acc.id];
@@ -149,6 +167,10 @@ export function applyBank(b: Budget, data: BankData, links: Record<string, strin
         const cents = Math.round(acc.balance * 100);
         if (isKiwiSaver(goal)) {
           if (goal.balance !== cents) { setGoalBalance(goal, cents, today); out.push({ name: goal.name, added: 0, balance: cents }); }
+        } else if (isWallet(acc) && data.accounts.some((a) => links[a.id] === link && !isWallet(a))) {
+          // Beside the fund's own balance, not instead of it.
+          goal.wallet = { amount: cents, asOf: bankDay(acc, today), from: acc.id };
+          synced.add(goal.id);
         } else {
           // Kept as the bank had it: money paid in or out since (seen in ANZ) goes on top, below.
           setGoalBankBalance(goal, cents, bankDay(acc, today));
