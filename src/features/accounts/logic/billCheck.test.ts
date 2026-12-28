@@ -160,7 +160,7 @@ describe('bill check', () => {
     expect(billChecks(still, '2026-11-22')).toEqual([]);
   });
 
-  it('an extra payment: the held one is still to come, or paid by Misc bills once the bank shows it', () => {
+  it('an extra payment: the held one is still to come, but for what Misc bills paid', () => {
     const b = gemHeld();
     const held = billChecks(b, '2026-11-22').find((c) => c.kind === 'held')!;
     expect(held.also!.label).toBe('No, it was an extra payment');
@@ -175,12 +175,10 @@ describe('bill check', () => {
     expect(gem(d).map((r) => [r.amount, r.status])).toEqual(gem(b).map((r) => [r.amount, 'due']));
     expect(billChecks(d, '2026-11-22')).toEqual([]); // nothing to move back to Weekly allowance either
 
-    // Misc bills paid it as well, with a little more: Weekly allowance's payment fits its amount better, until you say it was extra.
-    const total = gem(b).reduce((t, r) => t + r.amount, 0);
-    const both = gemHeld({ weekly: [out('2026-11-20', total - 500, 'Gem Visa Smith J 000000123456')], bills: [out('2026-11-22', total * 2, 'Gem Visa Smith J 000000123456')] });
-    expect(gem(both).every((r) => r.match?.how === 'card')).toBe(true);
-    expect(gem(extra(both)).every((r) => r.status === 'paid' && r.match?.how === 'direct')).toBe(true);
-    expect(billChecks(extra(both), '2026-11-22')).toEqual([]);
+    // Misc bills paid part of it as well: that part counts once you say Weekly allowance's was extra.
+    const both = gemHeld({ weekly: [out('2026-11-20', 20000, 'Gem Visa Smith J 000000123456')], bills: [out('2026-11-22', 3000, 'Gem Visa Smith J 000000123456')] });
+    expect(gem(both).map((r) => r.match?.how)).toEqual(['card']);
+    expect(gem(extra(both)).map((r) => [r.status, r.match?.how])).toEqual([['paid', 'direct'], ['due', undefined]]);
 
     // Listed under Your answers; Undo asks again.
     const [answer] = answeredChecks(d, '2026-11-22');

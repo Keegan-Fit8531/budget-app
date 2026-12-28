@@ -92,6 +92,7 @@ export function outflows(b: Budget, accountId: string, from: ISODate, to: ISODat
   }
   // Gem held here: reserve at least Latitude's recommended amount (and a frozen payday send).
   topUpGemHoldOutflows(b, accountId, from, to, out);
+  joinHeld(b, accountId, out);
   // Held-elsewhere debts (Gem → Misc bills): still count on the debt card for need/display.
   if (isHoldDisplayAccount(b, accountId)) {
     for (const p of heldDebtPaymentsIn(b, accountId, from, to)) out.push({ date: p.date, amount: p.amount, name: p.plan.name, debtId: p.debt.id });
@@ -139,6 +140,23 @@ function topUpGemHoldOutflows(b: Budget, accountId: string, from: ISODate, to: I
       if (hit) hit.amount += need - sum;
       else out.push({ date: stmt, amount: need - sum, name: debt.name, debtId: debt.id });
     }
+  }
+}
+
+/**
+ * A held debt (Gem) is paid in one go, whatever its plans: one row per day, not one per plan. Split up, the card showed a
+ * Gem Visa for each, and a payment from another account near one plan's amount could stand for it.
+ */
+function joinHeld(b: Budget, accountId: string, out: Outflow[]): void {
+  const held = new Set((b.debts ?? []).filter((d) => d.holdAccountId === accountId).map((d) => d.id));
+  const first = new Map<string, Outflow>();
+  for (let i = 0; i < out.length; i++) {
+    const o = out[i];
+    if (!o.debtId || !held.has(o.debtId)) continue;
+    const one = first.get(`${o.debtId}|${o.date}`);
+    if (!one) { first.set(`${o.debtId}|${o.date}`, o); continue; }
+    one.amount += o.amount;
+    out.splice(i--, 1);
   }
 }
 

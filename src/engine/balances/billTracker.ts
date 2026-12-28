@@ -5,7 +5,7 @@ import { type Outflow, beforeDeposit, bills, paidAfter } from './outflows';
 import { depositFor, depositPending, depositSansBalance, paydayMoney } from './deposits';
 import { topsUp } from './topUps';
 import { balanceToday, billKey, outByBalance, unseenOneOffs } from './estimate';
-import { bankFed, checkKey, matchBills, otherMoves, outflowId, sameAmount, type BillMatch } from '../billMatch';
+import { bankFed, checkKey, leftToSend, matchBills, otherMoves, outflowId, sameAmount, sentFor, type BillMatch } from '../billMatch';
 import type { Account, Txn } from '../../core/types';
 import { asideBought, autoTracked } from '../asideBought';
 import { transferKey, txnsIn } from '../envelopeMatch';
@@ -35,28 +35,20 @@ export interface BillRow extends Outflow {
 }
 
 /**
- * A held debt's payment (Gem, two plans) that this account paid less of than it kept: what the bank
- * shows paid is paid, and the rest is a row still to come (`rest`), so $150 doesn't pay a $258 plan.
- * Rows paid from another account are left as they are.
+ * A held debt's payment (Gem) the bank shows: a row for what was really sent ($240, when $200 was kept for it). Sent only in
+ * part, the rest is a row still to come, so $80 doesn't pay a $200 payment: `rest` when this account sent the part.
  */
-function splitPartPaid(rows: BillRow[]): BillRow[] {
-  const out: BillRow[] = [];
-  const done = new Set<string>();
-  for (const r of rows) {
-    if (!r.debtId || r.match?.how === 'card') { out.push(r); continue; }
-    const key = `${r.debtId}|${r.date}`;
-    if (done.has(key)) continue;
-    const group = rows.filter((x) => x.debtId === r.debtId && x.date === r.date && x.match?.how !== 'card');
-    const txns = [...new Set(group.filter((x) => x.match?.how === 'direct' && x.match.txn).map((x) => x.match!.txn!))];
-    const sent = txns.reduce((t, x) => t - x.amount, 0);
-    const of = group.reduce((t, x) => t + x.amount, 0);
-    if (!txns.length || sent >= of || sameAmount(sent, of)) { out.push(r); continue; }
-    done.add(key);
-    const paid = group.find((x) => x.match?.how === 'direct')!;
-    out.push({ ...paid, amount: sent, name: r.name });
-    out.push({ ...r, amount: of - sent, match: undefined, status: r.days === 0 ? 'today' : 'due', late: r.days < 0, rest: { of, sent, txn: txns[txns.length - 1] } });
-  }
-  return out;
+function sentRows(b: Budget, rows: BillRow[]): BillRow[] {
+  return rows.flatMap((r) => {
+    const m = r.match;
+    if (!r.debtId || !m?.txn || (m.how !== 'direct' && m.how !== 'card')) return [r];
+    const left = leftToSend(b, m), sent = sentFor(m), here = m.how === 'direct';
+    // More than was kept, from another account: only what was kept is here to move across.
+    const paid = here || left ? { ...r, amount: sent } : r;
+    if (!left) return [paid];
+    const last = [m.txn, ...(m.also ?? [])].sort((x, y) => x.date.localeCompare(y.date)).pop()!;
+    return [paid, { ...r, amount: left, match: undefined, status: r.days === 0 ? 'today' : 'due', late: r.days < 0, ...(here ? { rest: { of: r.amount, sent, txn: last } } : {}) }];
+  });
 }
 
 /** A bill paid on another account's card, with no transfer from this account to make up for it yet. */
@@ -132,7 +124,7 @@ export interface BillTracker {
   ahead: PaidBackDue[];
   /**
    * Bills the bank shows paid from this account at more than planned this pay (a phone bill's direct debit with
-   * extra texts): each with what came out. Not one paid on another account's card: what's made up for it is moved by hand. `catchUp`: the account tops up (exact), so the next payday sends the difference.
+   * extra texts): each with what came out. Not a held debt's (its row is what was sent), or one paid on another account's card: what's made up for it is moved by hand. `catchUp`: the account tops up (exact), so the next payday sends the difference.
    */
   over: { row: BillRow; paid: Cents }[];
   catchUp: boolean;
@@ -205,7 +197,7 @@ export function billTracker(b: Budget, accountId: string, today: ISODate = today
     });
     // One-off costs from earlier pays the bank hasn't shown yet (an Apple charge days later): still to come, first.
     const carried = unseenOneOffs(b, accountId, period.start, today).map((o): BillRow => ({ ...o, days: diffDays(today, o.date), status: 'due', late: true }));
-    rows = [...carried, ...splitPartPaid(rows)];
+    rows = [...carried, ...sentRows(b, rows)];
   }
   // Bank already shows today's bill(s) out: treat them as paid so $800 after a $200 transfer isn't
   // "short $200" against five weeks still listed as to come. (With the bank connected, only for bills

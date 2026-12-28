@@ -3,7 +3,7 @@ import { cash } from '../../../core/money';
 import { itemDates } from '../../../engine/occurrences';
 import { monthIndex, periodContaining } from '../../../engine/periods';
 import { billTracker } from '../../../engine/balances/billTracker';
-import { bankFed, businessDay, checkKey, matchBills, outflowId, sameAmount, timesOver, type BillMatch } from '../../../engine/billMatch';
+import { bankFed, businessDay, checkKey, leftToSend, matchBills, outflowId, sameAmount, timesOver, type BillMatch } from '../../../engine/billMatch';
 import type { BillRow } from '../../../engine/balances/billTracker';
 import type { Budget, Cents, Item, Txn } from '../../../core/types';
 import { setHeld } from '../../debts/logic/held/held';
@@ -221,12 +221,12 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
       for (const r of rows) m.set(key(r), [...(m.get(key(r)) ?? []), r]);
       return m;
     };
-    const held = t.rows.filter((r) => r.debtId && r.match?.how === 'card' && r.match.txn && r.match.from);
-    for (const [key, rows] of byKey(held, (r) => checkKey('held', r.debtId!, r.date))) {
+    for (const r of t.rows) {
+      if (!r.debtId || r.match?.how !== 'card' || !r.match.txn || !r.match.from) continue;
+      const { debtId, date, name: debt } = r, key = checkKey('held', debtId, date);
       if (answered(key)) continue;
-      const { txn, from } = rows[0].match!;
-      const total = rows.reduce((n, r) => n + r.amount, 0);
-      const debtId = rows[0].debtId!, date = rows[0].date, debt = rows[0].name, there = name(from);
+      const { txn, from, outflow } = r.match;
+      const total = outflow.amount, there = name(from), part = leftToSend(b, r.match) > 0;
       // Not it: the payment from the other account isn't matched to this one again ('unpaid'), so what's held here
       // stays to come, unless this account's own payment is seen (or you say it's 'paid').
       const notIt = (d: Budget, amount: Cents, why?: 'paid' | 'extra') => {
@@ -235,9 +235,9 @@ export function billChecks(b: Budget, today: ISODate = todayISO()): BillCheck[] 
       };
       out.push({
         key, kind: 'held', accountId: acc.id, itemId: debtId,
-        seen: [{ date: txn!.date, amount: -txn!.amount, where: there }],
+        seen: [{ date: txn.date, amount: -txn.amount, where: there }],
         title: `Was ${debt}'s ${cash(total)} paid from ${there}?`,
-        detail: `${acc.name} keeps ${cash(total)} for ${debt}'s ${fmtShort(date)} payment. The bank shows ${cash(-txn!.amount)} paid to ${debt} from ${there} on ${fmtShort(txn!.date)}, so for now that's counted as paying it.`,
+        detail: `${acc.name} keeps ${cash(total)} for ${debt}'s ${fmtShort(date)} payment. The bank shows ${cash(-txn.amount)} paid to ${debt} from ${there} on ${fmtShort(txn.date)}, so for now ${part ? 'only that much of it is counted as paid' : "that's counted as paying it"}.`,
         also: { label: 'No, it was an extra payment', run: (d) => notIt(d, total, 'extra') },
         asks: [
           { label: `No, ${acc.name} paid it`, prompt: `How much did ${acc.name} pay ${debt}?`, initial: total, run: (d, amount) => notIt(d, amount, 'paid') },
