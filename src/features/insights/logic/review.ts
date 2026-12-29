@@ -109,7 +109,7 @@ export function reviewInput(b: Budget, c: Period & { partial?: boolean }): strin
     ? `Pay cycle so far: ${c.start} to today ${c.end} (${c.days} of ${diffDays(c.start, c.nextPayday)} days; next payday ${c.nextPayday}). The cycle isn't over: judge the pace, and say what to watch for the rest of it. Monthly pay, New Zealand.`
     : `Pay cycle: ${c.start} to ${c.end} (${c.days} days). Monthly pay, New Zealand.`);
   lines.push(`Pay (net) this cycle: ${b.payActuals[c.start] !== undefined ? `$${d(b.payActuals[c.start])}` : `about $${d(plan.pay)} (estimate)`}.`);
-  if (slip) lines.push(`Payslip: net $${d(slip.net)}${slip.taxableGross ? `, gross $${d(slip.taxableGross)}` : ''}${slip.paye ? `, PAYE $${d(slip.paye)}` : ''}${slip.studentLoan ? `, student loan $${d(slip.studentLoan)}` : ''}${slip.kiwisaver ? `, KiwiSaver $${d(slip.kiwisaver)}` : ''}${slip.employerKiwisaver ? `, employer KiwiSaver $${d(slip.employerKiwisaver)}` : ''}.`);
+  if (slip) lines.push(`Payslip: net $${d(slip.net)}${slip.taxableGross ? `, gross $${d(slip.taxableGross)}` : ''}${slip.paye ? `, PAYE $${d(slip.paye)}` : ''}${slip.studentLoan ? `, student loan $${d(slip.studentLoan)}` : ''}${slip.kiwisaver ? `, KiwiSaver $${d(slip.kiwisaver)}` : ''}${slip.employerKiwisaver ? `, employer KiwiSaver after tax $${d(slip.employerKiwisaver)}` : ''}.`);
   lines.push('', 'Planned payday split (what pay was sent to each account for bills, savings and debt):');
   for (const a of plan.accounts) if (a.funded > 0) lines.push(`- ${a.account.name}: $${d(a.funded)}`);
   lines.push(`- Left in the pay account for day-to-day spending: $${d(Math.max(0, plan.leftover))}`);

@@ -18,6 +18,7 @@ import { moveAmong } from '../../core/order';
 import { AccIcon, CardColumns, Collapse, DetailsToggle, MoveButtons, ReorderToggle, useFlip } from '../../ui/components';
 import { useKept } from '../../ui/kept';
 import { ListGroup } from '../../ui/List';
+import { walletLine } from '../savings/logic/wallet';
 import { bankSync } from '../../services/bank/bank';
 import { setBalance } from './logic/history';
 import { lastMonthFlow } from './logic/moneyFlow';
@@ -267,6 +268,7 @@ function BankOnlyCard({ account: a, mover }: { account: Account; mover: React.Re
 
       <div className="acct-fig">
         <b className="fig">{bal ? cash(bal.amount) : '—'}</b>
+        {goal && !sync.linked && walletLine(goal) && <span className="xs muted note-line">{walletLine(goal)}</span>}
         {!bal && <span className="xs muted note-line">{isPay ? 'Spent from day to day, so its balance isn’t kept.' : 'Balance not tracked.'}</span>}
       </div>
 

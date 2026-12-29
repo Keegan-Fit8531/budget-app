@@ -4,7 +4,7 @@ import { suggestPlan } from '../../../features/debts/logic/amounts';
 import { periodContaining, recordPayday, shiftPeriod } from '../../../engine/periods';
 import { cash } from '../../../core/money';
 import type { Payslip } from '../payslip';
-import { statementEarned, statementIn } from '../../../features/savings/logic/kiwisaver';
+import { employerIn, statementEarned, statementIn } from '../../../features/savings/logic/kiwisaver';
 import type { Budget, Cents, Debt, DebtPlan, KiwiReading, KiwiStatement } from '../../../core/types';
 import {
   NEW_GOAL, NOT_MINE, ENDS_SLACK_DAYS, type DraftFig, type DraftPlanRow, type DraftOrder, type Draft,
@@ -205,6 +205,6 @@ function reviewPayslip(d: Draft, b: Budget, today: ISODate): Review {
   if (paye !== undefined) slip.paye = paye;
   if (studentLoan !== undefined) slip.studentLoan = studentLoan;
   if (kiwisaver !== undefined) slip.kiwisaver = kiwisaver;
-  if (employerKiwisaver !== undefined) slip.employerKiwisaver = employerKiwisaver;
+  if (employerKiwisaver !== undefined) slip.employerKiwisaver = employerIn({ ...slip, employerKiwisaver });
   return { proposal: { kind: 'payslip', slip }, issues, ignored: [] };
 }

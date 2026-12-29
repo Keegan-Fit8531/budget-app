@@ -23,7 +23,9 @@ export interface BillMatch {
   from?: string;
   /** 'card': the transfer from the bill's account that made up for it, once seen. */
   cover?: Txn;
-  /** One payment paid this and other bills (Tower: car + contents), or a bigger payment covered it (Gem). */
+  /** A debt's payment made from its own account in several goes (Gem: $100, then $100): the ones besides `txn`. */
+  also?: Txn[];
+  /** One payment paid this and other bills (Tower: car + contents). */
   shared?: boolean;
   /** The payment paid this many dates of this bill at once (Kindergarten's $60: 2), so its date says nothing about this one's day. */
   dates?: number;
@@ -32,10 +34,11 @@ export interface BillMatch {
 /**
  * How a bill-check answer is kept in `budget.billChecks`. 'held': you've answered whether a debt payment
  * seen from another account paid the one held here; 'unpaid': it didn't, so it's still to send from here;
+ * 'extra' (beside 'unpaid'): it was an extra payment on top;
  * 'rest': you've answered whether the rest of a held payment this account paid part of is still to send.
  * 'shared': you've said a bill that comes out at a whole number of times its plan isn't shared (it's gone up, or keep the plan).
  */
-export const checkKey = (kind: 'move' | 'paid' | 'day' | 'amount' | 'shared' | 'held' | 'unpaid' | 'rest', id: string, v: string | number): string => `${kind}|${id}|${v}`;
+export const checkKey = (kind: 'move' | 'paid' | 'day' | 'amount' | 'shared' | 'held' | 'unpaid' | 'extra' | 'rest', id: string, v: string | number): string => `${kind}|${id}|${v}`;
 
 /** The cost or debt an outflow is for. */
 export const outflowId = (o: Outflow): string => o.itemId ?? o.debtId ?? o.name;
@@ -62,6 +65,20 @@ export const sameAmount = (a: Cents, b: Cents): boolean => Math.abs(a - b) <= Ma
 export function timesOver(paid: Cents, amount: Cents): number {
   const k = amount > 0 ? Math.round(paid / amount) : 0;
   return k >= 2 && sameAmount(paid, k * amount) ? k : 1;
+}
+
+/** What the bank shows paid for a match: its payment, and the others when a debt's was made in several goes. */
+export const sentFor = (m: BillMatch): Cents => [m.txn, ...(m.also ?? [])].reduce((t, x) => t - (x?.amount ?? 0), 0);
+
+/**
+ * What's still to send of a debt's payment (Gem) the bank shows paid only in part: its money is still in the account. One
+ * paid from another account is all of it once you've said so (the bill check's 'held'). 0 for a cost: whatever came out is it.
+ */
+export function leftToSend(b: Budget, m: BillMatch): Cents {
+  const o = m.outflow, sent = sentFor(m);
+  if (!o.debtId || (m.how !== 'direct' && m.how !== 'card')) return 0;
+  if (m.how === 'card' && b.billChecks?.[checkKey('held', o.debtId, o.date)]) return 0;
+  return sent >= o.amount || sameAmount(sent, o.amount) ? 0 : o.amount - sent;
 }
 
 // --- Names -----------------------------------------------------------------------------------------
@@ -162,7 +179,7 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
     for (const s of seen) {
       const t = s.txn;
       if (t.date < first || t.date > latest || own.get(s.id)) continue;
-      // You said a payment from another account wasn't this one (Gem paid extra from Weekly allowance).
+      // You said a payment from another account wasn't this one (Gem paid extra from Weekly allowance): its own account's still can be.
       if (s.accountId !== accountId && o.debtId && b.billChecks?.[checkKey('unpaid', o.debtId, o.date)]) continue;
       const gap = diffDays(o.date, t.date);
       const nm = nameMatch(o.name, t);
@@ -174,7 +191,10 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
       // Only a payment named for it this late (a one-off): any other of the same amount weeks later isn't it.
       const ok = named || (here && gap <= AFTER && sameAmount(paid, o.amount));
       if (!ok) continue;
-      pairs.push({ i, s, score: nm + 1.5 * r + 0.5 * Math.max(0, 1 - Math.abs(gap) / 14) + (here ? 0.25 : 0) });
+      // A debt paid in full from the account that keeps its money: that's the payment, however near one from another account
+      // is to it ($240 from Misc bills for Gem's $200, and an extra $180 from Weekly allowance).
+      const full = here && !!o.debtId && nm > 0 && (paid >= o.amount || sameAmount(paid, o.amount));
+      pairs.push({ i, s, score: nm + 1.5 * r + 0.5 * Math.max(0, 1 - Math.abs(gap) / 14) + (here ? 0.25 : 0) + (full ? 2 : 0) });
     }
   });
   pairs.sort((x, y) => y.score - x.score);
@@ -184,17 +204,12 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
     res[p.i] = { ...res[p.i], how: p.s.accountId === accountId ? 'direct' : 'card', txn: p.s.txn, from: p.s.accountId };
   }
 
-  // 2. A bigger payment that covered more than one plan of the same bill (Gem Visa: two plans, one payment).
-  for (const m of res) {
-    if (m.how) continue;
-    const twins = res.filter((x) => x.how && x.txn && x.outflow.name === m.outflow.name && x.outflow.date === m.outflow.date);
-    const t = twins[0]?.txn;
-    if (!t) continue;
-    const total = twins.filter((x) => x.txn === t).reduce((s, x) => s + x.outflow.amount, 0) + m.outflow.amount;
-    if (-t.amount >= Math.round(total * 0.95)) {
-      Object.assign(m, { how: twins[0].how, txn: t, from: twins[0].from, shared: true });
-      twins.forEach((x) => { x.shared = true; });
-    }
+  // 2. A debt's payment made from its own account in several goes: the others, until they cover it.
+  for (const p of pairs) {
+    const m = res[p.i];
+    if (!m.outflow.debtId || m.how !== 'direct' || p.s.accountId !== accountId || used.has(p.s.id) || !leftToSend(b, m) || !nameMatch(m.outflow.name, p.s.txn)) continue;
+    used.add(p.s.id);
+    m.also = [...(m.also ?? []), p.s.txn];
   }
 
   // 3. One payment for several dates of a cost (Kindergarten: $60 for two weeks of $30). It pays that many:
@@ -281,7 +296,7 @@ export function businessDay(d: ISODate): ISODate {
  */
 export function otherMoves(b: Budget, accountId: string, from: ISODate, to: ISODate, payday: ISODate, deposit: Cents, today: ISODate = todayISO()): { txn: Txn; other?: Account }[] {
   const matched = matchBills(b, accountId, addDays(from, -10), addDays(to, 10), today);
-  const taken = new Set<Txn>(matched.flatMap((m) => [m.txn, m.cover].filter(Boolean) as Txn[]));
+  const taken = new Set<Txn>(matched.flatMap((m) => [m.txn, m.cover, ...(m.also ?? [])].filter(Boolean) as Txn[]));
   let payday1 = false;
   return txnsIn(b, accountId, from, to < today ? to : today)
     .filter((t) => {

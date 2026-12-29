@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { backfill, said } from './BankSync';
-import { addGoalFor, applyBank, BANK_URL, bankMessage, fetchBank, readBankConfig, sinceFor, suggestLink, writeBankConfig, type BankData } from './bank';
+import { backfill, said, saidStopped } from './BankSync';
+import { addGoalFor, applyBank, BANK_URL, bankMessage, fetchBank, readBankConfig, sinceFor, stoppedBanks, suggestLink, writeBankConfig, type BankData } from './bank';
 import { cash } from '../../core/money';
 import { csvTargets } from '../reader/check/transactions';
 import { newId, updateAndGet, useBudget } from '../../state/store';
@@ -27,8 +27,8 @@ export function BankCard() {
       const d = await fetchBank(c, sinceFor(c), undefined, true);
       writeBankConfig({ ...c, lastRefresh: new Date().toISOString() });
       setData(d);
-      setLinks((cur) => Object.fromEntries(d.accounts.map((a) => [a.id, cur[a.id] ?? budget.bankLinks?.[a.id] ?? (suggestLink(budget, a) || '')])));
-      setMsg({ ok: true, text: `Connected: ${d.accounts.length} account${d.accounts.length === 1 ? '' : 's'}. Check where each one goes, then Save and sync.` });
+      setLinks((cur) => Object.fromEntries(d.accounts.map((a) => [a.id, cur[a.id] ?? budget.bankLinks?.[a.id] ?? (suggestLink(budget, a, d.accounts) || '')])));
+      setMsg({ ok: true, text: `${saidStopped(stoppedBanks(budget, d.accounts))}Connected: ${d.accounts.length} account${d.accounts.length === 1 ? '' : 's'}. Check where each one goes, then Save and sync.` });
     } catch (e) { setMsg({ ok: false, text: bankMessage(e) }); } finally { setBusy(false); }
   }
 

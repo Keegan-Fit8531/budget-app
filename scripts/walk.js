@@ -14,8 +14,8 @@
   const CHANGES_AT = '.acc-section .seg button, .acc-section select, .group-row select, .swatch, .ask-row button, .ask-row select, .spend-shops select';
   /** The last answer to "What was it for?": the buttons beside it are answers too. */
   const ANSWERS = /^(Something else|No, just moving money)$/;
-  /** Asks something first, opens an editor, or only picks what's shown (the savings projection), though it's in one of those places. */
-  const ASKS = /^(Change$|Change its date|Yes, .*(shared|more to send)|No, .* (paid|will pay) it|Which goal$|\d years?$)/;
+  /** Asks something first, or opens an editor, though it's in one of those places. */
+  const ASKS = /^(Change$|Change its date|Yes, .*(shared|more to send)|No, .* (paid|will pay) it)/;
   /** Arrows, and the way back. */
   const BACK = { 'Next pay period': 'Previous pay period', 'Previous pay period': 'Next pay period', 'Next pay': 'Previous pay', 'Previous pay': 'Next pay', 'Next day': 'Previous day', 'Previous day': 'Next day' };
   const THINGS = 'button, summary, select, input[type=checkbox], input[type=radio], tr[role=button]';

@@ -20,9 +20,9 @@ describe('inspect (npm run inspect)', () => {
     const b = foodGasBudget();
     b.pendingTransactions = {
       food: [{ date: '2026-11-22', description: 'To: 12-3456-0654321-00 Debit Transfer 1', amount: -2000 }],
-      day: [{ date: '2026-11-22', description: 'U-Go Hillside', amount: -2035 }, { date: '2026-11-22', description: 'Freshchoice', amount: -2119 }],
+      day: [{ date: '2026-11-22', description: 'U-Go Hillside', amount: -2028 }, { date: '2026-11-22', description: 'Freshchoice', amount: -2146 }],
     };
     const text = inspectAccount(b, 'food and', '2026-11-22').join('\n');
-    expect(text).toContain('could be Scooter gas (U-Go Hillside −$20.35 on 22 Nov) or Food shop (Freshchoice −$21.19 on 22 Nov)');
+    expect(text).toContain('could be Scooter gas (U-Go Hillside −$20.28 on 22 Nov) or Food shop (Freshchoice −$21.46 on 22 Nov)');
   });
 });

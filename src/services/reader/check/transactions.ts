@@ -1,9 +1,9 @@
 import { fmtShort, type ISODate } from '../../../core/dates';
 import { cash } from '../../../core/money';
-import type { BalanceEntry, Budget, Cents, Debt, Txn } from '../../../core/types';
+import type { BalanceEntry, Budget, Cents, Debt } from '../../../core/types';
 import { toCents, ordersOnly } from './figures';
 import { issueList, type Draft, type Review } from './draft';
-import { EXPORT_CODE } from '../../../features/insights/logic/spending';
+import { newTransactions } from './duplicates';
 
 // ---------- Bank and card exports ----------
 
@@ -28,57 +28,6 @@ export function csvTargets(b: Budget): { value: string; label: string; group: 'C
     ...b.accounts.filter((a) => !a.archived && !debtAccounts.has(a.id)).sort((x, y) => (x.kind === 'bank' ? 0 : 1) - (y.kind === 'bank' ? 0 : 1))
       .map((a) => ({ value: `account:${a.id}`, label: a.name, group: 'Accounts' as const })),
   ];
-}
-
-
-/**
- * The starts a description can be matched by: as written, without "To:"/"From:", and without an export's type code.
- * The bank connection and an export word the same payment differently ("Spark Pay Mo Card number …" and
- * "VT SPARK PAY MO"; "To: 06-… Debit Transfer 160723" and "06-… · Transfer"); a statement read again words
- * the rest differently, so only the first 4 letters and digits count.
- */
-export function descStarts(d: string): Set<string> {
-  const text = d.trim();
-  const forms = [text, text.replace(/^(?:to|from):\s*/i, ''), text.replace(EXPORT_CODE, '')];
-  return new Set(forms.map((f) => f.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 4)).filter(Boolean));
-}
-
-/** A row from an export or a statement, not the bank connection: a type code, "Details · Type", or an account number with no To:/From:. */
-const fromExport = (t: Txn) => EXPORT_CODE.test(t.description) || t.description.includes(' · ') || /^\d{2}-\d{4}-\d{7}-\d{2,3}\b/.test(t.description);
-
-/**
- * One list without the export rows the bank connection also has (same day and amount, a matching start), which
- * imports kept twice before `descStarts` matched them. The bank's row stays: it has the shop's tidy name.
- */
-export function dropExportTwins(list: Txn[]): { kept: Txn[]; removed: Txn[] } {
-  const byDay = new Map<string, number[]>();
-  list.forEach((t, i) => { const k = `${t.date}|${t.amount}`; const g = byDay.get(k); if (g) g.push(i); else byDay.set(k, [i]); });
-  const removed = new Set<number>();
-  for (const group of byDay.values()) {
-    if (group.length < 2) continue;
-    const bank = group.filter((i) => !fromExport(list[i])).map((i) => ({ starts: descStarts(list[i].description), used: false }));
-    for (const i of group.filter((j) => fromExport(list[j]))) {
-      const starts = descStarts(list[i].description);
-      const twin = bank.find((x) => !x.used && [...starts].some((s) => x.starts.has(s)));
-      if (twin) { twin.used = true; removed.add(i); }
-    }
-  }
-  return { kept: list.filter((_, i) => !removed.has(i)), removed: list.filter((_, i) => removed.has(i)) };
-}
-
-/** The transactions not saved already (an export overlapping one before, or the bank's). Same-day duplicates (4 car washes) count separately. */
-export function newTransactions(existing: Txn[], incoming: Txn[]): Txn[] {
-  const byDay = new Map<string, { starts: Set<string>; used: boolean }[]>();
-  for (const t of existing) {
-    const k = `${t.date}|${t.amount}`;
-    byDay.set(k, [...(byDay.get(k) ?? []), { starts: descStarts(t.description), used: false }]);
-  }
-  return incoming.filter((t) => {
-    const starts = descStarts(t.description);
-    const same = byDay.get(`${t.date}|${t.amount}`)?.find((x) => !x.used && [...starts].some((s) => x.starts.has(s)));
-    if (same) same.used = true;
-    return !same;
-  });
 }
 
 function targetOf(d: Draft, b: Budget): { debt?: Debt; account?: Budget['accounts'][number]; id: string; type: 'debt' | 'account' | '' } {
@@ -136,7 +85,7 @@ export function reviewTransactions(d: Draft, b: Budget, today: ISODate): Review 
   if (account && t.read.card) note(`This looks like a credit card’s export. Check it’s ${name}.`);
 
   const existing = debt ? debt.transactions ?? [] : b.accountTransactions?.[id] ?? [];
-  const add = newTransactions(existing, rows);
+  const add = newTransactions(existing, rows, debt ? 'debt' : 'account');
   const dup = rows.length - add.length;
   if (dup) ignored.push(`${dup} transaction${dup === 1 ? '' : 's'} already saved: not added again.`);
   if (t.read.skipped) ignored.push(`${t.read.skipped} row${t.read.skipped === 1 ? '' : 's'} with no amount: left out.`);

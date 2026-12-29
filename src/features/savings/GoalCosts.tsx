@@ -1,24 +1,33 @@
 import { useState, type ReactNode } from 'react';
+import { colorAt } from '../../core/colors';
 import { fmtShort, fmtWhen, todayISO } from '../../core/dates';
 import { cash, money } from '../../core/money';
 import { dayMark } from '../../core/order';
 import type { Cents, GoalCost, SavingsGoal } from '../../core/types';
 import { monthTitle } from '../../shared/monthRows';
 import { useBudget } from '../../state/store';
-import { Modal } from '../../ui/components';
+import { Dot, Modal } from '../../ui/components';
+import { Donut } from '../../ui/Donut';
 import { useKept } from '../../ui/kept';
 import { ListGroup, ListLine, ListRest } from '../../ui/List';
 import { CostCategoriesModal } from './CostCategories';
 import { CostModal } from './CostModal';
 import { costDates } from './logic/costDates';
-import { costGroups, costTotal, leftOn, removeSpend, savedToday, spentOn, type CostCheck, type CostGroup, type GoalCostSummary } from './logic/goalcosts';
+import { costCategories, costGroups, costTotal, leftOn, removeSpend, savedToday, spentOn, type CostCheck, type CostGroup, type GoalCostSummary } from './logic/goalcosts';
 
-/** A goal's costs on its card, by when they're paid: what's still to pay by month, what has no date, then what's paid, folded. A tap opens the cost. */
-export function GoalCosts({ goal, checks }: { goal: SavingsGoal; checks: CostCheck[] }) {
+/**
+ * A goal's costs on its card, by when they're paid: what's still to pay by month, what has no date, then what's paid, folded. A tap
+ * opens the cost. Then what they all come to, as a ring, and each category in it with what's left to pay of it: a tap opens its costs.
+ */
+export function GoalCosts({ goal, costs }: { goal: SavingsGoal; costs: GoalCostSummary }) {
+  const { budget } = useBudget();
   const today = todayISO();
   const [cost, setCost] = useState<GoalCost | null>(null);
-  const { months, undated, done } = costDates(goal, checks);
+  const [editing, setEditing] = useState(false);
+  const { months, undated, done } = costDates(goal, costs.checks);
   const total = (costs: number, sum: Cents) => costs > 1 && money(sum);
+  const paid = done.reduce((t, d) => t + costTotal(d.cost), 0);
+  const cats = costCategories(budget), groups = costGroups(budget, goal, costs.checks).map((g) => ({ ...g, color: colorAt(cats.indexOf(g.cat)) }));
   return (
     <div className="list">
       {months.map((m) => (
@@ -33,24 +42,14 @@ export function GoalCosts({ goal, checks }: { goal: SavingsGoal; checks: CostChe
         </ListGroup>
       )}
       {done.length > 0 && (
-        <ListRest title="Paid" total={money(done.reduce((t, d) => t + costTotal(d.cost), 0))}>
+        <ListRest title="Paid" total={money(paid)}>
           {done.map((d) => <CostLines key={d.cost.id} goal={goal} cost={d.cost} day="" done note={words(d.date && fmtWhen(d.date, today), d.how, over(d.cost))} onEdit={() => setCost(d.cost)} />)}
         </ListRest>
       )}
-      {cost && <CostModal goal={goal} cost={cost} onClose={() => setCost(null)} />}
-    </div>
-  );
-}
-
-/** The same costs by category (a tab of the card's Details): each folds, with what it comes to and what's left to pay of it. Then what they all come to. */
-export function CostsByCategory({ goal, costs }: { goal: SavingsGoal; costs: GoalCostSummary }) {
-  const { budget } = useBudget();
-  const [cost, setCost] = useState<GoalCost | null>(null);
-  const [editing, setEditing] = useState(false);
-  return (
-    <div className="list">
-      {costGroups(budget, goal, costs.checks).map((g) => <Category key={g.cat} goal={goal} group={g} onEdit={setCost} />)}
-      <ListGroup title="All costs" note={costs.paid > 0 && `${cash(costs.paid)} paid`} total={money(costs.total)} />
+      {/* (Paid, above, has what's paid, but for a cost paid in part.) */}
+      <ListGroup mark={groups.length > 1 && <Donut slices={groups.map((g) => ({ label: g.cat, value: g.total, color: g.color }))} size={72} />}
+        title="All costs" note={costs.paid !== paid && `${cash(costs.paid)} paid`} total={money(costs.total)} />
+      {groups.length > 1 && groups.map((g) => <Category key={g.cat} goal={goal} group={g} color={g.color} onEdit={setCost} />)}
       <button className="btn small ghost" onClick={() => setEditing(true)}>Edit categories</button>
       {cost && <CostModal goal={goal} cost={cost} onClose={() => setCost(null)} />}
       {editing && <CostCategoriesModal onClose={() => setEditing(false)} />}
@@ -58,12 +57,12 @@ export function CostsByCategory({ goal, costs }: { goal: SavingsGoal; costs: Goa
   );
 }
 
-function Category({ goal, group: g, onEdit }: { goal: SavingsGoal; group: CostGroup; onEdit: (c: GoalCost) => void }) {
+function Category({ goal, group: g, color, onEdit }: { goal: SavingsGoal; group: CostGroup; color: string; onEdit: (c: GoalCost) => void }) {
   const today = todayISO();
   const [open, setOpen] = useKept(`category ${g.cat}`, false);
   return (
-    <ListGroup title={g.cat} total={money(g.total)} open={open} onToggle={() => setOpen(!open)}
-      note={g.short ? <span className="neg">{cash(g.short)} short</span> : g.left === 0 ? 'all paid' : g.left !== g.total ? `${cash(g.left)} to pay` : undefined}>
+    <ListGroup title={<><Dot color={color} />{g.cat}</>} total={money(g.total)} open={open} onToggle={() => setOpen(!open)}
+      note={g.left === 0 ? 'all paid' : g.left !== g.total ? `${cash(g.left)} to pay` : undefined}>
       {g.open.map((c) => <CostLines key={c.cost.id} goal={goal} cost={c.cost} note={openNote(c, c.cost.due && `due ${fmtWhen(c.cost.due, today)}`)} onEdit={() => onEdit(c.cost)} />)}
       {g.done.map((c) => <CostLines key={c.id} goal={goal} cost={c} done note={words(c.paidOn ? `paid ${fmtWhen(c.paidOn, today)}` : c.paid ? 'paid' : 'spent', over(c))} onEdit={() => onEdit(c)} />)}
     </ListGroup>

@@ -83,8 +83,6 @@ export interface CostGroup {
   done: GoalCost[];
   total: Cents;
   left: Cents;
-  short: Cents;
-  undated: boolean;
 }
 
 /**
@@ -192,8 +190,6 @@ export function costGroups(b: Budget, goal: SavingsGoal, checks: CostCheck[]): C
       done: costs.filter((c) => leftOn(c) === 0),
       total: costs.reduce((t, c) => t + costTotal(c), 0),
       left: costs.reduce((t, c) => t + leftOn(c), 0),
-      short: open.reduce((t, c) => t + (c.by && !c.covered ? c.short : 0), 0),
-      undated: open.some((c) => !c.by),
     };
   }).filter((g) => g.open.length + g.done.length > 0);
 }

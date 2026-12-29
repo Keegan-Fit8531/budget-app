@@ -78,6 +78,8 @@ describe('nothing from the owner’s real budget is in the repo', () => {
         ...[1, 2, 3].map(() => ({ description: 'Fizz Card Quokkason Z 0011223344', amount: -5000 })),
         { description: 'Widgetworks Limited Salary October', amount: 512345 },
         { description: 'Shop ref Ab12Cd34', amount: -120000 },
+        { date: '2026-03-14', description: 'Lantern Noodles Card number', amount: -1745 },
+        { date: '2026-03-14', description: 'Lantern Noodles Card number', amount: -2000 },
       ] },
       shopGuesses: { 'tofu kingdom': 'eating-out', 'moe bloggs': 'transfers', 'the warehous': 'shopping', 'payment on': 'other' },
     };
@@ -90,6 +92,9 @@ describe('nothing from the owner’s real budget is in the repo', () => {
     expect(kinds('Tofu Kingdom Albany; paid Moe Bloggs')).toEqual(['(a shop or person)']);
     expect(kinds('rent 39950, $399.50 or 5,123.45')).toEqual(['(an amount)']);
     expect(kinds('lives on kowhai street')).toEqual(['(a private word)']);
+    // A payment: its day, amount and payee on one line, as a test or an export writes them. Any two of them could be anyone's.
+    for (const l of ["row('2026-03-14', -1745, 'LANTERN NOODLES')", '14/03/26,Lantern Noodles,-$17.45', '2026-03-14|Lantern|-17.45|251.80']) expect(kinds(l)).toEqual(['(a real payment)']);
+    for (const l of ["row('2026-03-15', -1745, 'Lantern')", "row('2026-03-14', -1746, 'Lantern')", "row('2026-03-14', -1745, 'Cafe Card number')", "row('2026-03-14', -2000, 'Lantern')"]) expect(kinds(l)).toEqual([]);
     expect(findPrivate({ f: 'one\ntwo 39950' }, terms)).toEqual(['f:2 (an amount)']);
     // A scrambled passcode: its salt and hash are private; its format and rounds are in the app's code.
     const locked = privateTerms({ ...fake, settings: { passcode: 'pbkdf2$310000$c2FsdHlTYWx0$aGFzaDEyMzQ1Ng==' } });

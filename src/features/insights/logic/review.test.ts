@@ -85,16 +85,16 @@ describe('sorting shops out of Other', () => {
     const { otherShops, shopMap, categorizeTxn } = await import('./spending');
     const { sortInput, parseSorted } = await import('../../../services/reader/sortShops');
     const txns = [
-      { date: '2026-11-01', description: 'Kiri Talk Mid Card number: 4111', amount: -1281 },
-      { date: '2026-11-02', description: 'Kiri Talk Mid Card number: 4111', amount: -1230 },
-      { date: '2026-11-02', description: 'Pako Mono Mi', amount: -1056 },
+      { date: '2026-11-01', description: 'Kiri Talk Mid Card number: 4111', amount: -1340 },
+      { date: '2026-11-02', description: 'Kiri Talk Mid Card number: 4111', amount: -1290 },
+      { date: '2026-11-02', description: 'Pako Mono Mi', amount: -1020 },
       { date: '2026-11-03', description: 'COUNTDOWN HENDERSON', amount: -4520 },
     ];
     const b: { shopCategories?: Record<string, string>; shopGuesses?: Record<string, string> } = {};
     const shops = otherShops(txns, b);
     expect(shops.map((s) => [s.shop, s.count])).toEqual([['Kiri Talk', 2], ['Pako Mono', 1]]);
     const sent = sortInput(shops);
-    expect(sent).not.toMatch(/12\.81|2026/);
+    expect(sent).not.toMatch(/13\.40|2026/);
     const got = parseSorted(JSON.stringify({ shops: [{ shop: 'Kiri Talk', category: 'eating-out' }, { shop: 'Made up', category: 'shopping' }, { shop: 'Pako Mono', category: 'nonsense' }] }), shops);
     expect(got).toEqual({ 'kiri talk': 'eating-out' });
     b.shopGuesses = { ...got, 'pako mono': 'other' };

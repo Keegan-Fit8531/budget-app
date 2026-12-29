@@ -31,8 +31,8 @@ describe('matching bills to the bank', () => {
   });
 
   it('a bill on the Weekly card, made up by a transfer the day before: paid, nothing to move', () => {
-    const b = bills([{ name: 'Internet (Skinny)', amount: 8300, start: '2026-01-20' }],
-      { bills: [toWeekly('2026-11-19', 8300)], weekly: [out('2026-11-20', 8300, 'Skinny Fixed Card number: 4111')] });
+    const b = bills([{ name: 'Internet (Skinny)', amount: 7900, start: '2026-01-20' }],
+      { bills: [toWeekly('2026-11-19', 7900)], weekly: [out('2026-11-20', 7900, 'Skinny Fixed Card number: 4111')] });
     const t = billTracker(b, 'bills', '2026-11-22');
     const row = t.rows.find((r) => r.name === 'Internet (Skinny)')!;
     expect(row.status).toBe('paid');

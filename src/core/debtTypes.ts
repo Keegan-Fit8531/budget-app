@@ -129,7 +129,7 @@ export interface BankPayment {
   from: string;
   /** The part that came off what's owed: what it paid over the planned payments around its date. */
   counted: Cents;
-  /** The planned payments it stood for (date|amount|plan), so a later transfer doesn't take them too. */
+  /** The parts of `Debt.paid` it stands for (date|amount|plan), planned or taken off by it, so a later transfer doesn't take them too. */
   planned?: string[];
 }
 

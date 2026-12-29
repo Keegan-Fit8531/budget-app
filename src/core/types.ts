@@ -190,6 +190,15 @@ export interface SavingsGoal {
   bankMoves?: GoalBankMove[];
   /** The balance the bank connection last sent for it, and the day the bank had it as at. */
   bankBalance?: BalanceEntry;
+  /** Cash with the same provider that isn't in the fund yet (Kernel's wallet). Already in `balance`. */
+  wallet?: GoalWallet;
+}
+
+export interface GoalWallet extends BalanceEntry {
+  /** The bank connection's account it comes from (unset: typed in). */
+  from?: string;
+  /** Typed in: what the fund held then, so money moved from one to the other since is counted once. */
+  fund?: Cents;
 }
 
 export interface GoalBankMove {
@@ -341,7 +350,8 @@ export interface Budget {
    * with the day you answered: `move|item|date` (paid on another account's card, but no need to move
    * money back), `paid|item|date` (paid, though the bank doesn't show it), `day|item|19` / `amount|item|cents`
    * (a suggested change you've answered; said yes to, `was|<that key>|before|after` holds what the cost was, for Undo),
-   * `back|item|date|who` (their part of a shared bill sent: `engine/paidBack.ts` → `sentKey`).
+   * `back|item|date|who` (their part of a shared bill sent: `engine/paidBack.ts` → `sentKey`),
+   * `held|debt|date` with `unpaid`, `paid` or `extra` (whether another account's payment paid a held debt's).
    */
   billChecks?: Record<string, ISODate>;
   /** This month's insights: one per pay cycle, by its payday (see review.ts), newest first. */

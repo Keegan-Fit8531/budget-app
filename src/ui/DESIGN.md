@@ -11,7 +11,7 @@ is the + button, never a page button (an empty page may offer its own Add).
 
 ## A card (an account, a debt, a goal) — `Card.tsx` ✓
 1. `CardHead`: colour mark (`AccIcon`), name, one line under it (cut off when it's long: a type and a rate, not a sentence); on the right the `SyncPill`, then one `EditButton`.
-2. The card's own figure (`.acct-fig` > `.fig`), with "Allocated this pay" or the like on the right.
+2. The card's own figure (`.acct-fig` > `.fig`), with "Allocated this pay" or the like on the right, and a goal's ring on its left.
 3. `Tiles` of two to four `Tile`s: label, figure, a note under ~15 characters.
 4. One line per item (envelopes, a bar from `PartsBar.tsx`), plus anything that needs doing.
 5. `DetailsToggle`, then the Details: a few sentences explaining the figures, then the lists as
@@ -30,6 +30,12 @@ Every list is laid out like a bank statement, for what you open it to find:
 - `ListGroup` headings (a month, a day, a category) stay put while the rows scroll and say what they come to.
 - Over 50 rows it's a `MonthList`: a search box, and months that fold. Never "Show 10 more": it takes 30 taps to go back two months.
 - Changing how one is laid out keeps every row and the total: test that where it's sorted (`logic/costList.test.ts`, `logic/planList.test.ts`, `logic/costDates.test.ts`).
+
+## A graph — `Donut.tsx`, `PartsBar.tsx`, `chart.tsx`
+- In view as the page opens, never folded away: the owner looks at them.
+- What each colour is, is in words beside it (`.key`, or a `Dot` on its row). A line is named where it ends, with its amount.
+- A tap reads the share or the month under it, and it stays up until a tap elsewhere: on a phone nothing shows by pointing.
+- Start at what's there now and stop where nothing more changes. Red is only for the part under $0.
 
 ## A pop-up — `components.tsx`, `confirm.tsx` ✓
 `Modal` always. Buttons in `ModalFoot`: Delete or Remove on the left, then Cancel, then the main button. They stay on screen
@@ -60,7 +66,7 @@ typing is lost.
 ## Colour ✓
 - Petrol (`--brand`, `--band`) only for primary buttons, the sidebar and payday (the Planner's payday band); ochre (`--accent`) marks payday.
 - `--good` / `--bad` (`.pos` / `.neg`) only mean "fine" and "short".
-- An account's palette colour (`--pal-*`) is only a small mark beside its name, never a surface.
+- An account's palette colour (`--pal-*`) is only a small mark beside its name, or its share of a graph, never a surface.
 - Every colour has a dark value; check both themes (`npm run screenshot -- … --dark`).
 
 ## Size and touch ✓

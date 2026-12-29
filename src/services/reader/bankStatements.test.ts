@@ -12,16 +12,16 @@ describe('reading bank account statements', () => {
   it('a bank account statement comes back as the account’s transactions, not a card statement', () => {
     const reply = { candidates: [{ content: { parts: [{ text: JSON.stringify({
       kind: 'account', payslip: null, statement: null, afterpay: null, notes: null,
-      account: { name: 'Go', number: '06-0999-0123456-00', closingBalance: { amount: '46.67', label: 'Balance' }, closingDate: '2026-06-15', rows: [
+      account: { name: 'Go', number: '06-0999-0123456-00', closingBalance: { amount: '51.28', label: 'Balance' }, closingDate: '2026-06-15', rows: [
         { date: '2026-06-10', description: 'CREDIT TRANSFER', amount: '150.00', balance: '151.00' },
-        { date: '2026-06-15', description: 'FRESHCHOICE', amount: '-4.49', balance: null },
+        { date: '2026-06-15', description: 'FRESHCHOICE', amount: '-6.35', balance: null },
       ] },
     }) }] } }] };
     const ex = parseReply(reply, '2026-11-16');
     expect(ex.kind).toBe('transactions');
     expect(ex.transactions).toEqual({ rows: [
       { date: '2026-06-10', description: 'CREDIT TRANSFER', amount: 15000, balance: 15100 },
-      { date: '2026-06-15', description: 'FRESHCHOICE', amount: -449, balance: 4667 }, // the closing balance, on the last one
+      { date: '2026-06-15', description: 'FRESHCHOICE', amount: -635, balance: 5128 }, // the closing balance, on the last one
     ], ending: '3456-00', card: false, skipped: 0 });
   });
 
@@ -30,7 +30,7 @@ describe('reading bank account statements', () => {
     expect(r.rows.map((t) => t.date)).toEqual(['2025-12-20', '2026-01-05']);
     expect(r.skipped).toBe(1);
     // An opening balance listed as if it were money in is left out.
-    expect(fromStatementRows([{ date: '2025-12-11', description: 'Opening balance', amount: '35.50' }, { date: '2025-12-11', description: 'Balance brought forward from previous page', amount: '46.67' }], { today: '2026-11-16' }).rows).toEqual([]);
+    expect(fromStatementRows([{ date: '2025-12-11', description: 'Opening balance', amount: '38.20' }, { date: '2025-12-11', description: 'Balance brought forward from previous page', amount: '51.28' }], { today: '2026-11-16' }).rows).toEqual([]);
   });
 
   it('a long statement read a few pages at a time is put back together in order', () => {
@@ -76,9 +76,9 @@ describe('reading bank account statements', () => {
 
 describe('reading long bank statements quickly', () => {
   it('each transaction comes back as one line, split back into its parts', () => {
-    expect(splitRow('2026-06-10|Pizza Hut Ho|-8.49|342.51')).toEqual({ date: '2026-06-10', description: 'Pizza Hut Ho', amount: '-8.49', balance: '342.51' });
-    expect(splitRow('2026-06-10|Pizza Hut Ho|-8.49|')).toEqual({ date: '2026-06-10', description: 'Pizza Hut Ho', amount: '-8.49' });
-    expect(splitRow('2026-06-10|A | B Ltd|-8.49|342.51').description).toBe('A | B Ltd');
+    expect(splitRow('2026-06-12|Corner Cafe|-7.35|251.80')).toEqual({ date: '2026-06-12', description: 'Corner Cafe', amount: '-7.35', balance: '251.80' });
+    expect(splitRow('2026-06-12|Corner Cafe|-7.35|')).toEqual({ date: '2026-06-12', description: 'Corner Cafe', amount: '-7.35' });
+    expect(splitRow('2026-06-12|A | B Ltd|-7.35|251.80').description).toBe('A | B Ltd');
   });
 
   it('the running balance puts right a sign read the wrong way round, and counts what doesn’t add up', () => {

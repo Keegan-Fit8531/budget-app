@@ -33,7 +33,7 @@ describe('money spent from a put-aside account', () => {
   it('asks what a transfer out paid for, and finds the purchase it covered', () => {
     const b = carFund(
       [payday, tx('2026-11-23', -15000, `To: ${WEEKLY} Debit Transfer 2`)],
-      [tx('2026-11-24', -1499, 'Paypal *Coin'), tx('2026-11-24', -14262, 'NZ Transport Agency Card number: 4111')],
+      [tx('2026-11-24', -1640, 'Paypal *Coin'), tx('2026-11-24', -14262, 'NZ Transport Agency Card number: 4111')],
     );
     const [ask, ...rest] = unsortedAsideSpends(b, 'car', '2026-11-24');
     expect(rest).toEqual([]);

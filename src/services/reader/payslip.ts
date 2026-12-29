@@ -8,6 +8,7 @@ export interface Payslip {
   paye?: Cents;
   studentLoan?: Cents;
   kiwisaver?: Cents;
+  /** Your employer's, as printed. Saved, it's what's left after its tax, whichever figure that was (`employerIn`). */
   employerKiwisaver?: Cents;
 }
 

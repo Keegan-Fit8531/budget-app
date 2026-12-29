@@ -1,10 +1,11 @@
-import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { axisMoney, Crosshair, GridLines, niceMax, useWidth } from '../../ui/chart';
-import { AccIcon, Collapse, DetailsToggle, Modal, ModalFoot } from '../../ui/components';
+import { useMemo, useState } from 'react';
+import { axisMoney, axisSteps, axisY, ChartTip, columnPath, Crosshair, GridLines, labelled, useReading, useWidth } from '../../ui/chart';
+import { AccIcon, Dot, Modal, ModalFoot } from '../../ui/components';
+import { Donut } from '../../ui/Donut';
 import { useKept } from '../../ui/kept';
 import { useChanged } from '../../ui/unsaved';
 import { tone } from '../../core/colors';
-import { dateError, diffDays, fmtShort, fmtWhen, todayISO, addMonths, type ISODate } from '../../core/dates';
+import { dateError, fmtShort, fmtWhen, todayISO, addMonths, type ISODate } from '../../core/dates';
 import { kiwiHistory, kiwiMonths, kiwiPerPay, recordReading, type KiwiMonth } from './logic/kiwisaver';
 import { cash, centsToInput, parseMoney } from '../../core/money';
 import { useBudget } from '../../state/store';
@@ -16,8 +17,8 @@ import { NumberInput } from '../../ui/NumberInput';
 
 // ---------------------------------------------------------------------------------------------
 // KiwiSaver on the Savings page. It isn't sent anything on payday and you can't add to it or take
-// from it, so the card shows what it's worth, how it has done and what each fund holds; its Details
-// have its value over time, what's gone in, and the gain or loss between balances.
+// from it, so the card shows what it's worth, how it has done, what each fund holds, its value over
+// time and what's gone in each month.
 // ---------------------------------------------------------------------------------------------
 
 const day = (d: ISODate) => `${fmtShort(d)} ${d.slice(0, 4)}`;
@@ -25,14 +26,14 @@ const signed = (c: number, o?: { whole?: boolean }) => `${c < 0 ? '−' : '+'}${
 
 export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEdit: () => void; extra?: React.ReactNode }) {
   const { budget } = useBudget();
-  const [open, setOpen] = useKept('open', false);
   const points = useMemo(() => kiwiHistory(budget, goal), [budget, goal]);
   const months = useMemo(() => kiwiMonths(budget, goal), [budget, goal]);
   const last = points[points.length - 1];
   const first = points[0];
   const perPay = kiwiPerPay(budget);
   const acc = budget.accounts.find((a) => a.id === goal.accountId);
-  const total = last.funds.reduce((t, f) => t + f.value, 0);
+  const funds = last.funds.map((f) => ({ label: f.name.replace(/^Kernel\s+/, ''), value: f.value, color: f.color }));
+  const total = funds.reduce((t, f) => t + f.value, 0);
   const wentIn = last.putIn - first.balance;
 
   return (
@@ -41,9 +42,12 @@ export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEd
         sub={`${goal.note && !/bank connection/i.test(goal.note) ? `${goal.note} · ` : ''}Locked in until 65`}
         side={<>{extra}<EditButton label={`Edit ${goal.name}: add a balance, details`} onClick={onEdit} /></>} />
 
-      <div className="acct-fig">
-        <b className="fig">{cash(goal.balance)}</b>
-        <span className="xs muted note-line">As at {fmtWhen(goal.asOf, todayISO())}</span>
+      <div className="row nowrap gap-16">
+        {funds.length > 1 && <Donut slices={funds} big={String(funds.length)} small="funds" />}
+        <div className="acct-fig grow">
+          <b className="fig">{cash(goal.balance)}</b>
+          <span className="xs muted note-line">As at {fmtWhen(goal.asOf, todayISO())}</span>
+        </div>
       </div>
 
       <Tiles>
@@ -52,21 +56,17 @@ export function KiwiSaverCard({ goal, onEdit, extra }: { goal: SavingsGoal; onEd
         <Tile label="Each pay" value={perPay && perPay.total > 0 ? cash(perPay.total) : '—'} note={perPay && perPay.total > 0 ? 'you + employer' : 'from a payslip'} />
       </Tiles>
 
-      {last.funds.length > 0 && (
+      {funds.length > 0 && (
         <div className="list">
-          {last.funds.map((f) => (
-            <ListLine key={f.name} name={f.name.replace(/^Kernel\s+/, '')} note={total ? `${Math.round((f.value / total) * 100)}%` : undefined} amount={cash(f.value, { whole: true })} />
+          {funds.map((f) => (
+            <ListLine key={f.label} mark={funds.length > 1 && <Dot color={f.color} />} name={f.label} note={total ? `${Math.round((f.value / total) * 100)}%` : undefined} amount={cash(f.value, { whole: true })} />
           ))}
+          {last.fundsEstimated && <span className="xs muted">Shared out from the last balance that listed them.</span>}
         </div>
       )}
 
-      <DetailsToggle open={open} onChange={setOpen} />
-      <Collapse open={open} stacked>
-        <div className="acct-body sections">
-          {last.fundsEstimated && <p className="small muted">Each fund’s value is shared out from the last balance that listed them.</p>}
-          <KiwiChart goal={goal} months={months} color={tone(acc?.color)} />
-        </div>
-      </Collapse>
+      {months.length > 1 ? <KiwiChart goal={goal} all={months} color={tone(acc?.color)} />
+        : <p className="small muted">The chart shows once there are two balances. Upload a statement from your provider (Add → Upload a document), or add a balance with the edit button.</p>}
     </section>
   );
 }
@@ -135,127 +135,74 @@ const RANGES = [{ months: 12, label: '1 year' }, { months: 36, label: '3 years' 
 const monthYear = (d: ISODate) => `${fmtShort(d).replace(/^\d+\s/, '')} ${d.slice(0, 4)}`;
 
 /**
- * What it's worth month by month (each real balance a dot, the months between worked out from what
- * went in), what's gone in (dashed), and below, what went in each month. The gap between the two
- * lines is the returns.
+ * What it was worth at the end of each month, and what had gone in by then (dashed): the space between the two is the returns.
+ * Below, what went in each month.
  */
-function KiwiChart({ goal, months: all, color }: { goal: SavingsGoal; months: KiwiMonth[]; color: string }) {
-  const today = todayISO();
+function KiwiChart({ goal, all, color }: { goal: SavingsGoal; all: KiwiMonth[]; color: string }) {
   const [range, setRange] = useKept('range', 0);
-  const [hovered, setHover] = useState<number | null>(null);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
+  const since = range ? all.findIndex((m) => m.date >= addMonths(todayISO(), -range)) : 0;
+  const months = all.slice(Math.max(0, since - 1)), first = months[0], last = months[months.length - 1];
 
-  if (all.length < 2) {
-    return (
-      <p className="small muted">
-        The chart shows once there are two balances. Upload a statement from your provider (Add → Upload a document), or add a balance with the edit button.
-      </p>
-    );
-  }
-
-  const from = range ? addMonths(today, -range) : '';
-  const startI = from ? Math.max(0, all.findIndex((p) => p.date >= from) - 1) : 0;
-  const months = from && all.some((p) => p.date >= from) ? all.slice(startI) : all;
-
-  const padL = 56, padR = 64, topH = 200, barH = 64, gap = 64, axisH = 22;
-  const innerW = Math.max(120, width - padL - padR);
-  const t0 = months[0].date, span = Math.max(1, diffDays(t0, months[months.length - 1].date));
-  const x = (d: ISODate) => padL + (diffDays(t0, d) / span) * innerW;
-  const maxBal = niceMax(Math.max(...months.map((p) => Math.max(p.balance, p.putIn))));
-  const yB = (v: number) => 12 + (1 - v / maxBal) * (topH - 12);
-  const bars = months.slice(1);
+  const padL = 56, padR = 56, topH = 200, barTop = topH + 56, bottom = barTop + 64, H = bottom + 26;
+  const innerW = Math.max(120, width - padL - padR), step = innerW / (months.length - 1);
+  const x = (i: number) => padL + i * step, end = x(months.length - 1);
+  const [on, reading] = useReading(months.map((_, i) => x(i)));
+  const steps = axisSteps(0, Math.max(...months.map((m) => Math.max(m.balance, m.putIn)))), y = axisY(steps, 12, topH);
   // Scaled to the biggest month, so the bars fill their space.
-  const maxAdd = Math.max(100, ...bars.map((b) => b.added)) * 1.1;
-  const barTop = topH + gap;
-  const yA = (v: number) => barTop + barH - (v / maxAdd) * barH;
-  const H = barTop + barH + axisH;
-  const step = innerW / Math.max(1, months.length - 1);
+  const most = Math.max(100, ...months.slice(1).map((m) => m.added)), yBar = axisY([0, most], barTop, bottom);
 
-  const line = months.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${yB(p.balance).toFixed(1)}`).join('');
-  const area = `${line}L${x(months[months.length - 1].date).toFixed(1)},${yB(0)}L${padL},${yB(0)}Z`;
-  const putIn = months.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${yB(p.putIn).toFixed(1)}`).join('');
-  const last = months[months.length - 1];
-  const returns = last.balance - last.putIn - (months[0].balance - months[0].putIn);
-  const summary = `${goal.name} went from ${cash(months[0].balance, { whole: true })} in ${monthYear(months[0].date)} to ${cash(last.balance, { whole: true })}: ${cash(last.putIn - months[0].putIn, { whole: true })} went in, and ${returns < 0 ? `${cash(-returns, { whole: true })} was lost` : `${cash(returns, { whole: true })} came from returns`}.`;
-
-  function onMove(e: PointerEvent<SVGSVGElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const px = e.clientX - r.left;
-    let best = 0;
-    months.forEach((p, i) => { if (Math.abs(x(p.date) - px) < Math.abs(x(months[best].date) - px)) best = i; });
-    setHover(best);
-  }
-  function onKey(e: KeyboardEvent<SVGSVGElement>) {
-    if (e.key === 'ArrowRight') { setHover((h) => Math.min(months.length - 1, (h ?? -1) + 1)); e.preventDefault(); }
-    if (e.key === 'ArrowLeft') { setHover((h) => Math.max(0, (h ?? 1) - 1)); e.preventDefault(); }
-  }
-  const h = hovered !== null && hovered < months.length ? months[hovered] : null;
-  // One label a month at most, never closer than 64px (the last one always shows, the one before it gives way).
-  const labels = (() => {
-    const out: ISODate[] = [];
-    const pts = months.filter((p, i) => i === months.length - 1 || months[i + 1].date.slice(0, 7) !== p.date.slice(0, 7));
-    for (const p of pts) if (!out.length || x(p.date) - x(out[out.length - 1]) >= 64) out.push(p.date);
-    const lastDate = months[months.length - 1].date;
-    if (out[out.length - 1] !== lastDate) { if (x(lastDate) - x(out[out.length - 1]) < 64) out.pop(); out.push(lastDate); }
-    return out;
-  })();
-
+  const path = (of: (m: KiwiMonth) => number) => `M${months.map((m, i) => `${x(i).toFixed(1)},${y(of(m)).toFixed(1)}`).join('L')}`;
+  const line = path((m) => m.balance);
+  const above = y(last.putIn) - y(last.balance), apart = Math.max(0, 15 - Math.abs(above)) / 2 * (above < 0 ? -1 : 1);
+  const returns = last.balance - last.putIn - (first.balance - first.putIn), whole = { whole: true };
+  const summary = `${goal.name} went from ${cash(first.balance, whole)} in ${monthYear(first.date)} to ${cash(last.balance, whole)}: ${cash(last.putIn - first.putIn, whole)} went in, and ${returns < 0 ? `${cash(-returns, whole)} was lost` : `${cash(returns, whole)} came from returns`}.`;
+  const h = on === null ? undefined : months[on];
 
   return (
     <div className="stack gap-12">
       <div className="row wrap gap-8 between">
         <b className="h3">Value over time</b>
         <div className="seg" role="group" aria-label="How far back">
-          {RANGES.map((r) => <button key={r.label} aria-pressed={range === r.months} onClick={() => { setRange(r.months); setHover(null); }}>{r.label}</button>)}
+          {RANGES.map((r) => <button key={r.label} aria-pressed={range === r.months} onClick={() => setRange(r.months)}>{r.label}</button>)}
         </div>
       </div>
 
       <div ref={wrapRef} style={{ position: 'relative', width: '100%' }}>
-        <svg width={width} height={H} role="img" aria-label={`${summary} Use the left and right arrow keys to read each month.`}
-          tabIndex={0} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
-          style={{ display: 'block', touchAction: 'pan-y', outline: 'none' }}>
-          <GridLines at={[0, 0.25, 0.5, 0.75, 1]} max={maxBal} y={yB} left={padL} width={innerW} />
-          <path d={area} fill={color} opacity="0.14" />
-          <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" />
-          <path d={putIn} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="5 4" opacity="0.6" />
-          {/* The two lines named where they end, instead of a key. */}
-          <text x={x(last.date) + 8} y={yB(last.balance) + 4} fontSize="11" fontWeight="600" fill={color}>{axisMoney(last.balance)}</text>
-          <text x={x(last.date) + 8} y={yB(last.putIn) + 4} fontSize="11" fill="var(--muted)">put in</text>
+        <svg {...reading} width={width} height={H} aria-label={`${summary} Use the left and right arrow keys to read each month.`}>
+          <GridLines at={steps} y={y} left={padL} width={innerW} />
+          <path d={`${line}V${topH}H${padL}Z`} fill={color} opacity="0.1" />
+          <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={path((m) => m.putIn)} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeDasharray="5 4" opacity="0.6" />
+          {/* The two lines named where they end, instead of a key: pushed apart when they end together. */}
+          <text x={end + 8} y={y(last.balance) - apart + 4} className="small strong">{axisMoney(last.balance)}</text>
+          <text x={end + 8} y={y(last.putIn) + apart + 4} className="xs muted">put in</text>
 
-          <line x1={0} x2={width} y1={topH + axisH + 8} y2={topH + axisH + 8} stroke="var(--line)" strokeWidth="1" />
-          <text x={0} y={barTop - 12} fontSize="13" fontWeight="600" fill="var(--ink)">Went in each month</text>
-          <line x1={padL} x2={padL + innerW} y1={barTop + barH} y2={barTop + barH} stroke="var(--line)" strokeWidth="1" />
-          <text x={padL - 8} y={yA(maxAdd / 1.1) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{axisMoney(maxAdd / 1.1)}</text>
-          <line x1={padL} x2={padL + innerW} y1={yA(maxAdd / 1.1)} y2={yA(maxAdd / 1.1)} stroke="var(--line)" strokeWidth="1" strokeDasharray="2 3" />
-          {bars.map((b) => {
-            const w = Math.max(2, Math.min(18, step * 0.6));
-            const bh = Math.max(b.added > 0 ? 1 : 0, barTop + barH - yA(b.added));
-            const active = h?.date === b.date;
-            return <rect key={`a${b.date}`} x={x(b.date) - w / 2} y={barTop + barH - bh} width={w} height={bh} rx={Math.min(3, w / 2)}
-              fill={color} opacity={h && !active ? 0.35 : 0.85} />;
-          })}
+          <text x={0} y={barTop - 14} className="small strong">Went in each month</text>
+          <GridLines at={[0, most]} y={yBar} left={padL} width={innerW} />
+          {months.map((m, i) => i > 0 && m.added > 0 && (
+            <path key={m.date} fill={color} opacity={h && h !== m ? 0.35 : 0.7} d={columnPath(x(i), Math.max(2, Math.min(24, step * 0.55)), Math.min(bottom - 1, yBar(m.added)), bottom)} />
+          ))}
 
-          {labels.map((d, i) => [topH + 16, H - 6].map((y) => (
-            <text key={`${d}${y}`} x={x(d)} y={y} textAnchor={i === 0 ? 'start' : 'middle'} fontSize="11" fill="var(--muted)">
-              {fmtShort(d).replace(/^\d+\s/, '')} {d.slice(2, 4)}
-            </text>
-          )))}
+          {labelled(months.length, step, 46).map((i) => (
+            <text key={i} x={x(i)} y={H - 6} textAnchor="middle" className="xs muted">{monthYear(months[i].date).replace(' 20', ' ')}</text>
+          ))}
           {h && (
             <g>
-              <Crosshair x={x(h.date)} parts={[[6, topH], [barTop, barTop + barH]]} />
-              <circle cx={x(h.date)} cy={yB(h.balance)} r="4.5" fill="var(--card)" stroke="var(--ink)" strokeWidth="2" />
+              <Crosshair x={x(on!)} parts={[[6, topH], [barTop, bottom]]} />
+              <circle cx={x(on!)} cy={y(h.balance)} r="4.5" fill="var(--card)" stroke={color} strokeWidth="2" />
             </g>
           )}
         </svg>
 
         {h && (
-          <div role="status" className="pop-card" style={{ position: 'absolute', top: 8, left: Math.min(Math.max(0, x(h.date) + 12), width - 220), width: 208 }}>
+          <ChartTip x={x(on!)} width={width}>
             <span className="muted">{h.actual ? day(h.date) : `End of ${monthYear(h.date)}`}</span>
             <span className="row gap-8"><b>{cash(h.balance, { whole: true })}</b><span className="muted">{h.actual ? 'balance' : 'about'}</span></span>
             <span className="row gap-8"><span className="grow muted">Went in that month</span><span>{cash(h.added, { whole: true })}</span></span>
             <span className="row gap-8"><span className="grow muted">Went in, all told</span><span>{cash(h.putIn, { whole: true })}</span></span>
             <span className="row gap-8"><span className="grow muted">Returns</span><span className={h.balance - h.putIn < 0 ? 'neg' : 'pos'}>{signed(h.balance - h.putIn, { whole: true })}</span></span>
-          </div>
+          </ChartTip>
         )}
       </div>
     </div>
