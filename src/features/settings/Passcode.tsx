@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Section } from '../../ui/components';
-import { askConfirm } from '../../ui/confirm';
-import { passcodeError, scramblePasscode } from '../../core/passcode';
+import { passcodeError, passcodeMatches, scramblePasscode } from '../../core/passcode';
 import { forgetLock, isRemembered, rememberBrowser } from '../../state/lock';
 import { useBudget } from '../../state/store';
 
@@ -10,6 +9,9 @@ export function Passcode() {
   const { budget, update } = useBudget();
   const saved = budget.settings.passcode;
   const [changing, setChanging] = useState(false);
+  // Changing or turning off the passcode asks for the current one first, so someone with your unlocked
+  // phone (a remembered browser opens without it) can't quietly remove or replace the lock.
+  const [verifyFor, setVerifyFor] = useState<null | 'change' | 'off'>(null);
   const [, redraw] = useState(0);
   const remembered = !!saved && isRemembered(saved);
 
@@ -19,8 +21,7 @@ export function Passcode() {
     update((b) => { b.settings.passcode = next; return b; });
     setChanging(false);
   }
-  async function turnOff() {
-    if (!await askConfirm({ title: 'Turn the passcode off?', text: 'Every browser will open without it.', yes: 'Turn off', danger: true })) return;
+  function turnOff() {
     forgetLock();
     update((b) => { delete b.settings.passcode; return b; });
   }
@@ -30,6 +31,11 @@ export function Passcode() {
       {!saved || changing ? (
         <PasscodeForm changing={!!saved} onSave={(code, remember) => save(code, saved ? remembered : remember)}
           onCancel={saved ? () => setChanging(false) : undefined} />
+      ) : verifyFor ? (
+        <VerifyCurrent saved={saved} action={verifyFor === 'off' ? 'Turn off' : 'Continue'}
+          note={verifyFor === 'off' ? 'Enter your passcode to turn it off. Every browser will then open without it.' : 'Enter your current passcode to change it.'}
+          onOk={() => { const f = verifyFor; setVerifyFor(null); if (f === 'change') setChanging(true); else turnOff(); }}
+          onCancel={() => setVerifyFor(null)} />
       ) : (
         <>
           <p className="small">This browser {remembered ? 'is remembered: it opens without asking.' : 'asks for it each time the app opens.'}</p>
@@ -37,12 +43,46 @@ export function Passcode() {
             <button className="btn small" onClick={() => { rememberBrowser(!remembered, saved); redraw((n) => n + 1); }}>
               {remembered ? 'Forget this browser' : 'Remember this browser'}
             </button>
-            <button className="btn small" onClick={() => setChanging(true)}>Change passcode</button>
-            <button className="btn small danger" onClick={turnOff}>Turn off</button>
+            <button className="btn small" onClick={() => setVerifyFor('change')}>Change passcode</button>
+            <button className="btn small danger" onClick={() => setVerifyFor('off')}>Turn off</button>
           </div>
         </>
       )}
     </Section>
+  );
+}
+
+/** Ask for the current passcode before a change that would weaken the lock (change it, or turn it off). */
+function VerifyCurrent({ saved, action, note, onOk, onCancel }: {
+  saved: string; action: string; note: string; onOk: () => void; onCancel: () => void;
+}) {
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [checking, setChecking] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setChecking(true);
+    try {
+      if (await passcodeMatches(code, saved)) { onOk(); return; }
+      setErr('That’s not the passcode.');
+    } catch {
+      setErr('This browser can’t check a passcode on this address.');
+    }
+    setCode(''); setChecking(false);
+  }
+  return (
+    <form className="stack gap-12" onSubmit={submit}>
+      <p className="small muted">{note}</p>
+      <label className="field">Current passcode
+        <input type="password" inputMode="numeric" autoComplete="current-password" autoFocus value={code}
+          aria-invalid={err ? true : undefined} onChange={(e) => { setCode(e.target.value); setErr(''); }} />
+        {err && <span className="error small" role="alert">{err}</span>}
+      </label>
+      <div className="row gap-8">
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <button className="btn primary" disabled={!code || checking}>{checking ? 'Checking\u2026' : action}</button>
+      </div>
+    </form>
   );
 }
 

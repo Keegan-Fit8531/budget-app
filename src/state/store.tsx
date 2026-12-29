@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { freezePaySplitFrom, morningFlag, paySplitLocked } from '../engine/balances/freeze';
-import { joinRepo, leaveRepo, planSync, pullBudget, pushBudget, readSyncBase, readSyncConfig, SyncError, takePairingFromUrl, writeSyncBase, type SyncConfig } from '../services/sync/sync';
+import { joinRepo, leaveRepo, pairingOffer, planSync, pullBudget, pushBudget, readSyncBase, readSyncConfig, SyncError, takePairingFromUrl, writeSyncBase, type SyncConfig } from '../services/sync/sync';
 import { todayISO } from '../core/dates';
 import { periodContaining } from '../engine/periods';
 import { autoBalance } from '../engine/rebalance';
@@ -125,8 +125,9 @@ export const stamp = (b: Budget, from = b, by?: How): Budget => {
 };
 const newer = (a: Budget, b: Budget) => (a.updatedAt ?? '') > (b.updatedAt ?? '');
 
-// Opened from a "connect this device" QR code? Save that connection before anything else runs.
-const pairing = takePairingFromUrl();
+// Opened from a "connect this device" link? Hold it and clean the address; it's shown in Settings to
+// confirm (SyncCard) and never applied on its own, so a stranger's link can't repoint the app or push the budget.
+takePairingFromUrl();
 
 export function BudgetProvider({ children }: { children: ReactNode }) {
   const [opened] = useState(load);
@@ -140,11 +141,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     return next;
   }, []);
   const [clash, setClash] = useState<Store['clash']>(null);
-  const [sync, setSync] = useState<SyncStatus>(() => pairing && !pairing.ok
-    ? { state: 'error', message: pairing.reason }
-    : readSyncConfig() ? { state: 'syncing' } : { state: 'off' });
-  // A device connected to the repo for the first time takes the budget from it (what it had is kept in Saved copies).
-  const preferRemote = useRef(!!pairing?.ok && pairing.fresh);
+  const [sync, setSync] = useState<SyncStatus>(() => {
+    const offer = pairingOffer();
+    return offer && !offer.ok ? { state: 'error', message: offer.reason }
+      : readSyncConfig() ? { state: 'syncing' } : { state: 'off' };
+  });
+  // A device connecting to a repo for the first time takes the budget from it (what it had is kept in Saved
+  // copies). Set true by `connectSync` on a confirmed connect; a connect link alone never sets it.
+  const preferRemote = useRef(false);
   // The repo file's version and the change last saved there, so only real changes are sent.
   const sha = useRef<string | undefined>(undefined);
   const savedAt = useRef<string | undefined>(undefined);

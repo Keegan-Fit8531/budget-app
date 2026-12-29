@@ -162,9 +162,10 @@ export async function pushBudget(c: SyncConfig, budget: Budget, sha?: string): P
 
 // ---------------------------------------------------------------------------------------------
 // Connect another device by QR code: a link to this app carrying the repo and token after the #.
-// The part after # is never sent to any server; the app reads it, saves it, and removes it from the
-// address and history straight away. The app refuses a link over 10 minutes old, but the token in it
-// doesn't expire (base64, not encrypted): SyncCard says so beside the code.
+// The part after # is never sent to any server; the app reads it, takes it out of the address, and holds
+// it to confirm in Settings — nothing is saved and no budget is sent until you press Connect, so opening
+// someone else's link can't repoint your app on its own. The app refuses a link over 10 minutes old, but
+// the token in it doesn't expire (base64, not encrypted): SyncCard says so beside the code.
 // ---------------------------------------------------------------------------------------------
 
 const PAIR_PREFIX = '#/connect/';
@@ -182,29 +183,59 @@ export function pairingLink(c: SyncConfig, now = Date.now(), aiKey?: string, ban
   return `${location.origin}${location.pathname}${PAIR_PREFIX}${payload}`;
 }
 
-/** `fresh`: the repo is new to this browser (`joinRepo`). */
-export type PairingResult = { ok: true; config: SyncConfig; fresh: boolean; aiKey?: boolean } | { ok: false; reason: string } | null;
+/** A connect link waiting to be confirmed in Settings: the repo and token, and any keys it also carried. */
+export interface PairingOffer { config: SyncConfig; aiKey?: string; bankKey?: string }
+export type PairingResult = { ok: true; offer: PairingOffer } | { ok: false; reason: string } | null;
 
-/**
- * If the app was opened from a connect link: save the connection for this browser and take the link out
- * of the address bar and history. Null when it wasn't opened from one.
- */
-export function takePairingFromUrl(now = Date.now()): PairingResult {
-  if (!location.hash.startsWith(PAIR_PREFIX)) return null;
-  const payload = location.hash.slice(PAIR_PREFIX.length);
-  history.replaceState(null, '', `${location.pathname}#/settings`);
+/** Fired when a connect link is read (opened from, or pasted while open), so SyncCard shows it to confirm. */
+export const PAIR_LINK = 'paydays:pair-link';
+
+// A connect link that was opened but not yet confirmed. Held here (never saved) until you press Connect in
+// Settings, so opening someone else's link can't repoint your app or send your budget anywhere on its own.
+let offered: PairingResult = null;
+
+function readPairing(payload: string, now: number): PairingResult {
   try {
     const d = JSON.parse(unb64url(payload)) as { r: string; p?: string; t: string; e: number; a?: string; k?: string };
     if (!d.r || !d.t) return { ok: false, reason: 'That QR code isn’t a connect code.' };
     if (now > d.e) return { ok: false, reason: 'That QR code has expired. Show a new one on your other device.' };
-    const config = { repo: d.r, path: d.p || 'budget.json', token: d.t };
-    const fresh = joinRepo(config);
-    // The Google key for reading documents, if it came too (the model chosen on this device is kept).
-    if (typeof d.a === 'string' && d.a.trim()) writeReaderConfig({ provider: 'gemini', key: d.a.trim(), model: readReaderConfig()?.model });
-    // The bank connection's passphrase, if it came too.
-    if (typeof d.k === 'string' && d.k.trim()) writeBankConfig({ ...(readBankConfig() ?? {}), url: BANK_URL, key: d.k.trim() });
-    return { ok: true, config, fresh, aiKey: !!d.a };
+    return {
+      ok: true,
+      offer: {
+        config: { repo: d.r, path: d.p || 'budget.json', token: d.t },
+        aiKey: typeof d.a === 'string' && d.a.trim() ? d.a.trim() : undefined,
+        bankKey: typeof d.k === 'string' && d.k.trim() ? d.k.trim() : undefined,
+      },
+    };
   } catch {
     return { ok: false, reason: 'That QR code couldn’t be read.' };
   }
+}
+
+/**
+ * If the app was opened from (or a connect link was pasted into) the address bar: hold it to confirm in
+ * Settings, and take it out of the address and history. Nothing is saved and no budget is sent until you
+ * press Connect (`state/store.tsx` → `connectSync`, then `applyPairingKeys`): a link alone can't connect you.
+ */
+export function takePairingFromUrl(now = Date.now()): void {
+  if (!location.hash.startsWith(PAIR_PREFIX)) return;
+  const payload = location.hash.slice(PAIR_PREFIX.length);
+  history.replaceState(null, '', `${location.pathname}#/settings`);
+  offered = readPairing(payload, now);
+  window.dispatchEvent(new Event('hashchange'));
+  window.dispatchEvent(new Event(PAIR_LINK));
+}
+
+/** The connect link waiting to be confirmed, or null. A bad or expired one is `{ ok: false }` with a reason. */
+export const pairingOffer = (): PairingResult => offered;
+/** Drop the waiting connect link (once confirmed, or dismissed). */
+export const clearPairingOffer = (): void => { offered = null; };
+
+/**
+ * Save the Google key and bank passphrase a confirmed connect link carried (the repo and token go through
+ * `connectSync`, which checks them first). The model chosen on this device is kept.
+ */
+export function applyPairingKeys(offer: PairingOffer): void {
+  if (offer.aiKey) writeReaderConfig({ provider: 'gemini', key: offer.aiKey, model: readReaderConfig()?.model });
+  if (offer.bankKey) writeBankConfig({ ...(readBankConfig() ?? {}), url: BANK_URL, key: offer.bankKey });
 }

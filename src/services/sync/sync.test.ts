@@ -73,62 +73,80 @@ describe('connect another device by QR code', () => {
     const replaceState = vi.fn((_: unknown, __: string, url: string) => { loc.hash = url.slice(url.indexOf('#')); });
     vi.stubGlobal('location', loc);
     vi.stubGlobal('history', { replaceState });
+    vi.stubGlobal('window', { dispatchEvent: () => {} });
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
     return { loc, replaceState };
   }
-  it('the link connects the other device and is cleared from the address straight away', async () => {
-    const { pairingLink, takePairingFromUrl, readSyncConfig } = await import('./sync');
+  it('a link is held to confirm and cleared from the address, but connects nothing on its own', async () => {
+    const { pairingLink, takePairingFromUrl, pairingOffer, readSyncConfig } = await import('./sync');
     stubBrowser();
     const link = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 1_000);
     expect(link.startsWith('https://me.github.io/budget-app/#/connect/')).toBe(true);
     expect(link).not.toContain('secret'); // encoded, not readable at a glance
     const b = stubBrowser(link.slice(link.indexOf('#')));
-    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true, config: { repo: 'me/budget-data', token: 'secret' } });
+    takePairingFromUrl(2_000);
+    expect(pairingOffer()).toMatchObject({ ok: true, offer: { config: { repo: 'me/budget-data', token: 'secret' } } });
     expect(b.loc.hash).toBe('#/settings');
-    expect(readSyncConfig()).toMatchObject({ repo: 'me/budget-data', token: 'secret' });
+    // The crux: opening the link saves no repo or token. That happens only when you press Connect in Settings.
+    expect(readSyncConfig()).toBeNull();
   });
-  it('can carry the bank connection passphrase too', async () => {
-    const { pairingLink, takePairingFromUrl } = await import('./sync');
+  it('a bank passphrase it carries is saved only when the link is applied', async () => {
+    const { pairingLink, takePairingFromUrl, pairingOffer, applyPairingKeys } = await import('./sync');
     const { readBankConfig } = await import('../bank/bankConfig');
     stubBrowser();
     const link = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 1_000, undefined, 'four random words here');
     expect(link).not.toContain('four random');
     stubBrowser(link.slice(link.indexOf('#')));
-    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true });
+    takePairingFromUrl(2_000);
+    const o = pairingOffer();
+    expect(o).toMatchObject({ ok: true });
+    expect(readBankConfig()).toBeNull(); // held, not saved
+    if (o?.ok) applyPairingKeys(o.offer);
     expect(readBankConfig()).toMatchObject({ key: 'four random words here' });
   });
   it('an old code (over 10 minutes) is refused and saves nothing', async () => {
-    const { pairingLink, takePairingFromUrl, readSyncConfig } = await import('./sync');
+    const { pairingLink, takePairingFromUrl, pairingOffer, readSyncConfig } = await import('./sync');
     stubBrowser();
     const link = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 0);
     stubBrowser(link.slice(link.indexOf('#')));
-    expect(takePairingFromUrl(11 * 60_000)).toMatchObject({ ok: false });
+    takePairingFromUrl(11 * 60_000);
+    expect(pairingOffer()).toMatchObject({ ok: false });
     expect(readSyncConfig()).toBeNull();
   });
-  it('can carry the Google key for reading documents; without it, the key on this device is left alone', async () => {
-    const { pairingLink, takePairingFromUrl } = await import('./sync');
+  it('can carry the Google key, applied only on confirm; without it, the key on this device is left alone', async () => {
+    const { pairingLink, takePairingFromUrl, pairingOffer, applyPairingKeys } = await import('./sync');
     const { readReaderConfig, writeReaderConfig } = await import('../reader/config');
     stubBrowser();
     const withKey = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 1_000, 'AIza-test-key');
     expect(withKey).not.toContain('AIza');
     stubBrowser(withKey.slice(withKey.indexOf('#')));
-    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true, aiKey: true });
+    takePairingFromUrl(2_000);
+    const o1 = pairingOffer();
+    expect(o1).toMatchObject({ ok: true, offer: { aiKey: 'AIza-test-key' } });
+    expect(readReaderConfig()).toBeNull(); // held, not saved
+    if (o1?.ok) applyPairingKeys(o1.offer);
     expect(readReaderConfig()).toMatchObject({ key: 'AIza-test-key' });
-    // A link without the key (or from an older version of the app) still connects, and keeps the key already here.
+    // A link without the key keeps the key already on this device when applied.
     const without = pairingLink({ repo: 'me/budget-data', path: 'budget.json', token: 'secret' }, 1_000);
     stubBrowser(without.slice(without.indexOf('#')));
     writeReaderConfig({ provider: 'gemini', key: 'already-here' });
-    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true, aiKey: false });
+    takePairingFromUrl(2_000);
+    const o2 = pairingOffer();
+    expect(o2).toMatchObject({ ok: true });
+    if (o2?.ok) { expect(o2.offer.aiKey).toBeUndefined(); applyPairingKeys(o2.offer); }
     expect(readReaderConfig()).toMatchObject({ key: 'already-here' });
     // An old-style link, made before the key field existed.
     const old = `#/connect/${btoa(JSON.stringify({ r: 'me/budget-data', p: 'budget.json', t: 'secret', e: 5_000 })).replace(/=+$/, '')}`;
     stubBrowser(old);
-    expect(takePairingFromUrl(2_000)).toMatchObject({ ok: true, config: { token: 'secret' } });
+    takePairingFromUrl(2_000);
+    expect(pairingOffer()).toMatchObject({ ok: true, offer: { config: { token: 'secret' } } });
   });
   it('a normal address is left alone', async () => {
-    const { takePairingFromUrl } = await import('./sync');
+    const { takePairingFromUrl, pairingOffer, clearPairingOffer } = await import('./sync');
+    clearPairingOffer();
     const b = stubBrowser('#/planner');
-    expect(takePairingFromUrl()).toBeNull();
+    takePairingFromUrl();
+    expect(pairingOffer()).toBeNull();
     expect(b.replaceState).not.toHaveBeenCalled();
   });
 });

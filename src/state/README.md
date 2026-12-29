@@ -18,7 +18,7 @@ Where the budget lives while the app runs, and the little shared state pages nee
 - React can run a change after `update()` has returned: when you need what it did (what a sync added), `await updateAndGet(update, fn)`. A variable set inside `update` read empty on the next line, and a new card's history was never fetched.
 - `update` runs `autoBalance` every time, so a change to what's saved can change what payday sends in the next 12 pays. That's intended.
 - `src/personal/migrate.ts` (git-ignored, owner's computer only) is picked up here with `import.meta.glob` and run on load.
-- A connect link (QR code from Settings → Sync) is read before anything else runs (`takePairingFromUrl`).
+- A connect link (QR code from Settings → Sync) is read before anything else runs (`takePairingFromUrl`), but only *held*: it connects nothing until you confirm it in `SyncCard`, so a stranger's link can't repoint the app (`services/sync/README.md`).
 - A save from another tab is taken in when it's newer (the `storage` event), or the older tab's next change saves over it.
 - What a load repaired (`loadNotes`), a save the browser refused (`saveFailed`: storage full, so changes aren't kept), a sync error and a clash between browsers (`clash`, `dismissClash`) show in `app/Notices.tsx` and stay until dealt with: a toast would be gone before it was read.
 - A budget that can't all be read on opening is kept as it was saved (`UNREADABLE_PREFIX`, downloadable in Settings → Your data) before the repaired one replaces it.
