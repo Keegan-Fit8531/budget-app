@@ -1,7 +1,8 @@
 import { addDays, fmtShort, type ISODate } from '../../../core/dates';
 import { cash } from '../../../core/money';
-import { ONE_OFF_WAIT, bankFed, nameMatch, sameAmount } from '../../../engine/billMatch';
-import type { Budget, Item } from '../../../core/types';
+import { ONE_OFF_WAIT, bankFed, matchBills, nameMatch } from '../../../engine/billMatch';
+import { txnsIn } from '../../../engine/envelopeMatch';
+import type { Budget, Cents, Item, Txn } from '../../../core/types';
 import type { RawCharge } from '../types';
 import { fig, toCents, validDate } from './figures';
 import { issueList, type Draft, type DraftCharge, type Review } from './draft';
@@ -36,6 +37,25 @@ export function chargeDraft(c: RawCharge | undefined, b: Budget, makeId: () => s
 /** How an order's one-off cost is marked, so reading the order again updates it rather than adding it twice. */
 export const orderNote = (orderId: string): string => `Order ${orderId}`;
 
+/**
+ * The payment the bank shows for this order, if it's come out: named for it, the same to the cent (a shop charges the total it
+ * printed, and its prices can be cents apart: an app order for $19.49, iCloud for $19.99) and not another cost's. A one-off
+ * cost of the same amount is another's only when both have an order ID: without one it can be this order, read before.
+ */
+function alreadyOut(b: Budget, name: string, total: Cents, orderId: string, since: ISODate, today: ISODate): { paid: Txn; account: string } | undefined {
+  const banks = b.accounts.filter((a) => a.kind === 'bank');
+  const others = new Set(b.items.filter((i) => i.frequency !== 'once'
+    || (orderId && i.note?.startsWith(orderNote('')) && i.note !== orderNote(orderId))).map((i) => i.id));
+  // Costs from well before (an order can come out weeks late) to just after today (a bill can be taken a few days early).
+  const taken = new Set(banks.flatMap((a) => matchBills(b, a.id, addDays(since, -ONE_OFF_WAIT), addDays(today, 4), today))
+    .filter((m) => m.outflow.amount === total && others.has(m.outflow.itemId ?? '')).map((m) => m.txn));
+  for (const a of banks) {
+    const paid = txnsIn(b, a.id, since, today).find((t) => -t.amount === total && nameMatch(name, t) > 0 && !taken.has(t));
+    if (paid) return { paid, account: a.name };
+  }
+  return undefined;
+}
+
 export function reviewCharge(d: Draft, b: Budget, today: ISODate): Review {
   const c = d.charge;
   const { issues, block, note, blocked } = issueList();
@@ -56,14 +76,11 @@ export function reviewCharge(d: Draft, b: Budget, today: ISODate): Review {
   if (!acc) block('Choose the account it comes out of.');
   if (blocked() || !acc) return done();
 
-  // Already out: a payment named for it, of about its total, since its last purchase.
+  // Already out, since its last purchase.
   const dates = c.items.map((x) => validDate(x.date)).filter((x): x is ISODate => !!x).sort();
   const since = dates[dates.length - 1] ?? addDays(today, -14);
-  for (const a of b.accounts.filter((x) => x.kind === 'bank')) {
-    const paid = [...(b.accountTransactions?.[a.id] ?? []), ...(b.pendingTransactions?.[a.id] ?? [])]
-      .find((t) => t.date >= since && t.amount < 0 && sameAmount(-t.amount, total) && nameMatch(name, t) > 0);
-    if (paid) { block(`It’s already come out: ${a.name} shows ${cash(-paid.amount)} to ${name} on ${fmtShort(paid.date)}.`); return done(); }
-  }
+  const out = alreadyOut(b, name, total, c.orderId, since, today);
+  if (out) { block(`It’s already come out: ${out.account} shows ${cash(total)} to ${name} on ${fmtShort(out.paid.date)}.`); return done(); }
 
   // Read before: the same order (by its ID), or the same cost still waiting.
   const mine = b.items.filter((i) => i.frequency === 'once' && i.start >= addDays(today, -ONE_OFF_WAIT));
@@ -76,7 +93,7 @@ export function reviewCharge(d: Draft, b: Budget, today: ISODate): Review {
   if (!bankFed(b, acc.id)) note(`${acc.name} isn’t linked to the bank, so the app can’t see when it comes out: it counts as paid after today.`);
 
   const item: Item = {
-    id: was?.id ?? c.newId, name, amount: total, frequency: 'once', start: was?.start ?? today, accountId: acc.id,
+    id: was?.id ?? c.newId, name, amount: total, frequency: 'once', start: was?.start ?? today, accountId: acc.id, onOrder: true,
     ...(c.orderId ? { note: orderNote(c.orderId) } : {}),
   };
   return { proposal: { kind: 'charge', item, ...(was ? { replaces: was.id } : {}) }, issues, ignored: [] };

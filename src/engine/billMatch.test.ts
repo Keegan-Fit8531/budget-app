@@ -71,6 +71,26 @@ describe('matching bills to the bank', () => {
     expect(billTracker(structuredClone(b), 'bills', '2026-11-22').rows.find((r) => r.name === 'Canva')!.status).toBe('paid');
   });
 
+  describe('two costs one payment could be for (iCloud $19.99, and a one-off Apple order)', () => {
+    const apple = (date: string, amount: number) => out(date, amount, 'Apple.Com/Bi Card number: 4111');
+    const paidOn = (oneOff: object, txns: ReturnType<typeof apple>[]) =>
+      matchBills(bills([{ name: 'iCloud storage', amount: 1999, start: '2026-01-20' }, { name: 'Apple', frequency: 'once', ...oneOff }], { bills: txns }), 'bills', '2026-11-19', '2026-12-18', '2026-11-24')
+        .map((m) => [m.outflow.name, m.txn?.date]);
+
+    it('it pays the one it’s to the cent, not the one with the closer name', () => {
+      expect(paidOn({ amount: 1949, start: '2026-11-20' }, [apple('2026-11-20', 1999)])).toEqual(expect.arrayContaining([['iCloud storage', '2026-11-20'], ['Apple', undefined]]));
+      // The same amount: the one that was due, not a one-off dated after it came out.
+      expect(paidOn({ amount: 1999, start: '2026-11-22' }, [apple('2026-11-20', 1999)])).toEqual(expect.arrayContaining([['iCloud storage', '2026-11-20'], ['Apple', undefined]]));
+    });
+
+    it('a one-off paid a day or two early is paid; an order only when it’s to the cent, as it was still to come on its date', () => {
+      const early = [apple('2026-11-20', 1999), apple('2026-11-21', 5000)];
+      expect(paidOn({ amount: 5200, start: '2026-11-22' }, early)).toContainEqual(['Apple', '2026-11-21']);
+      expect(paidOn({ amount: 5200, start: '2026-11-22', onOrder: true }, early)).toContainEqual(['Apple', undefined]);
+      expect(paidOn({ amount: 5000, start: '2026-11-22', onOrder: true }, early)).toContainEqual(['Apple', '2026-11-21']);
+    });
+  });
+
   describe('one payment for several weeks of a cost', () => {
     // $25 every Monday: 23 Nov, 30 Nov, 7 Dec and 14 Dec this pay (19 Nov – 17 Dec).
     const kindy = { name: 'Kindergarten', amount: 2500, frequency: 'weekly' as const, start: '2026-01-05' };

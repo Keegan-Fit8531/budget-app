@@ -55,6 +55,50 @@ describe('reading documents: an order still to come out (an Apple order)', () =>
     expect(blocks(b, order())).toMatch(/already come out: Misc bills shows \$15\.97 to Apple on 9 Dec/);
   });
 
+  describe('another Apple payment near its amount (iCloud, $15.99, came out two days ago)', () => {
+    const icloud = { name: 'iCloud storage', amount: 1599, start: '2026-01-08' };
+    const withICloud = (due = icloud.start) => billsBudget([{ ...icloud, start: due }], { bills: [apple('2026-12-08', 1599)] }, 50000, TODAY);
+    /** A Pending list from Purchase History: no order ID, and no dates on it. */
+    const pending = (total: string): Extraction => ({ kind: 'charge', charge: { payee: 'Apple', total: { amount: total, label: 'Total' }, items: [{ description: 'Puzzle Pack', amount: { amount: total } }] } });
+    const rows = (b: ReturnType<typeof budget>) => Object.fromEntries(billTracker(structuredClone(b), 'bills', TODAY).rows.map((x) => [x.name, x.status]));
+
+    it('isn’t taken for the order, whether its amount is cents away or the same', () => {
+      for (const total of ['15.97', '15.99']) {
+        const b = withICloud();
+        upload(b, pending(total), TODAY);
+        expect(rows(b)).toMatchObject({ 'iCloud storage': 'paid', Apple: 'today' });
+      }
+    });
+
+    it('nor when the order’s last purchase is after iCloud was due', () => {
+      expect(blocks(withICloud('2026-01-05'), order([['Puzzle Pack', '15.99', '2026-12-08']], '15.99'))).toBe('');
+    });
+
+    it('then the order’s own payment is the one that pays it', () => {
+      const b = withICloud();
+      upload(b, pending('15.97'), TODAY);
+      b.accountTransactions!.bills.push(apple('2026-12-11', 1597));
+      const t = billTracker(structuredClone(b), 'bills', '2026-12-11');
+      expect(t.rows.filter((x) => x.status === 'paid').map((x) => [x.name, x.match?.txn?.date])).toEqual(expect.arrayContaining([['iCloud storage', '2026-12-08'], ['Apple', '2026-12-11']]));
+    });
+
+    it('an Apple payment from before it that’s no cost’s (an order never added) isn’t it either', () => {
+      const b = billsBudget([], { bills: [apple('2026-12-08', 1549)] }, 50000, TODAY);
+      upload(b, pending('15.97'), TODAY);
+      expect(rows(b)).toMatchObject({ Apple: 'today' });
+    });
+
+    it('another order of the same amount that came out isn’t it, by its order ID', () => {
+      const b = budget();
+      upload(b, order(), '2026-12-08');
+      b.accountTransactions!.bills.push(apple('2026-12-09', 1597));
+      expect(blocks(structuredClone(b), order())).toMatch(/already come out/);
+      const next = order();
+      next.charge!.orderId = 'NEXT456';
+      expect(blocks(structuredClone(b), next)).toBe('');
+    });
+  });
+
   it('no total printed: its purchases added up; nowhere it came out before: you choose the account', () => {
     expect(checkDoc(budget(), order(undefined, null), TODAY).proposal).toMatchObject({ item: { amount: 1597 } });
     expect(blocks(billsBudget([], {}, 50000, TODAY), order())).toMatch(/Choose the account/);
