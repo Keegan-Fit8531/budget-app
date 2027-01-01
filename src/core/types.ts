@@ -57,6 +57,11 @@ export interface Item {
   end?: ISODate;
   accountId: string;
   note?: string;
+  /**
+   * A one-off read from an order still to come out (`services/reader/check/charge.ts`): on `start` the bank hadn't taken it,
+   * so an earlier payment to the same shop is for something else (`engine/billMatch.ts`).
+   */
+  onOrder?: boolean;
   /** Show this weekly cost on the planner's "Weeks this pay" calendar. */
   showInWeeks?: boolean;
   /** Skip it when it lands this many days (or fewer) before payday — you go without until pay. */

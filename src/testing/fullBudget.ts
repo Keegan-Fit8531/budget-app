@@ -64,6 +64,7 @@ export function fullBudget(): Budget {
     item('kindy', 'Kindergarten', 'bills', 6000, 'weekly', '2026-02-02', { breaks: [{ from: '2026-12-21', to: '2027-01-31' }] }),
     item('cover', 'Contents insurance', 'bills', 61000, 'yearly', '2024-02-29'),
     item('dentist', 'Dentist', 'bills', 24000, 'once', '2027-01-12'),
+    item('apps', 'Apple', 'bills', 1949, 'once', '2026-12-28', { onOrder: true, note: 'Order MADEUP123' }),
     item('gone', 'Old subscription', 'bills', 1500, 'monthly', '2026-02-10', { end: '2026-10-31' }),
     item('wof', 'WOF', 'car', 9000, 'yearly', '2026-10-19', { setAside: true }),
     item('tyres', 'Tyres', 'car', 48000, 'yearly', '2026-09-19', { setAside: true, maxSaved: 60000 }),

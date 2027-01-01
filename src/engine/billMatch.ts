@@ -157,6 +157,7 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
   const earlier = billsIn(b, accountId, start, addDays(from, -1));
   const bills = [...earlier, ...billsIn(b, accountId, from, to)];
   const once = new Set(b.items.filter((i) => i.frequency === 'once').map((i) => i.id));
+  const orders = new Set(b.items.filter((i) => i.onOrder && once.has(i.id)).map((i) => i.id));
   const wait = (o: Outflow) => (o.itemId && once.has(o.itemId) ? ONE_OFF_WAIT : AFTER);
   const last = addDays(to, Math.max(AFTER, ...bills.map(wait)));
   const until = last < today ? last : today;
@@ -171,7 +172,7 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
   const res: BillMatch[] = bills.map((outflow) => ({ outflow }));
   const own = new Map(seen.map((s) => [s.id, ownTransfer(b, s.txn)?.account]));
 
-  // 1. Single payments, best fit first: the name, then the amount, then the date, then its own account.
+  // 1. Single payments, best fit first: its amount to the cent, the name, how near the amount, the date, then its own account.
   const pairs: { i: number; s: Seen; score: number }[] = [];
   res.forEach((m, i) => {
     const o = m.outflow;
@@ -184,6 +185,9 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
       const gap = diffDays(o.date, t.date);
       const nm = nameMatch(o.name, t);
       const paid = -t.amount;
+      const early = !!o.itemId && once.has(o.itemId) && t.date < o.date;
+      // An order hadn't come out on its date: an earlier payment is another one's, unless it's the same to the cent (the bank sent it late).
+      if (early && orders.has(o.itemId!) && paid !== o.amount) continue;
       const r = Math.min(paid, o.amount) / Math.max(paid, o.amount);
       const here = s.accountId === accountId;
       // Named for it and near its amount, or a whole number of it (several dates at once: step 3).
@@ -194,7 +198,10 @@ export function matchBills(b: Budget, accountId: string, from: ISODate, to: ISOD
       // A debt paid in full from the account that keeps its money: that's the payment, however near one from another account
       // is to it ($240 from Misc bills for Gem's $200, and an extra $180 from Weekly allowance).
       const full = here && !!o.debtId && nm > 0 && (paid >= o.amount || sameAmount(paid, o.amount));
-      pairs.push({ i, s, score: nm + 1.5 * r + 0.5 * Math.max(0, 1 - Math.abs(gap) / 14) + (here ? 0.25 : 0) + (full ? 2 : 0) });
+      // A cost's amount to the cent beats a closer name: Apple's $19.99 is iCloud's, not a $19.49 Apple order's. Not for
+      // a payment before a one-off's date: a bill of the same amount that was due has the better claim.
+      const exact = !!o.itemId && nm > 0 && paid === o.amount && !early;
+      pairs.push({ i, s, score: nm + 1.5 * r + 0.5 * Math.max(0, 1 - Math.abs(gap) / 14) + (here ? 0.25 : 0) + (full || exact ? 2 : 0) });
     }
   });
   pairs.sort((x, y) => y.score - x.score);

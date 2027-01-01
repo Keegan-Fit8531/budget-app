@@ -33,6 +33,7 @@ let b = bringUpToDate(JSON.parse(readFileSync('../budget-data/budget.json', 'utf
 // change it as the app would (call a check's apply/undo, set a field), then look with a fresh copy:
 b = structuredClone(b); // matching results are cached per budget object, so clone after each change
 ```
+An upload that went wrong: `checkDoc(b, answer, today)` (what the rundown says) and `upload(b, answer, today)` (confirmed) from `../src/testing/fixtures`, with the `Extraction` Gemini would have given.
 Then call what you need (`billTracker`, `billChecks`, `recordCardPayments`…) with a fixed `today`; code that reads `todayISO()` itself (Gem's hold top-up) needs `Date` pinned as `scripts/inspect.ts` does.
 For anything a sync changes (`applyBank`), replay it on the latest save too (a figure an older version already got wrong must repair itself), run it twice, then load the result again (`bringUpToDate(JSON.parse(JSON.stringify(b)))`): if the figures move, they'll drift on every sync.
 A bank reply for a linked card can be rebuilt from what's saved (`accounts: [{ id, type: 'CREDITCARD', balance: -owed, … }]`, `pending` from `debt.pending`).
